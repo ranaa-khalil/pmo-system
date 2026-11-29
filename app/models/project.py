@@ -5,6 +5,16 @@ from sqlalchemy.sql import func
 
 from app.database import Base
 
+# Status vocabulary (P3 — completion flow): the ONLY values the API accepts
+# (ProjectCreate/ProjectUpdate validate with a Literal; anything else 422s).
+# Completed | Cancelled are terminal — delete is no longer the only exit.
+# The frontend dropdown mirrors this list (app/static/js/app/domains/projects.js
+# projectStatuses + the project modal).
+PROJECT_STATUSES = ["Active", "On Hold", "Completed", "Cancelled"]
+
+# Quick-scan health vocabulary (GitHub Boards status updates parity).
+PROJECT_HEALTHS = ["On track", "At risk", "Off track"]
+
 
 class Project(Base):
     """A project belonging to a client."""

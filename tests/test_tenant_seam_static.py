@@ -48,8 +48,8 @@ SEAM_SITES = {
     "app/routers/dashboard.py": 3,
     "app/routers/projects.py": 6,
     "app/routers/backlog.py": 27,
-    "app/routers/releases.py": 27,  # i18n wave: _create_phase_approval's gate Role lookup joined the seam
-    "app/routers/approvals.py": 13,
+    "app/routers/releases.py": 29,  # i18n wave: _create_phase_approval's gate Role lookup joined the seam; gate-evidence wave: the readiness-seeding reads joined it
+    "app/routers/approvals.py": 18,  # gate-evidence wave: the checklist endpoints joined the seam
     "app/routers/ai.py": 17,
     "app/routers/clients.py": 4,
     "app/routers/stakeholders.py": 29,
@@ -113,7 +113,7 @@ COLD_SEAM_SITES = {
     "app/routers/planning.py": 36,
     "app/routers/infrastructure.py": 28,
     "app/routers/github_sync.py": 15,
-    "app/routers/forms.py": 13,
+    "app/routers/forms.py": 14,  # +1: the form_signoff link routes its gate-role read through the seam
     "app/routers/notifications.py": 11,
     "app/routers/mcp.py": 11,
     "app/routers/personas.py": 8,

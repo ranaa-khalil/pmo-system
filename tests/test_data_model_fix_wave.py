@@ -41,7 +41,7 @@ from app.models.user import User
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
 ALEMBIC_INI = REPO_ROOT / "alembic.ini"
-NEW_HEAD = "a9b3d5f7c1e8"
+NEW_HEAD = "c1d5e9f3a7b2"  # migration-convergence revision (chains from b8d2f4a6c1e3)
 PREVIOUS_HEAD = "c9d4e8f2a6b1"
 
 
@@ -107,8 +107,9 @@ class TestPerTenantRoleRegistry:
         assert resp.status_code == 400
         assert "exists" in resp.json()["detail"]
 
-    def test_new_tenant_is_seeded_with_12_raci_roles(self, client, db):
-        """POST /api/admin/tenants gives every new tenant the full registry."""
+    def test_new_tenant_is_seeded_with_the_full_raci_registry(self, client, db):
+        """POST /api/admin/tenants gives every new tenant the full registry
+        (12 core roles + the AI/marketing/operations gate leads)."""
         resp = client.post("/api/admin/tenants", json={
             "tenant_name": "Fresh Registry", "owner_name": "Fresh Owner",
             "owner_email": "fresh@registry.example.com", "owner_password": "FreshPass123!",
@@ -116,8 +117,9 @@ class TestPerTenantRoleRegistry:
         assert resp.status_code == 201
         tid = resp.json()["tenant_id"]
         names = {r.name for r in db.query(Role).filter(Role.tenant_id == tid).all()}
-        assert len(names) == 12
+        assert len(names) == 15
         assert {"Product Owner", "Product Manager", "QA Lead", "PMO"} <= names
+        assert {"Data/ML Lead", "Content Lead", "Operations Lead"} <= names
 
     def test_seed_helper_is_idempotent(self, db, auth_user):
         """A second pass seeds nothing — present names are never rewritten."""
@@ -128,8 +130,8 @@ class TestPerTenantRoleRegistry:
         db.commit()
         second = seed_raci_roles_for_tenant(db, tid)
         db.commit()
-        assert first == 12 and second == 0
-        assert db.query(Role).filter(Role.tenant_id == tid).count() == 12
+        assert first == 15 and second == 0
+        assert db.query(Role).filter(Role.tenant_id == tid).count() == 15
 
 
 # ══ [2] Project deletion cascades ══════════════════════════════════════
@@ -366,8 +368,10 @@ class TestMigrationBackfill:
         with Session(engine) as s:
             t1_roles = {r.name for r in s.query(Role).filter(Role.tenant_id == t1_id).all()}
             t2_roles = {r.name for r in s.query(Role).filter(Role.tenant_id == t2_id).all()}
-            assert len(t1_roles) == 12 and "QA Lead" in t1_roles  # existing kept
-            assert len(t2_roles) == 12 and "QA Lead" in t2_roles  # the empty registry filled
+            # 12 core roles (d4e8f2a6b1c3) + the 3 gate roles (a3c7e9f1b5d2)
+            assert len(t1_roles) == 15 and "QA Lead" in t1_roles  # existing kept
+            assert len(t2_roles) == 15 and "QA Lead" in t2_roles  # the empty registry filled
+            assert {"Data/ML Lead", "Content Lead", "Operations Lead"} <= t2_roles
             # The per-tenant unique is live: same name + same tenant refused
             s.add(Role(name="QA Lead", tenant_id=t1_id))
             with pytest.raises(IntegrityError):

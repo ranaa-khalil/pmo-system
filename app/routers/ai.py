@@ -1,14 +1,15 @@
 """AI router — LLM-powered suggestions for vision, features, and field filling."""
 
+import asyncio
 import json
 
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends, HTTPException, Request
 from fastapi.responses import JSONResponse, StreamingResponse
 from pydantic import BaseModel
 from sqlalchemy.orm import Session
 
 from app.database import get_db
-from app.dependencies import get_current_user
+from app.dependencies import get_current_user, oauth2_scheme
 from app.models.ai_interaction import AiInteraction
 from app.models.backlog_item import BacklogItem
 from app.models.project import Project
@@ -312,14 +313,51 @@ def copilot_chat_endpoint(
         raise HTTPException(502, f"AI request failed: {str(e)}")
 
 
-@router.post("/copilot/chat/stream")
-def copilot_chat_stream_endpoint(
-    req: CopilotChatRequest,
+async def _stream_request_ctx(
+    request: Request,
+    token: str = Depends(oauth2_scheme),
     db: Session = Depends(get_db),
-    current_user: User = Depends(get_current_user),
-    current_tenant: Tenant = Depends(get_current_tenant),
+) -> tuple[Session, User, Tenant]:
+    """ONE async dependency replacing the sync auth trio for the SSE stream.
+
+    The sync deps (get_db + get_current_user + get_current_tenant) each run
+    in the AnyIO threadpool: under heavy concurrency their connection-pool
+    checkouts pin every worker token while their sessions hold pool
+    connections, and the two waits deadlock against each other for the full
+    30s pool timeout (measured under 120 concurrent streams: limiter 40/40
+    borrowed + pool 30/30 checked out — every sync endpoint in the app
+    wedged). This dependency runs the SAME functions in ONE short blocking
+    call on the dedicated DB executor (llm.run_db_thread): no AnyIO token is
+    ever held while waiting for a pool connection, and no connection holder
+    ever waits for a token — the deadlock is structurally impossible.
+    """
+    from app.services.llm import run_db_thread
+    from app.services.tenant import resolve_tenant_for_user
+
+    def _load():
+        # The connection is checked out (on the first query) and released
+        # inside one blocking call on the DB executor — never across a
+        # threadpool-token wait.
+        user = get_current_user(token, db)
+        tenant = resolve_tenant_for_user(db, user, request=request)
+        # Force-load the ids the endpoint and the stream read first:
+        # resolve_tenant_for_user may commit (lazy tenant pinning), which
+        # expires loaded attributes.
+        _ = user.id, tenant.id
+        return user, tenant
+
+    current_user, current_tenant = await run_db_thread(_load)
+    return db, current_user, current_tenant
+
+
+@router.post("/copilot/chat/stream")
+async def copilot_chat_stream_endpoint(
+    req: CopilotChatRequest,
+    auth: tuple[Session, User, Tenant] = Depends(_stream_request_ctx),
 ):
-    """SSE stream of the grounded Q&A (Rethink phase 3).
+    """SSE stream of the grounded Q&A (Rethink phase 3) — ASYNC (the SSE
+    scaling fix): an open stream runs on the event loop and holds NO
+    threadpool thread and NO request-scoped DB session.
 
     Fast path / lookup mode: 200 JSON immediately — the path is instant, no
     SSE (the client renders it identically to the non-streaming contract).
@@ -328,16 +366,22 @@ def copilot_chat_stream_endpoint(
     carrying the full structured payload (mode, bundles_used, tools_used,
     degraded, references) so the client finishes identically to the
     non-streaming contract. A mid-stream LLM failure emits the degraded
-    digest — never a broken half answer."""
+    digest — never a broken half answer.
+
+    Session handling: grounding bundles + the scope resolve BEFORE the
+    response starts (on the request session, off the event loop); the session
+    is then released, and the generator reopens a SHORT-LIVED session only
+    for a tool round / the terminal persist."""
+    db, current_user, current_tenant = auth
+    from app.services import copilot as copilot_service
+    from app.services.llm import enforce_ai_quota
     from app.services.plan_enforcement import require_feature
+
     require_feature(current_tenant.plan, "ai_assistant")
 
     tenant_config = get_ai_config(db, current_tenant.id)
     if not tenant_config["api_key"]:
         raise HTTPException(400, "AI is not configured. Set the API key in Settings.")
-
-    from app.services import copilot as copilot_service
-    from app.services.llm import enforce_ai_quota
 
     # The quota gate runs BEFORE the stream starts: a 403 is a deliberate
     # hard stop with clean status semantics, not a mid-stream break.
@@ -349,17 +393,53 @@ def copilot_chat_stream_endpoint(
         raise HTTPException(400, str(e))
 
     if mode == "lookup":
-        # Fast path is instant — plain 200 JSON, no SSE.
-        proj_ids = grounding.resolve_project_ids(db, current_user, current_tenant, req.project_id)
-        return JSONResponse(status_code=200, content=copilot_service.copilot_lookup(
-            db, current_user, current_tenant, req.question,
-            project_id=req.project_id, proj_ids=proj_ids,
-            forced=(req.mode == "lookup"),
-        ))
+        # Fast path is instant — plain 200 JSON, no SSE. The sync DB work
+        # stays off the event loop. asyncio.to_thread (the default executor)
+        # on purpose: an AnyIO worker token held while a request waits on a
+        # full connection pool would deadlock the pool against the threadpool
+        # (see _prefetch below).
+        def _lookup():
+            proj_ids = grounding.resolve_project_ids(
+                db, current_user, current_tenant, req.project_id)
+            return copilot_service.copilot_lookup(
+                db, current_user, current_tenant, req.question,
+                project_id=req.project_id, proj_ids=proj_ids,
+                forced=(req.mode == "lookup"),
+            )
+
+        return JSONResponse(status_code=200, content=await asyncio.to_thread(_lookup))
+
+    def _prefetch():
+        # Grounding is fetched BEFORE the response starts. Force-load the ids
+        # the generator reads first: resolve_tenant_for_user may commit (lazy
+        # tenant pinning) and expire loaded attrs — a detached expired
+        # attribute would otherwise raise mid-stream.
+        user_id, tenant_id = current_user.id, current_tenant.id
+        assert user_id is not None and tenant_id is not None
+        proj_ids = grounding.resolve_project_ids(
+            db, current_user, current_tenant, req.project_id)
+        bundles, ctx = copilot_service.prepare_grounding(
+            db, current_user, current_tenant, req.question, proj_ids,
+            project_id=req.project_id,
+        )
+        return proj_ids, bundles, ctx
+
+    # asyncio.to_thread — the loop's DEFAULT executor, NOT the AnyIO
+    # threadpool: the sync auth dependencies hold an AnyIO worker token while
+    # a queued request waits on the connection pool, so running the prefetch
+    # on that same pool would deadlock (workers wait for connections while
+    # connections wait for a free worker to release them). The default
+    # executor is independent, so the prefetch always runs and releases.
+    proj_ids, bundles, ctx = await asyncio.to_thread(_prefetch)
+    # The request session is released before the stream starts: no pooled
+    # connection is held for the stream's duration (the generator's per-round
+    # sessions are separate and short-lived).
+    db.close()
 
     return StreamingResponse(
         copilot_service.copilot_chat_stream(
-            db, current_user, current_tenant, req.question, tenant_config,
+            current_user, current_tenant, req.question, tenant_config,
+            bundles=bundles, ctx=ctx, proj_ids=proj_ids,
             project_id=req.project_id, history=req.history,
         ),
         media_type="text/event-stream",

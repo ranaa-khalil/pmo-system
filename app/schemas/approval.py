@@ -59,6 +59,26 @@ class ApprovalDecision(BaseModel):
     comment: str | None = None
 
 
+class ApprovalChecklistVerify(BaseModel):
+    """PATCH /approvals/{id}/checklist/{item_id} — toggle verification."""
+    verified: bool
+    evidence_url: str | None = None
+
+
+class ApprovalChecklistItemResponse(BaseModel):
+    """One verifiable gate checklist item (gate-evidence P1)."""
+    id: int
+    request_id: int
+    text: str
+    source: str
+    verified: bool
+    verified_by: int | None = None
+    verified_by_name: str | None = None
+    verified_at: str | None = None
+    evidence_url: str | None = None
+    model_config = {"from_attributes": True}
+
+
 class ApprovalRequestResponse(BaseModel):
     id: int
     project_id: int
@@ -75,3 +95,4 @@ class ApprovalRequestResponse(BaseModel):
 
 class ApprovalRequestWithStepsResponse(ApprovalRequestResponse):
     steps: list[ApprovalStepResponse] = []
+    checklist: list[ApprovalChecklistItemResponse] = []

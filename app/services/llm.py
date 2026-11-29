@@ -8,9 +8,12 @@ and one LlmUsage row per attempted call (a call with no API key configured
 attempted nothing and writes no row). Tenant LLM keys come from
 tenant_config — key VALUES are never logged or recorded.
 """
+import asyncio
+import functools
 import json
 import logging
 import time
+from concurrent.futures import ThreadPoolExecutor
 
 import httpx
 from fastapi import HTTPException
@@ -24,6 +27,24 @@ TIMEOUT_S = 20.0
 ATTEMPTS = 2  # 1 attempt + exactly 1 retry
 RETRY_DELAY_S = 1.0
 UNLIMITED = 999999  # count-metric sentinel (matches usage_service.UNLIMITED)
+
+# DEDICATED executor for the async path's blocking DB work (metering, tool
+# rounds, the terminal persist) — deliberately NOT the loop's default
+# executor: a blocked connection-pool checkout here must never starve the
+# request-path pre-fetches that share the default executor. Under heavy
+# concurrency that starvation is self-sustaining (prefetches queue behind
+# blocked pool checkouts, so request sessions hold connections longer, so
+# the pool stays full) and wedges every sync endpoint for the 30s pool
+# timeout. A small private pool isolates the blast radius: at worst these
+# writes queue on their own 8 workers.
+_DB_EXECUTOR = ThreadPoolExecutor(max_workers=8, thread_name_prefix="pmo-db-io")
+
+
+async def run_db_thread(fn, /, *args, **kwargs):
+    """Await a short blocking DB call off the event loop — on the dedicated
+    DB executor (see _DB_EXECUTOR), never the default executor."""
+    loop = asyncio.get_running_loop()
+    return await loop.run_in_executor(_DB_EXECUTOR, functools.partial(fn, *args, **kwargs))
 
 
 class LLMStreamError(Exception):
@@ -70,6 +91,32 @@ def _resolve_config(tenant_config: dict | None) -> tuple[str, str, str]:
         base_url = settings.ai_base_url
         model = settings.ai_model
     return api_key, base_url, model
+
+
+def _stream_payload(
+    api_key: str, model: str, system_prompt: str, user_prompt: str,
+    max_tokens: int, json_mode: bool,
+) -> tuple[dict, dict]:
+    """(headers, payload) for the streaming doors — the ONE request shape
+    shared by the sync and async doors (call_llm keeps its own buffered
+    shape). stream_options rides on attempt 1; a retry may pop it."""
+    headers = {"Authorization": f"Bearer {api_key}", "Content-Type": "application/json"}
+    payload = {
+        "model": model,
+        "messages": [
+            {"role": "system", "content": system_prompt},
+            {"role": "user", "content": user_prompt},
+        ],
+        "max_tokens": max_tokens,
+        "temperature": 0.7,
+        "stream": True,
+        # OpenAI-standard: the final chunk carries the usage payload —
+        # the streamed call's metering.
+        "stream_options": {"include_usage": True},
+    }
+    if json_mode:
+        payload["response_format"] = {"type": "json_object"}
+    return headers, payload
 
 
 def call_llm(
@@ -169,22 +216,9 @@ def stream_llm(
             attempted = False
             raise LLMStreamError("AI not configured")
 
-        headers = {"Authorization": f"Bearer {api_key}", "Content-Type": "application/json"}
-        payload = {
-            "model": model,
-            "messages": [
-                {"role": "system", "content": system_prompt},
-                {"role": "user", "content": user_prompt},
-            ],
-            "max_tokens": max_tokens,
-            "temperature": 0.7,
-            "stream": True,
-            # OpenAI-standard: the final chunk carries the usage payload —
-            # the streamed call's metering.
-            "stream_options": {"include_usage": True},
-        }
-        if json_mode:
-            payload["response_format"] = {"type": "json_object"}
+        headers, payload = _stream_payload(
+            api_key, model, system_prompt, user_prompt, max_tokens, json_mode
+        )
 
         last_error = None
         for attempt in range(ATTEMPTS):
@@ -242,6 +276,113 @@ def stream_llm(
     finally:
         _record_usage(tenant_config, feature, ok, time.monotonic() - started, provider_usage,
                       attempted=attempted)
+
+
+async def stream_llm_async(
+    system_prompt: str,
+    user_prompt: str,
+    tenant_config: dict | None = None,
+    max_tokens: int = 1500,
+    json_mode: bool = False,
+    feature: str = "ai",
+):
+    """Async twin of stream_llm — the ONE door, async shape (SSE scaling fix).
+
+    Same contract as stream_llm: the quota gate runs first (a rejected call
+    makes no HTTP request and is never metered), ~20s timeout, exactly one
+    retry BEFORE the first delta (attempt 2 drops stream_options for strict
+    providers), a mid-stream break raises LLMStreamError (retrying would
+    duplicate the deltas already delivered), one LlmUsage row per attempted
+    call with the usage aggregated from the final chunk, and the request
+    shape + metering are SHARED with stream_llm (_stream_payload and
+    _record_usage — the logic is never duplicated). It runs on the event
+    loop via httpx.AsyncClient: an open stream holds NO threadpool thread
+    and NO DB session, so concurrent SSE viewers cannot starve the app's
+    sync endpoints. Unconfigured key and every failure raise LLMStreamError
+    so the caller's deterministic fallback runs. Never returns a broken half
+    answer."""
+    _enforce_ai_quota(tenant_config)
+    started = time.monotonic()
+    ok = False
+    attempted = True
+    provider_usage = None
+    yielded = 0
+    try:
+        api_key, base_url, model = _resolve_config(tenant_config)
+        if not api_key:
+            logger.info("AI not configured (feature=%s) — async streaming fallback", feature)
+            # Nothing was attempted — no llm_usage row (honest metering).
+            attempted = False
+            raise LLMStreamError("AI not configured")
+
+        headers, payload = _stream_payload(
+            api_key, model, system_prompt, user_prompt, max_tokens, json_mode
+        )
+
+        last_error = None
+        for attempt in range(ATTEMPTS):
+            body = dict(payload)
+            if attempt > 0:
+                body.pop("stream_options", None)
+            try:
+                async with httpx.AsyncClient(timeout=TIMEOUT_S) as client:
+                    async with client.stream(
+                        "POST", f"{base_url}/chat/completions", headers=headers, json=body
+                    ) as resp:
+                        if resp.status_code >= 400:
+                            raise RuntimeError(f"HTTP {resp.status_code}")
+                        async for line in resp.aiter_lines():
+                            if not line or not line.startswith("data:"):
+                                continue
+                            data_str = line[len("data:"):].strip()
+                            if data_str == "[DONE]":
+                                break
+                            try:
+                                chunk = json.loads(data_str)
+                            except json.JSONDecodeError:
+                                continue
+                            usage = chunk.get("usage")
+                            if isinstance(usage, dict):
+                                provider_usage = usage
+                            choices = chunk.get("choices") or []
+                            delta = None
+                            if choices:
+                                delta = (choices[0].get("delta") or {}).get("content")
+                            if delta:
+                                yielded += 1
+                                yield delta
+                ok = True
+                return
+            except (KeyboardInterrupt, SystemExit):
+                raise
+            except Exception as exc:  # noqa: BLE001 — the fallback never raises through
+                if yielded:
+                    # Mid-stream break: a retry would duplicate the deltas
+                    # already delivered — fail through, the caller degrades.
+                    raise LLMStreamError(
+                        f"stream broke after {yielded} deltas: {type(exc).__name__}"
+                    ) from exc
+                last_error = exc
+                logger.warning(
+                    "LLM async stream failed (feature=%s attempt=%s/%s): %s",
+                    feature, attempt + 1, ATTEMPTS, type(exc).__name__,
+                )
+                if attempt < ATTEMPTS - 1:
+                    await asyncio.sleep(RETRY_DELAY_S)
+        raise LLMStreamError(
+            f"stream failed: {type(last_error).__name__ if last_error else 'no content'}"
+        )
+    finally:
+        # The metering write runs OFF the event loop, on the DEDICATED DB
+        # executor: a full connection pool must never block the loop, and a
+        # blocked checkout here must never starve the default executor the
+        # request-path prefetches share (that starvation is self-sustaining
+        # under load — see _DB_EXECUTOR). The write holds a worker thread
+        # only for its own duration, never the stream's.
+        await run_db_thread(
+            _record_usage, tenant_config, feature, ok, time.monotonic() - started,
+            provider_usage, attempted=attempted,
+        )
 
 
 def _record_usage(

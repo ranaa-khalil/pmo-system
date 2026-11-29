@@ -176,12 +176,16 @@ class TestStreamEndpoint:
         """A broad question → SSE: token events carry the writer's deltas, the
         final event carries the full structured payload (mode, bundles_used,
         degraded, references, tools_used) — the non-streaming contract."""
-        def fake_stream(*args, **kwargs):
+        from tests.conftest import TestSessionLocal
+
+        monkeypatch.setattr("app.database.SessionLocal", TestSessionLocal)
+
+        async def fake_stream(*args, **kwargs):
             yield '{"answer": "Answer '
             yield 'part '
             yield 'one.", "sources": []}'
 
-        monkeypatch.setattr("app.services.llm.stream_llm", fake_stream)
+        monkeypatch.setattr("app.services.llm.stream_llm_async", fake_stream)
         resp = client.post(
             "/api/ai/copilot/chat/stream",
             json={"question": "what should I do next?"},
@@ -209,9 +213,15 @@ class TestStreamEndpoint:
                                                   phase3_world, ai_configured,
                                                   monkeypatch, db):
         """The streamed turn persists the same AiInteraction audit row."""
+        from tests.conftest import TestSessionLocal
+
+        monkeypatch.setattr("app.database.SessionLocal", TestSessionLocal)
+
+        async def fake_stream(*a, **k):
+            yield '{"answer": "Done.", "sources": []}'
+
         monkeypatch.setattr(
-            "app.services.llm.stream_llm",
-            lambda *a, **k: iter(['{"answer": "Done.", "sources": []}']))
+            "app.services.llm.stream_llm_async", fake_stream)
         resp = client.post(
             "/api/ai/copilot/chat/stream",
             json={"question": "what should I do next?"},
@@ -232,8 +242,11 @@ class TestStreamEndpoint:
         def _no_llm(*a, **k):
             raise AssertionError("the fast path must not call the LLM")
 
+        async def _no_async_llm(*a, **k):
+            raise AssertionError("the fast path must not call the LLM")
+
         monkeypatch.setattr(copilot_service, "_call_llm", _no_llm)
-        monkeypatch.setattr("app.services.llm.stream_llm", _no_llm)
+        monkeypatch.setattr("app.services.llm.stream_llm_async", _no_async_llm)
         resp = client.post(
             "/api/ai/copilot/chat/stream",
             json={"question": "how many approvals are pending?"},
@@ -253,11 +266,15 @@ class TestStreamEndpoint:
                                                           monkeypatch):
         """The LLM breaks after deltas were delivered → a degraded event with
         the digest fallback — never a broken half answer."""
-        def broken_stream(*args, **kwargs):
+        from tests.conftest import TestSessionLocal
+
+        monkeypatch.setattr("app.database.SessionLocal", TestSessionLocal)
+
+        async def broken_stream(*args, **kwargs):
             yield "Partial "
             raise LLMStreamError("stream broke after 1 deltas: RuntimeError")
 
-        monkeypatch.setattr("app.services.llm.stream_llm", broken_stream)
+        monkeypatch.setattr("app.services.llm.stream_llm_async", broken_stream)
         resp = client.post(
             "/api/ai/copilot/chat/stream",
             json={"question": "what should I do next?"},
@@ -287,11 +304,15 @@ class TestStreamEndpoint:
         ]
         calls = []
 
-        def fake_stream(*args, **kwargs):
+        async def fake_stream(*args, **kwargs):
             calls.append(1)
-            yield from replies[len(calls) - 1]
+            for chunk in replies[len(calls) - 1]:
+                yield chunk
 
-        monkeypatch.setattr("app.services.llm.stream_llm", fake_stream)
+        from tests.conftest import TestSessionLocal
+
+        monkeypatch.setattr("app.database.SessionLocal", TestSessionLocal)
+        monkeypatch.setattr("app.services.llm.stream_llm_async", fake_stream)
         resp = client.post(
             "/api/ai/copilot/chat/stream",
             json={"question": "which tasks are overdue and what should I do?"},
@@ -822,6 +843,6 @@ class TestStreamStatics:
         app_js = self._read("app/static/js/app/pmo-app.js")
         import re
         versions = set(re.findall(r"from '\./domains/[a-z_]+\.js\?v=([a-z0-9]+)'", app_js))
-        assert versions == {"20261129a"}
+        assert versions == {"20261129b"}
         index = self._read("app/templates/index.html")
-        assert "tailwind.compiled.css?v=20261129a" in index
+        assert "tailwind.compiled.css?v=20261129b" in index

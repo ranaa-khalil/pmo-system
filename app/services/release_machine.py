@@ -180,6 +180,15 @@ def advance_release_phase(db: Session, tenant: Tenant, user: User, release: Rele
     db.add(step)
     db.commit()
 
+    # Gate-evidence P1: the FIRST gate is created here (the advance path) —
+    # seed the same verifiable checklist the _create_phase_approval path
+    # seeds, so every gate's decision consults computed readiness. The
+    # helper stays in releases.py (the ONE seeding point); the machine
+    # imports it lazily like the other router helpers.
+    from app.routers.releases import _seed_gate_checklist
+
+    _seed_gate_checklist(db, tenant.id, approval, release, gate_checklist)
+
     return {
         "id": release.id,
         "status": release.status,

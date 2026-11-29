@@ -42,6 +42,13 @@ selectedRelease: null,
 releaseForm: { version: '', name: '', description: '', target_date: '', milestone_id: '' },
 releaseStatuses: ['Planning', 'In Progress', 'Testing', 'UAT', 'Pre-Release', 'Released', 'Post-Release', 'Cancelled'],
 
+// ===== Project status vocabulary (P3) =====
+// Mirrors app/models/project.py PROJECT_STATUSES / PROJECT_HEALTHS (the API
+// 422s on anything else) — no meta/lookup endpoint exists, so the dropdowns
+// render these; update both sides together. Completed/Cancelled are terminal.
+projectStatuses: ['Active', 'On Hold', 'Completed', 'Cancelled'],
+projectHealths: ['On track', 'At risk', 'Off track'],
+
 
 // ===== User management state =====
 users: [],

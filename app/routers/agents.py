@@ -15,17 +15,21 @@ from app.dependencies import get_current_user
 from app.models.automation_rule import RULE_ACTIONS, RULE_TRIGGERS, AutomationRule
 from app.models.tenant import Tenant
 from app.models.user import User
+from app.seed import RACI_ROLES
 from app.services.notifications import log_activity
 from app.services.scope import tenant_scoped
 from app.services.tenant import get_current_tenant
 
 router = APIRouter(prefix="/api/automation", tags=["agents"])
 
-# Roles the parser recognizes in NL descriptions
-_KNOWN_ROLES = [
-    "gate owner", "release manager", "product owner", "tech lead",
-    "qa lead", "devops lead", "dev lead", "security officer", "stakeholder", "pm",
-]
+# Roles the parser recognizes in NL descriptions — the SEEDED RACI registry
+# (app/seed.py RACI_ROLES), lowercased for keyword matching. ONE vocabulary:
+# the parser can only notify roles that exist in the per-tenant registry, so
+# an NL rule can never route a gate notification to a role the lifecycle
+# gates can't resolve (the old list drifted: 'release manager', 'security
+# officer', 'dev lead' were recognized but seeded nowhere).
+_KNOWN_ROLES = [name.lower() for name, _ in RACI_ROLES]
+_ROLE_BY_LOWER = {name.lower(): name for name, _ in RACI_ROLES}
 
 
 class RuleGenerate(BaseModel):
@@ -86,7 +90,9 @@ def generate_rule_draft(description: str) -> dict:
         if role in text:
             actions.append({
                 "type": "notify",
-                "role": "gate_owner" if role == "gate owner" else role.title().replace("Pm", "PM"),
+                # Canonical registry name — 'data/ml lead' → 'Data/ML Lead'
+                # (title() would corrupt it to 'Data/Ml Lead').
+                "role": _ROLE_BY_LOWER[role],
             })
             break
     if "task" in text and ("create" in text or "escalate" in text or "follow" in text):

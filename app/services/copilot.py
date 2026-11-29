@@ -924,31 +924,271 @@ def reasoned_events(
         # Loop: the next writer call sees the tool result.
 
 
-def copilot_chat_stream(
+def prepare_grounding(
     db: Session,
     user: User,
     tenant: Tenant,
     question: str,
+    proj_ids: list[int] | None = None,
+    project_id: int | None = None,
+) -> tuple[list, dict]:
+    """Bundle selection + fetch + assembly for the SSE stream — run BEFORE
+    the response starts (the SSE scaling fix): the caller's session does the
+    reads and the async writer loop never holds one. Mirrors the setup head
+    of reasoned_events; reasoned_events_async consumes the result."""
+    if proj_ids is None:
+        proj_ids = grounding.resolve_project_ids(db, user, tenant, project_id)
+    bundles = grounding.get_bundles(
+        db, _select_bundles(question), user, tenant, proj_ids, project_id=project_id,
+    )
+    return bundles, grounding.assemble(bundles)
+
+
+async def reasoned_events_async(
+    user: User,
+    tenant: Tenant,
+    question: str,
     tenant_config: dict,
+    bundles: list,
+    ctx: dict,
+    proj_ids: list[int],
     project_id: int | None = None,
     history: list[dict] | None = None,
 ):
-    """SSE generator for the reasoned path (phase 3): token events as the
-    writer generates, a tool event per tool round, then ONE terminal event
-    (final | degraded) carrying the full structured payload so the client
-    finishes identically to the non-streaming contract. A mid-stream LLM
-    failure emits the degraded digest — never a broken half answer. Any
-    unexpected failure emits an error event; the client falls back to the
-    non-streaming call."""
+    """Async twin of reasoned_events for the SSE route (the SSE scaling fix):
+    the SAME writer loop and event protocol — ("token", {"delta"}) answer
+    deltas via the _AnswerDeltas extractor, ("tool", …) per tool round, then
+    ONE ("final" | "degraded") terminal with the full payload and the same
+    degraded fallback — but it consumes the ASYNC LLM door and holds NO DB
+    session. Grounding arrives pre-fetched (prepare_grounding, before the
+    response starts); each tool round and the terminal persist reopen a
+    SHORT-LIVED session that is closed before the next LLM await, so a
+    stream never pins the request-scoped session — and every DB round runs
+    OFF the event loop (llm.run_db_thread, the dedicated DB executor) so a
+    full connection pool can never block the loop and wedge concurrent
+    requests. Keep this loop in
+    lockstep with reasoned_events — the protocol is one contract."""
+    from app.services import tools as tools_service
+    from app.services.ai import _extract_json
+    from app.services.llm import (
+        FALLBACK_TEXT,
+        LLMStreamError,
+        run_db_thread,
+        stream_llm_async,
+    )
+
+    user_id = user.id
+    tenant_id = tenant.id
+    scope_label = f"the selected project (id={project_id})" if project_id else "all your assigned projects"
+    tools_enabled = _question_needs_tools(question)
+    context_text = summarize_context(ctx)
+
+    conversation = ""
+    if history:
+        turns = []
+        for turn in history[-8:]:
+            role = "User" if turn.get("role") == "user" else "Copilot"
+            text = (turn.get("text") or "").strip()
+            if text:
+                turns.append(f"{role}: {text[:500]}")
+        if turns:
+            conversation = "RECENT CONVERSATION (oldest first):\n" + "\n".join(turns) + "\n\n"
+
+    sys_prompt = CHAT_TOOL_SYSTEM_PROMPT if tools_enabled else CHAT_SYSTEM_PROMPT
+    prompt_holder = [
+        f"SCOPE: {scope_label}\n\n"
+        f"PROJECT DATA:\n{context_text}\n\n"
+        + (tools_service.tool_registry_prompt() + "\n\n" if tools_enabled else "")
+        + conversation
+        + f"QUESTION: {question}"
+    ]
+
+    tools_used: list[str] = []
+    tool_records: list[dict] = []
+    repair_used = False
+
+    def _short_session() -> Session:
+        """A SHORT-LIVED session per DB round: opened for one task and closed
+        before the next LLM await — never held across the stream."""
+        from app.database import SessionLocal
+
+        return SessionLocal()
+
+    def _attached(session: Session) -> tuple[User, Tenant]:
+        """Fresh attached actor copies — the endpoint released the request
+        session before the stream started, so the originals are detached."""
+        return session.get(User, user_id), session.get(Tenant, tenant_id)
+
+    async def _finalize(answer: str, model_sources: list, degraded: bool) -> dict:
+        # Citations validate against the bundles fetched this turn PLUS the
+        # tool results (an answer may cite what a tool surfaced).
+        validation_ctx = {**ctx, "tool_records": tool_records} if tool_records else ctx
+        labels, references = _validate_references(
+            answer, [] if degraded else model_sources, validation_ctx,
+        )
+
+        def _persist():
+            # SHORT-LIVED session, run OFF the event loop on the DEDICATED DB
+            # executor (the caller awaits it via run_db_thread): the terminal
+            # write must never block the loop on a connection-pool checkout,
+            # and a blocked checkout must never starve the default executor
+            # the request-path prefetches share.
+            session = _short_session()
+            try:
+                round_user, round_tenant = _attached(session)
+                return _persist_chat(
+                    session, round_user, round_tenant, question, answer, references,
+                )
+            finally:
+                session.close()
+
+        interaction = await run_db_thread(_persist)
+        return {
+            "answer": answer,
+            "sources": labels,        # backward compatible: the VALIDATED labels
+            "references": references,  # entity_type/entity_id/title/url deep links
+            "interaction_id": interaction.id,
+            "mode": "reasoned",
+            "bundles_used": [b["bundle"] for b in bundles],
+            "degraded": degraded,
+            "counts": {b["bundle"]: b.get("counts", {}) for b in bundles},
+            "tools_used": tools_used,
+        }
+
+    async def _degrade() -> dict:
+        return await _finalize(render_digest(bundles, degraded=True), [], True)
+
+    while True:
+        try:
+            full_text_parts: list[str] = []
+            sniffed = None  # None = undecided; False = answer (stream); True = tool request
+            head: list[str] = []
+            answer_deltas: _AnswerDeltas = _AnswerDeltas()
+            async for delta in stream_llm_async(
+                sys_prompt, prompt_holder[0], tenant_config,
+                max_tokens=900, json_mode=True, feature=REASONED_FEATURE,
+            ):
+                full_text_parts.append(delta)
+                if sniffed is None:
+                    head.append(delta)
+                    joined = "".join(head).lstrip()
+                    if len(joined) >= 7:
+                        # 7 chars decide tool-request vs answer; the extractor
+                        # cannot emit before its 12-char prefix completes, so
+                        # nothing readable is withheld past this point.
+                        sniffed = joined.startswith('{"tool"')
+                        head = []
+                if sniffed is not True:
+                    # Feed every delta (the extractor buffers internally): once
+                    # the reply reads as an ANSWER, only the text inside the
+                    # answer value streams — JSON scaffolding never renders.
+                    text = answer_deltas.feed(delta)
+                    if text and sniffed is False:
+                        yield ("token", {"delta": text})
+            full_text = "".join(full_text_parts)
+        except LLMStreamError:
+            yield ("degraded", await _degrade())
+            return
+
+        # Door failure (the buffered door's fallback text / empty stream).
+        if not full_text or full_text == FALLBACK_TEXT or "AI service unavailable" in full_text:
+            yield ("degraded", await _degrade())
+            return
+
+        parsed = _extract_json(full_text)
+        if parsed is None and not repair_used:
+            # ONE repair retry — the writer gets its broken reply back.
+            repair_used = True
+            prompt_holder[0] = (
+                f"{prompt_holder[0]}\n\n"
+                "Your previous reply was not valid JSON. Reply ONLY with the JSON object "
+                '{"answer": "...", "sources": ["..."]} — no prose, no code fences, no commentary.'
+            )
+            continue
+        if parsed is None:
+            yield ("degraded", await _degrade())
+            return
+
+        request = _tool_request(parsed)
+        if request is None:
+            # The final strict-JSON answer — same contract as ever.
+            answer, model_sources = _unwrap_chat_answer(full_text, parsed)
+            if not answer:
+                yield ("degraded", await _degrade())
+                return
+            yield ("final", await _finalize(answer, model_sources, False))
+            return
+
+        tool_name, tool_args = request
+        if not tools_enabled or len(tools_used) >= tools_service.TOOL_LOOP_MAX_ITERATIONS:
+            # Iteration overrun (or a tool request on the plain path): the
+            # existing degraded fallback — never an unbounded loop.
+            yield ("degraded", await _degrade())
+            return
+
+        def _run_tool(tool_name=tool_name, tool_args=tool_args):
+            # One SHORT session for the tool round, closed before the next LLM
+            # await — the tool loop is the only mid-stream DB work. Runs OFF
+            # the event loop on the dedicated DB executor so a pool wait can
+            # never block it (loop vars bound via default args: the closure
+            # is awaited before the loop turns).
+            session = _short_session()
+            try:
+                round_user, round_tenant = _attached(session)
+                return tools_service.run_tool(
+                    session, round_user, round_tenant, tool_name, tool_args, proj_ids,
+                )
+            finally:
+                session.close()
+
+        result = await run_db_thread(_run_tool)
+        if result.get("error"):
+            # Malformed/unexecutable tool request → the degraded fallback.
+            yield ("degraded", await _degrade())
+            return
+        tools_used.append(tool_name)
+        tool_records.extend(result.get("records") or [])
+        prompt_holder[0] = f"{prompt_holder[0]}\n\n{_tool_result_block(result)}"
+        yield ("tool", {
+            "tool": tool_name,
+            "records": len(result.get("records") or []),
+            "counts": result.get("counts") or {},
+        })
+        # Loop: the next writer call sees the tool result.
+
+
+async def copilot_chat_stream(
+    user: User,
+    tenant: Tenant,
+    question: str,
+    tenant_config: dict,
+    bundles: list,
+    ctx: dict,
+    proj_ids: list[int],
+    project_id: int | None = None,
+    history: list[dict] | None = None,
+):
+    """SSE generator for the reasoned path (phase 3) — ASYNC (the SSE scaling
+    fix): token events as the writer generates, a tool event per tool round,
+    then ONE terminal event (final | degraded) carrying the full structured
+    payload so the client finishes identically to the non-streaming contract.
+    A mid-stream LLM failure emits the degraded digest — never a broken half
+    answer. Any unexpected failure emits an error event; the client falls
+    back to the non-streaming call. The SSE protocol is IDENTICAL to the
+    pre-async shape — the frontend needs no changes. Holds NO DB session:
+    the grounding bundles arrive pre-fetched (prepare_grounding, before the
+    response starts) and the writer loop reopens a short session only for a
+    tool round / the terminal persist."""
     from fastapi import HTTPException
 
     def _sse(event: str, data: dict) -> str:
         return f"event: {event}\ndata: {json.dumps(data, default=str)}\n\n"
 
     try:
-        for event, data in reasoned_events(
-            db, user, tenant, question, tenant_config,
-            project_id=project_id, history=history, stream=True,
+        async for event, data in reasoned_events_async(
+            user, tenant, question, tenant_config,
+            bundles=bundles, ctx=ctx, proj_ids=proj_ids,
+            project_id=project_id, history=history,
         ):
             yield _sse(event, data)
     except HTTPException as exc:

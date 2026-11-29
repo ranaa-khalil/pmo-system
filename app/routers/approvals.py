@@ -5,11 +5,13 @@ from sqlalchemy.orm import Session
 
 from app.database import get_db
 from app.dependencies import get_current_user
-from app.models.approval import ApprovalRequest, ApprovalStep
+from app.models.approval import ApprovalChecklistItem, ApprovalRequest, ApprovalStep
 from app.models.project import Project
 from app.models.tenant import Tenant
 from app.models.user import User
 from app.schemas.approval import (
+    ApprovalChecklistItemResponse,
+    ApprovalChecklistVerify,
     ApprovalDecision,
     ApprovalRequestCreate,
     ApprovalRequestWithStepsResponse,
@@ -73,7 +75,40 @@ def _enrich_steps(db: Session, request: ApprovalRequest, tenant_id: int):
             user = db.query(User).filter(User.id == s.approver_id).first()
             s.approver_name = user.name if user else None
     request.steps = steps
+    _attach_checklist(db, request, tenant_id)
     return request
+
+
+def _attach_checklist(db: Session, request: ApprovalRequest, tenant_id: int):
+    """Attach the verifiable gate checklist with resolved verifier names
+    (gate-evidence P1) — every response that carries the steps carries the
+    checklist, so the approver surface stays fresh after each toggle."""
+    items = tenant_scoped(db, ApprovalChecklistItem, tenant_id).filter(
+        ApprovalChecklistItem.request_id == request.id,
+    ).order_by(ApprovalChecklistItem.id).all()
+    for item in items:
+        item.verified_by_name = None
+        if item.verified_by:
+            user = db.query(User).filter(User.id == item.verified_by).first()
+            item.verified_by_name = user.name if user else None
+    request.checklist = items
+    return request
+
+
+def _can_verify_checklist(db: Session, user: User, request: ApprovalRequest, tenant_id: int) -> bool:
+    """The step's approver or a project manager can record verification.
+
+    The step's approver: a user designated on any step of this chain
+    (unassigned steps are claimable — the designated check covers assigned
+    ones; project managers cover the rest via can_manage_project).
+    """
+    from app.permissions import can_manage_project
+
+    steps = _sorted_steps(db, tenant_id, request.id)
+    if any(s.approver_id == user.id for s in steps):
+        return True
+    project = tenant_scoped(db, Project, tenant_id).filter(Project.id == request.project_id).first()
+    return bool(project and can_manage_project(user, project, db))
 
 
 @router.post("/projects/{project_id}/approvals", response_model=ApprovalRequestWithStepsResponse, status_code=201)
@@ -245,6 +280,25 @@ def approve_step(
             detail=f"Only the designated approver ({approver_name}, role: {step.role_name}) can approve this step"
         )
 
+    # Gate-evidence P1: the gate decision consults computed readiness —
+    # the approve is rejected (422) while any readiness checklist item is
+    # unverified; advisory items (lifecycle/manual) stay optional. The
+    # outstanding items are listed so the approver knows what to verify.
+    outstanding = tenant_scoped(db, ApprovalChecklistItem, tid).filter(
+        ApprovalChecklistItem.request_id == approval_id,
+        ApprovalChecklistItem.source == "readiness",
+        ApprovalChecklistItem.verified.is_(False),
+    ).all()
+    if outstanding:
+        listed = "; ".join(f"'{item.text}'" for item in outstanding)
+        raise HTTPException(
+            status_code=422,
+            detail=(
+                f"Cannot approve: {len(outstanding)} readiness checklist item(s) "
+                f"still unverified: {listed}"
+            ),
+        )
+
     # Approve the step
     step.status = "Approved"
     step.comment = decision.comment
@@ -312,6 +366,69 @@ def approve_step(
     db.commit()
     db.refresh(request)
     return _enrich_steps(db, request, tid)
+
+
+@router.patch("/approvals/{approval_id}/checklist/{item_id}", response_model=ApprovalChecklistItemResponse)
+def verify_checklist_item(
+    approval_id: int,
+    item_id: int,
+    req: ApprovalChecklistVerify,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+    current_tenant: Tenant = Depends(get_current_tenant),
+):
+    """Toggle a gate checklist item's verification (gate-evidence P1).
+
+    Only the step's approver or a project manager can record verification;
+    the response carries the resolved verified_by_name for the UI. An
+    evidence link (ItemProof/FormInstance/guest artifact) may ride along.
+    """
+    require_feature(current_tenant.plan, "approvals")
+
+    tid = current_tenant.id
+    request = tenant_scoped(db, ApprovalRequest, tid).filter(ApprovalRequest.id == approval_id).first()
+    if not request:
+        raise HTTPException(status_code=404, detail="Approval request not found")
+
+    item = tenant_scoped(db, ApprovalChecklistItem, tid).filter(
+        ApprovalChecklistItem.id == item_id,
+        ApprovalChecklistItem.request_id == approval_id,
+    ).first()
+    if not item:
+        raise HTTPException(status_code=404, detail="Checklist item not found")
+
+    if not _can_verify_checklist(db, current_user, request, tid):
+        raise HTTPException(
+            status_code=403,
+            detail="Only the step's approver or a project manager can verify checklist items",
+        )
+
+    item.verified = req.verified
+    if req.evidence_url is not None:
+        item.evidence_url = req.evidence_url
+    if req.verified:
+        from sqlalchemy.sql import func
+
+        item.verified_by = current_user.id
+        item.verified_at = func.now()
+    else:
+        item.verified_by = None
+        item.verified_at = None
+
+    db.commit()
+    db.refresh(item)
+
+    from app.services.notifications import log_activity
+
+    action = "checklist_verified" if req.verified else "checklist_unverified"
+    log_activity(db, current_user.id, current_user.name, request.project_id,
+                 "approval", request.id, action,
+                 f"{'Verified' if req.verified else 'Un-verified'}: {item.text[:120]}")
+    db.commit()
+
+    verifier = db.query(User).filter(User.id == item.verified_by).first()
+    item.verified_by_name = verifier.name if verifier else None
+    return item
 
 
 @router.post("/approvals/{approval_id}/steps/{step_id}/reject", response_model=ApprovalRequestWithStepsResponse)

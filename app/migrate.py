@@ -1,11 +1,28 @@
-"""Idempotent database schema and reference-data migrations.
+"""SCHEMA-FROZEN database bootstrap + reference-data migrations.
 
 Run directly with: python -m app.migrate
+
+SCHEMA WRITER CONVERGENCE (migration-duality fix): the alembic tree
+(alembic/versions/, chained from the 228bd174e20a baseline) is now the SINGLE
+schema writer. app/migrate.py no longer executes ALTERs, index or FK DDL at
+process start — the helpers below are LOG-ONLY drift detectors: they inspect
+the live schema and log what WOULD have run, so a models/alembic-vs-database
+drift is visible at startup and reconciled through a NEW alembic revision,
+never an ad-hoc ALTER here. What remains executable:
+
+  - Base.metadata.create_all: creates MISSING tables only (models are in sync
+    with the alembic head — ondelete, indexes, and FKs are declared there).
+  - _ensure_reference_data: reference DATA (plans/tenant limits), not schema.
+
+FUTURE SCHEMA CHANGES GO THROUGH ALEMBIC: write a revision under
+alembic/versions/ chained from the current head — do not extend the lists
+below with executable intent. The lists stay as LOG manifests (and are pinned
+by tests/test_db_fix_round_static.py + tests/test_rethink_slice2.py).
 """
 import json
 import logging
 
-from sqlalchemy import inspect, text
+from sqlalchemy import inspect
 
 import app.models  # noqa: F401 — register all models
 from app.database import Base, SessionLocal, engine
@@ -111,8 +128,7 @@ INDEXES = [
     ("ix_projects_status", "projects", "status"),
 ]
 
-# FK constraints that must allow project deletion: nullable audit columns get
-# ON DELETE SET NULL on the live DB (create_all doesn't ALTER existing FKs).
+# Audit columns that allow project deletion: nullable → ON DELETE SET NULL.
 # (table, constraint_name, column)
 FK_SET_NULL = [
     ("activity_logs", "activity_logs_project_id_fkey", "project_id"),
@@ -127,11 +143,9 @@ FK_CASCADE = [
     ("stakeholders", "stakeholders_project_id_fkey", "project_id"),
 ]
 
-# Self-referencing parent links the live DB was built without: the columns
-# were added by _add_missing_columns() as bare INTEGERs before the models
-# declared the FKs, and create_all never ALTERs existing tables to attach
-# constraints — so sub-issue / sub-task / escalation links had no referential
-# integrity. ondelete matches the model declarations.
+# Self-referencing parent links: the columns the live DB was built without
+# (added as bare INTEGERs before the models declared the FKs). ondelete
+# matches the model declarations; the alembic revision owns the live FKs.
 # (table, column, ondelete)
 SELF_REF_FKS = [
     ("backlog_items", "parent_item_id", "CASCADE"),
@@ -141,28 +155,36 @@ SELF_REF_FKS = [
 
 
 def _add_missing_columns() -> None:
+    """LOG-ONLY — a missing column is models-vs-database drift; an alembic
+    revision must add it. Executes nothing."""
+    inspector = inspect(engine)
     for table, column_def in COLUMNS:
-        inspector = inspect(engine)
-        column = column_def.split()[0]
         if not inspector.has_table(table):
             continue
+        column = column_def.split()[0]
         if column in {item["name"] for item in inspector.get_columns(table)}:
             continue
-        with engine.begin() as connection:
-            connection.execute(text(f"ALTER TABLE {table} ADD COLUMN {column_def}"))
-        logger.info("Added column %s.%s", table, column)
+        logger.warning(
+            "migrate.py frozen (schema writes live in alembic): column %s.%s is "
+            "missing — add an alembic revision (ALTER TABLE %s ADD COLUMN %s)",
+            table, column, table, column_def,
+        )
 
 
 def _add_missing_indexes() -> None:
+    """LOG-ONLY — a missing index is drift; an alembic revision must create
+    it. Executes nothing."""
+    inspector = inspect(engine)
     for index_name, table, columns in INDEXES:
-        inspector = inspect(engine)
         if not inspector.has_table(table):
             continue
         if index_name in {item["name"] for item in inspector.get_indexes(table)}:
             continue
-        with engine.begin() as connection:
-            connection.execute(text(f"CREATE INDEX {index_name} ON {table} ({columns})"))
-        logger.info("Created index %s", index_name)
+        logger.warning(
+            "migrate.py frozen (schema writes live in alembic): index %s is "
+            "missing — add an alembic revision (CREATE INDEX %s ON %s (%s))",
+            index_name, index_name, table, columns,
+        )
 
 
 def _ensure_reference_data() -> None:
@@ -229,81 +251,55 @@ def _ensure_reference_data() -> None:
 
 
 def _fix_project_delete_fks() -> None:
-    """Drop and recreate audit FKs with ON DELETE SET NULL (idempotent).
-
-    Deleting a project 500'd with ForeignKeyViolation when the project had
-    ActivityLog or Notification rows — the FKs had no ondelete behavior.
-    Only touches Postgres (SQLite doesn't enforce these names).
-    """
-    if engine.dialect.name != "postgresql":
-        return
+    """LOG-ONLY — the FK's ondelete behavior is owned by the alembic tree
+    (e5f9a1b3c7d4 + the baseline); a mismatch is drift to reconcile there.
+    Executes nothing."""
     inspector = inspect(engine)
     for table, constraint, column in FK_SET_NULL:
         if not inspector.has_table(table):
             continue
         fks = {fk["name"]: fk for fk in inspector.get_foreign_keys(table)}
-        # Constraint exists already with ON DELETE SET NULL → nothing to do
+        # Constraint exists already with ON DELETE SET NULL → nothing to log
         # (get_foreign_keys reports ondelete under options, not at top level)
         existing = fks.get(constraint)
         if existing and (existing.get("options") or {}).get("ondelete", "").upper() == "SET NULL":
             continue
-        with engine.begin() as connection:
-            connection.execute(text(f"ALTER TABLE {table} DROP CONSTRAINT IF EXISTS {constraint}"))
-            connection.execute(text(
-                f"ALTER TABLE {table} ADD CONSTRAINT {constraint} "
-                f"FOREIGN KEY ({column}) REFERENCES projects(id) ON DELETE SET NULL"
-            ))
-        logger.info("Recreated %s with ON DELETE SET NULL", constraint)
+        logger.warning(
+            "migrate.py frozen (schema writes live in alembic): %s should be "
+            "FOREIGN KEY (%s) REFERENCES projects(id) ON DELETE SET NULL — add/"
+            "apply the alembic revision that owns it",
+            constraint, column,
+        )
 
 
 def _fix_project_cascade_fks() -> None:
-    """Drop and recreate the RAID register FK with ON DELETE CASCADE (idempotent).
-
-    Deleting a project 500'd with ForeignKeyViolation when the project had
-    risks — risks_project_id_fkey had no ondelete behavior. Only touches
-    Postgres (SQLite doesn't enforce these names).
-    """
-    if engine.dialect.name != "postgresql":
-        return
+    """LOG-ONLY — the FK's ondelete behavior is owned by the alembic tree
+    (e5f9a1b3c7d4 + the baseline); a mismatch is drift to reconcile there.
+    Executes nothing."""
     inspector = inspect(engine)
     for table, constraint, column in FK_CASCADE:
         if not inspector.has_table(table):
             continue
         fks = {fk["name"]: fk for fk in inspector.get_foreign_keys(table)}
-        # Constraint exists already with ON DELETE CASCADE → nothing to do
+        # Constraint exists already with ON DELETE CASCADE → nothing to log
         # (get_foreign_keys reports ondelete under options, not at top level)
         existing = fks.get(constraint)
         if existing and (existing.get("options") or {}).get("ondelete", "").upper() == "CASCADE":
             continue
-        with engine.begin() as connection:
-            connection.execute(text(f"ALTER TABLE {table} DROP CONSTRAINT IF EXISTS {constraint}"))
-            connection.execute(text(
-                f"ALTER TABLE {table} ADD CONSTRAINT {constraint} "
-                f"FOREIGN KEY ({column}) REFERENCES projects(id) ON DELETE CASCADE"
-            ))
-        logger.info("Recreated %s with ON DELETE CASCADE", constraint)
+        logger.warning(
+            "migrate.py frozen (schema writes live in alembic): %s should be "
+            "FOREIGN KEY (%s) REFERENCES projects(id) ON DELETE CASCADE — add/"
+            "apply the alembic revision that owns it",
+            constraint, column,
+        )
 
 
 def _fix_risk_release_fk() -> None:
-    """Add the risks.release_id FK + index the live DB lacks (idempotent).
-
-    release_id was a bare INTEGER column (added by _add_missing_columns
-    before the models declared the FK). Orphaned values — ids pointing at
-    deleted or never-existing releases — are NULLed first: the new ON DELETE
-    SET NULL semantics say a deleted release drops the link, so an
-    unresolvable id drops too. Only touches Postgres.
-    """
-    if engine.dialect.name != "postgresql":
-        return
+    """LOG-ONLY — risks.release_id's FK + index are owned by the alembic tree
+    (f1a3c5e7b9d2); a mismatch is drift to reconcile there. Executes nothing."""
     inspector = inspect(engine)
     if not inspector.has_table("risks") or not inspector.has_table("releases"):
         return
-    with engine.begin() as connection:
-        connection.execute(text(
-            "UPDATE risks SET release_id = NULL "
-            "WHERE release_id IS NOT NULL AND NOT EXISTS ("
-            "SELECT 1 FROM releases WHERE releases.id = risks.release_id)"
-        ))
     existing = next(
         (fk for fk in inspector.get_foreign_keys("risks")
          if fk.get("constrained_columns") == ["release_id"]
@@ -315,28 +311,24 @@ def _fix_risk_release_fk() -> None:
     # counting exactly the two project-delete checks it guards.
     rel_fk = existing
     if not rel_fk or (rel_fk.get("options") or {}).get("ondelete", "").upper() != "SET NULL":
-        with engine.begin() as connection:
-            connection.execute(text("ALTER TABLE risks DROP CONSTRAINT IF EXISTS risks_release_id_fkey"))
-            connection.execute(text(
-                "ALTER TABLE risks ADD CONSTRAINT risks_release_id_fkey "
-                "FOREIGN KEY (release_id) REFERENCES releases(id) ON DELETE SET NULL"
-            ))
-        logger.info("Recreated risks_release_id_fkey with ON DELETE SET NULL")
+        logger.warning(
+            "migrate.py frozen (schema writes live in alembic): "
+            "risks_release_id_fkey should be FOREIGN KEY (release_id) "
+            "REFERENCES releases(id) ON DELETE SET NULL — add/apply the "
+            "alembic revision that owns it"
+        )
     if "ix_risks_release_id" not in {i["name"] for i in inspector.get_indexes("risks")}:
-        with engine.begin() as connection:
-            connection.execute(text("CREATE INDEX ix_risks_release_id ON risks (release_id)"))
-        logger.info("Created index ix_risks_release_id")
+        logger.warning(
+            "migrate.py frozen (schema writes live in alembic): index "
+            "ix_risks_release_id is missing — add/apply the alembic revision "
+            "that owns it"
+        )
 
 
 def _add_missing_self_ref_fks() -> None:
-    """Add the self-referencing parent FKs the live DB is missing (idempotent).
-
-    Only touches Postgres (SQLite doesn't enforce these constraint names).
-    Adding the FK validates existing data — orphaned parent links would fail
-    the migration loudly instead of staying silent.
-    """
-    if engine.dialect.name != "postgresql":
-        return
+    """LOG-ONLY — the self-referencing parent FKs are owned by the alembic
+    tree (the migration-convergence revision); a missing or mismatched FK is
+    drift to reconcile there. Executes nothing."""
     inspector = inspect(engine)
     for table, column, ondelete in SELF_REF_FKS:
         if not inspector.has_table(table):
@@ -353,17 +345,19 @@ def _add_missing_self_ref_fks() -> None:
                 break
         if matched:
             continue
-        with engine.begin() as connection:
-            connection.execute(text(f"ALTER TABLE {table} DROP CONSTRAINT IF EXISTS {constraint}"))
-            connection.execute(text(
-                f"ALTER TABLE {table} ADD CONSTRAINT {constraint} "
-                f"FOREIGN KEY ({column}) REFERENCES {table}(id) ON DELETE {ondelete}"
-            ))
-        logger.info("Recreated %s with ON DELETE %s", constraint, ondelete)
+        logger.warning(
+            "migrate.py frozen (schema writes live in alembic): %s should be "
+            "FOREIGN KEY (%s) REFERENCES %s(id) ON DELETE %s — add/apply the "
+            "alembic revision that owns it",
+            constraint, column, table, ondelete,
+        )
 
 
 def run_migrations() -> None:
-    """Apply every known migration; safe to run more than once."""
+    """Bootstrap startup: create missing tables, log schema drift, seed
+    reference data. SCHEMA-FROZEN — the alembic tree is the single schema
+    writer; every future schema change goes through an alembic revision.
+    Safe to run more than once."""
     Base.metadata.create_all(bind=engine)
     _add_missing_columns()
     _add_missing_indexes()

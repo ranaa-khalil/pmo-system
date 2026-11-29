@@ -581,6 +581,102 @@ def advance_phase(
     return advance_release_phase(db, current_tenant, current_user, release)
 
 
+def _release_readiness_signals(db: Session, tenant_id: int, release: Release) -> list[str]:
+    """Computed readiness signals for ONE release — the gate's blocking items.
+
+    Maps the same system computes the release_readiness bundle
+    (app/services/grounding.py) serves the AI grounding: the at-risk reasons
+    (target date passed), the incomplete bundled release items, and the
+    plan-vs-target drift (schedule.py CPM). Each signal becomes a checklist
+    item with source='readiness' that must be verified before the gate can
+    be approved — so the gate decision consults computed readiness, not just
+    prior-approval existence.
+
+    Computed per release (not by calling the whole bundle) so the gate
+    creation stays cheap and no project-level signal (e.g. "has a pending
+    gate approval" — circular at gate-creation time) seeds noise.
+    """
+    from datetime import date
+
+    from app.services.grounding import DONE_STATUSES
+    from app.services.schedule import project_schedule
+
+    signals: list[str] = []
+    today = date.today()
+
+    # 1. Target date passed — the at-risk reason from the readiness bundle.
+    if release.target_date:
+        try:
+            target = (
+                release.target_date
+                if isinstance(release.target_date, date)
+                else date.fromisoformat(str(release.target_date))
+            )
+            if target < today:
+                signals.append(f"Release target date {release.target_date} has passed")
+        except ValueError:
+            pass
+
+    # 2. Incomplete bundled items — the release_items section of the bundle
+    # (a bundled item whose status is not in DONE_STATUSES).
+    item_ids = [
+        ri.backlog_item_id
+        for ri in tenant_scoped(db, ReleaseItem, tenant_id).filter(
+            ReleaseItem.release_id == release.id
+        ).all()
+    ]
+    if item_ids:
+        outstanding = [
+            item for item in tenant_scoped(db, BacklogItem, tenant_id).filter(
+                BacklogItem.id.in_(item_ids)
+            ).all()
+            if item.status not in DONE_STATUSES
+        ]
+        if outstanding:
+            shown = ", ".join(f"'{item.title}'" for item in outstanding[:3])
+            more = f" (+{len(outstanding) - 3} more)" if len(outstanding) > 3 else ""
+            signals.append(
+                f"{len(outstanding)} bundled release item(s) not complete: {shown}{more}"
+            )
+
+    # 3. Plan-vs-target drift — the release_drift section (schedule.py CPM).
+    project = db.query(Project).filter(Project.id == release.project_id).first()
+    gantt = project_schedule(db, release.project_id, tenant_id, getattr(project, "project_type", None))
+    for row in gantt.get("releases", []):
+        if row.get("id") == release.id and row.get("drift_days"):
+            signals.append(f"Release is drifting {row['drift_days']} day(s) past plan")
+
+    return signals
+
+
+def _seed_gate_checklist(
+    db: Session, tenant_id: int, approval: ApprovalRequest,
+    release: Release, gate_checklist: list[str],
+):
+    """Seed the gate approval's verifiable checklist (gate-evidence P1).
+
+    Called wherever a gate approval is created: items from the lifecycle
+    template's checklist (source='lifecycle', advisory) and items from the
+    computed release_readiness signals (source='readiness', blocking —
+    approve_step 422s while any is unverified). Every checklist item is
+    verifiable from system data; the approver records verification and may
+    attach evidence via the checklist PATCH.
+    """
+    from app.models.approval import ApprovalChecklistItem
+
+    items = [
+        ApprovalChecklistItem(tenant_id=tenant_id, request_id=approval.id, text=text, source="lifecycle")
+        for text in gate_checklist
+    ]
+    items += [
+        ApprovalChecklistItem(tenant_id=tenant_id, request_id=approval.id, text=signal, source="readiness")
+        for signal in _release_readiness_signals(db, tenant_id, release)
+    ]
+    if items:
+        db.add_all(items)
+        db.commit()
+
+
 def _create_phase_approval(db: Session, release: Release, current_user: User, tenant_id: int = None):
     """Auto-create an approval request for the release's current stage gate-keeper.
     Returns {'id': approval_id, 'role': role_name} or None at the final stage.
@@ -653,6 +749,10 @@ def _create_phase_approval(db: Session, release: Release, current_user: User, te
     )
     db.add(step)
     db.commit()
+
+    # Gate-evidence P1: seed the verifiable checklist — lifecycle items
+    # (advisory) + computed readiness signals (blocking).
+    _seed_gate_checklist(db, tenant_id or release.tenant_id, approval, release, gate_checklist)
 
     return {"id": approval.id, "role": gate_role, "approver_id": approver_id}
 

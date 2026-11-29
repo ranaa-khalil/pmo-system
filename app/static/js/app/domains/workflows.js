@@ -24,7 +24,10 @@ riskMatrixProbability: ['Rare', 'Unlikely', 'Medium', 'Likely', 'Almost Certain'
 projectApprovals: [],
 selectedApproval: null,
 approvalForm: { title: '', description: '', request_type: 'release', steps: [{ role_name: 'Product Owner', step_order: 1 }] },
+// Hardcoded fallback — replaced by the server registry (GET /api/roles) on
+// first load; the fallback keeps the step dropdown working if that fails.
 raciRoles: ['Product Owner', 'Product Manager', 'Business Lead', 'UX Designer', 'Tech Lead', 'Engineering Team', 'QA Lead', 'QA Engineer', 'DevOps Lead', 'DevOps Engineer', 'CX Engineer', 'PMO'],
+raciRolesFetched: false,
 
 
 // ===== Forms =====
@@ -115,7 +118,21 @@ formStatusColor(status) {
 
 
 // ===== Approvals =====
+async loadRaciRoles() {
+    // The role registry lives server-side (GET /api/roles) — fetch ONCE per
+    // session so AI/marketing/operations gate roles ('Data/ML Lead',
+    // 'Content Lead', 'Operations Lead') appear in the step dropdown; on
+    // failure keep the hardcoded fallback so the UI never breaks.
+    if (this.raciRolesFetched) return;
+    this.raciRolesFetched = true;
+    try {
+        const roles = await this.api('GET', '/roles');
+        if (Array.isArray(roles) && roles.length) this.raciRoles = roles.map(r => r.name);
+    } catch { /* keep the hardcoded fallback list */ }
+},
+
 async loadApprovals() {
+    await this.loadRaciRoles();
     try {
         this.projectApprovals = await this.api('GET', `/projects/${this.selectedProject.id}/approvals`);
     } catch {

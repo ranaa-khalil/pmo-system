@@ -22,7 +22,11 @@ from app.models.role_assignment import RoleAssignment
 from app.models.user import User
 from app.services.auth import hash_password
 
-# The 12 RACI roles from RACI Matrix v2.3
+# The RACI registry (RACI Matrix v2.3): the 12 core roles + the three
+# lifecycle gate leads the templates gate-keep through (services/lifecycle.py
+# gate_roles: 'Data/ML Lead' for AI phases, 'Content Lead' for marketing,
+# 'Operations Lead' for operations). Without them in the registry those
+# gates degrade to claim-by-anyone.
 RACI_ROLES = [
     ("Product Owner", "Owns the product vision, priorities, and backlog. Accountable for requirements, entry type, and UAT sign-off."),
     ("Product Manager", "Plans delivery, documents requirements, prepares release notes. Accountable for UAT gate and PIV."),
@@ -36,6 +40,9 @@ RACI_ROLES = [
     ("DevOps Engineer", "Maintains build pipelines, monitors systems, executes deployments."),
     ("CX Engineer", "Monitors support tickets post-release. Accountable for post-implementation support."),
     ("PMO", "Validates business value and approves post-implementation verification."),
+    ("Data/ML Lead", "Owns dataset readiness and model design. Accountable for data, model, and evaluation gates."),
+    ("Content Lead", "Owns content production for marketing campaigns. Accountable for the Content Production gate."),
+    ("Operations Lead", "Owns execution for operations work. Accountable for the Execute gate."),
 ]
 
 DEFAULT_PASSWORD = "Pmo@2026"
@@ -61,7 +68,7 @@ DEFAULT_PLANS = [
 
 
 def seed_raci_roles_for_tenant(db, tenant_id: int) -> int:
-    """Seed the 12 standard RACI roles for ONE tenant (idempotent).
+    """Seed the standard RACI registry for ONE tenant (idempotent).
 
     Roles are a per-tenant registry: skips names already present for that
     tenant, inserts the rest, and does NOT commit — the caller owns the

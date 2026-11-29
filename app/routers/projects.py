@@ -7,6 +7,7 @@ from app.database import get_db
 from app.dependencies import get_current_user
 from app.models.client import Client
 from app.models.project import Project
+from app.models.release import Release
 from app.models.stakeholder import Stakeholder
 from app.models.tenant import Tenant
 from app.models.user import User
@@ -22,6 +23,12 @@ from app.services.scope import tenant_scoped
 from app.services.tenant import get_current_tenant
 
 router = APIRouter(prefix="/api/projects", tags=["projects"])
+
+# Release statuses that do NOT block a project's Completed transition — a
+# shipped ("Released") or abandoned ("Cancelled") release is no longer
+# in-flight. The ladder phases (Planning, In Progress, Testing, UAT,
+# Pre-Release, Post-Release and the per-type ladders) are all in-flight.
+RELEASE_TERMINAL_STATUSES = ("Released", "Cancelled")
 
 
 @router.post("", response_model=ProjectResponse, status_code=201)
@@ -91,6 +98,26 @@ def update_project(project_id: int, project_update: ProjectUpdate, db: Session =
     if not can_manage_project(current_user, project, db):
         raise HTTPException(status_code=403, detail="You don't have permission to manage this project")
     update_data = project_update.model_dump(exclude_unset=True)
+    # Completion transition (P3): a project can only be marked Completed when
+    # no release is still in-flight — every release must be Released or
+    # Cancelled first. The 422 lists the blocking releases (version + stage).
+    if update_data.get("status") == "Completed":
+        in_flight = (
+            db.query(Release)
+            .filter(Release.project_id == project_id)
+            .filter(~Release.status.in_(RELEASE_TERMINAL_STATUSES))
+            .all()
+        )
+        if in_flight:
+            blockers = ", ".join(f"{r.version} ({r.status})" for r in in_flight)
+            raise HTTPException(
+                status_code=422,
+                detail=(
+                    f"Cannot complete the project — {len(in_flight)} release(s) "
+                    f"still in flight: {blockers}. Move them to Released or "
+                    f"Cancelled first."
+                ),
+            )
     for field, value in update_data.items():
         setattr(project, field, value)
     db.commit()

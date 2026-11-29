@@ -9,6 +9,8 @@ Plans and features:
   Business:  + SSO (OIDC), audit logs export, data export, unlimited projects
   Enterprise: + SAML SSO, white-label, dedicated instance
 """
+from datetime import date
+
 from fastapi import HTTPException
 
 from app.models.tenant import PLAN_BUSINESS, PLAN_ENTERPRISE, PLAN_FREE, PLAN_TEAM
@@ -53,4 +55,49 @@ def require_feature(plan: str, feature: str):
             status_code=403,
             detail=f"Feature '{feature}' requires the {required} plan or higher. "
                    f"Your current plan is {plan}. Contact your administrator to upgrade.",
+        )
+
+
+# ── Free-plan copilot-lookup budget ──────────────────────────────────────
+# The deterministic fast path (copilot_lookup) costs ZERO LLM tokens, so
+# cheap plans get generous free lookups instead of the ai_assistant gate —
+# bounded by a per-tenant in-process daily counter (same family as the
+# middleware rate limiter; Redis-backend upgradeable later). Paid plans keep
+# the ai_assistant feature and are never budgeted here.
+LOOKUP_DAILY_LIMIT = 200
+
+
+class _DailyCounter:
+    """Per-tenant in-process daily counter: {tenant_id: (date, count)}.
+
+    check() consumes one unit and returns (allowed, used_today); the day
+    key rolls over at the local midnight."""
+
+    def __init__(self, limit: int):
+        self._limit = limit
+        self._counts: dict = {}
+
+    def check(self, tenant_id) -> tuple[bool, int]:
+        today = date.today()
+        day, count = self._counts.get(tenant_id, (today, 0))
+        if day != today:
+            day, count = today, 0
+        if count >= self._limit:
+            return False, count
+        self._counts[tenant_id] = (day, count + 1)
+        return True, count + 1
+
+
+# Singleton — one budget per process (matches the middleware rate limiter).
+lookup_budget = _DailyCounter(LOOKUP_DAILY_LIMIT)
+
+
+def require_lookup_budget(tenant_id: int) -> None:
+    """Raise 429 when the tenant's daily copilot-lookup budget is spent."""
+    allowed, used = lookup_budget.check(tenant_id)
+    if not allowed:
+        raise HTTPException(
+            status_code=429,
+            detail=f"Daily lookup limit reached ({used}/{LOOKUP_DAILY_LIMIT} per day). "
+                   f"Fast lookups reset tomorrow — upgrade your plan for the full AI assistant.",
         )

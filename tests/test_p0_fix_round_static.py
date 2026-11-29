@@ -42,7 +42,7 @@ COPILOT_JS = REPO / "app/static/js/app/domains/copilot.js"
 APP_JS = REPO / "app/static/js/app/pmo-app.js"
 INDEX_HTML = REPO / "app/templates/index.html"
 
-JS_VERSION = "20261126d"
+JS_VERSION = "20261129a"
 
 PAST_DEVELOPMENT_TAIL = ('i.get("is_done") or i.get("current_phase") in '
                          '("Testing", "Ready for UAT", "UAT", "Pre-Release", '
@@ -100,7 +100,7 @@ def test_r1_resolver_is_the_dependency_core():
     """get_current_tenant delegates to the same resolver — one source of truth."""
     src = _read(TENANT_PY)
     body = _route_body(src, "get_current_tenant")
-    assert "return resolve_tenant_for_user(db, current_user)" in body, (
+    assert "return resolve_tenant_for_user(db, current_user, request=request)" in body, (
         "the dependency must share the resolver's rules (no second copy)"
     )
 

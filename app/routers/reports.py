@@ -15,6 +15,7 @@ generates a Draft Desk draft; generation degrades to the deterministic
 snapshot rendered as markdown when the LLM is down.
 """
 from datetime import datetime
+from html import escape
 
 from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel
@@ -204,7 +205,11 @@ def send_status_report(
     else:
         body = brief_service.render_snapshot_markdown(report)
         subject = f"[PMO] Status report — {project.name}"
-    html = f"<pre style=\"font-family:inherit;white-space:pre-wrap\">{body}</pre>"
+    # The HTML part escapes the draft markdown: brief.py interpolates risk
+    # titles/release names/project names verbatim — a title like
+    # '<img src=x onerror=…>' must render as text in webmail, never live
+    # HTML (stored XSS via email).
+    html = f"<pre style=\"font-family:inherit;white-space:pre-wrap\">{escape(body)}</pre>"
 
     # R1: report send gains recipients + dispatch (the artifact chain entry
     # above stays the tamper-evident audit row — dispatch never bypasses it).

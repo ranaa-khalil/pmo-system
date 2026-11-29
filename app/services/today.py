@@ -20,7 +20,6 @@ from app.models.project import Project
 
 MAX_ROWS = 8
 OPEN_STATUSES = ("Draft", "To Do", "In Progress", "Blocked", "Review")
-OVERDUE_MONTH = "2026-01"  # target_release values earlier than the current month
 
 
 def _current_month() -> str:

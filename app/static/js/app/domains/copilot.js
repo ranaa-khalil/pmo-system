@@ -12,6 +12,7 @@ copilotInput: '',
 copilotBusy: false,
 copilotStreaming: false,    // phase 3: tokens are streaming into the live bubble
 copilotPendingProposal: null,  // {proposal_id, operations}
+copilotQuota: null,         // FR-T6: {used, limit} monthly AI-call quota — fetched when the drawer opens (null = not loaded)
 intakeKickoffOpen: false,  // Rethink MVP #4: kickoff paste card open in the ONE Ask surface
 
 // ===== Intake state =====
@@ -86,9 +87,36 @@ seedCopilotGreeting() {
 
 toggleCopilot() {
     this.copilotOpen = !this.copilotOpen;
-    if (this.copilotOpen && this.copilotMessages.length === 0) {
-        this.seedCopilotGreeting();
+    if (this.copilotOpen) {
+        if (this.copilotMessages.length === 0) {
+            this.seedCopilotGreeting();
+        }
+        // FR-T6: the header's used/limit pill loads as the drawer opens.
+        this.copilotLoadQuota();
     }
+},
+
+// FR-T6: the drawer's monthly AI-call quota — fetched when the drawer opens
+// so the header renders used/limit instead of a raw 403 surfacing mid-chat.
+// Errors are swallowed — the drawer never breaks on a quota fetch.
+async copilotLoadQuota() {
+    try {
+        const data = await this.api('GET', '/tenant/usage');
+        this.copilotQuota = { used: data.ai_calls || 0, limit: data.ai_calls_limit };
+    } catch (e) { /* quota pill stays hidden */ }
+},
+
+// FR-T6 over-quota CTA: leave the drawer, land in Settings (the Plan tiles
+// render there).
+openCopilotSettings() {
+    this.copilotOpen = false;
+    this.navigate('settings');
+},
+
+// FR-T6: the ONE deterministic over-quota text — the fast path (free
+// lookups) still works; the full assistant needs the plan upgrade.
+_copilotQuotaExceededText() {
+    return 'You have used your monthly AI calls. **Fast lookups still work** — they are free and instant. Upgrade in Settings for the full AI assistant.';
 },
 
 // New topic: clear the conversation, keep scope greeting.
@@ -181,27 +209,43 @@ async copilotAsk(text) {
     try {
         await this._copilotStreamAsk(question, history);
     } catch (e) {
-        // Degrade to the existing non-streaming call on ANY stream failure —
-        // the proven contract renders the answer (or the error) as today.
-        try {
-            const data = await this.api('POST', '/ai/copilot/chat', {
-                question,
-                project_id: this.selectedProject ? this.selectedProject.id : null,
-                history,
-            });
-            const m = this._copilotLastMessage();
+        const m = this._copilotLastMessage();
+        if (e && e.quota) {
+            // Over quota (FR-T6): the deterministic fast path still works —
+            // say so with a Settings link instead of a raw error bubble.
             if (m) {
                 m.streaming = false;
-                m.text = data.answer;
-                m.sources = data.sources || [];
-                m.references = data.references || [];
+                m.text = this._copilotQuotaExceededText();
+                m.quotaExceeded = true;
             }
-        } catch (e2) {
-            const m = this._copilotLastMessage();
-            if (m) {
-                m.streaming = false;
-                m.text = e2?.message || 'PMO Copilot request failed.';
-                m.error = true;
+        } else {
+            // Degrade to the existing non-streaming call on ANY stream failure —
+            // the proven contract renders the answer (or the error) as today.
+            try {
+                const data = await this.api('POST', '/ai/copilot/chat', {
+                    question,
+                    project_id: this.selectedProject ? this.selectedProject.id : null,
+                    history,
+                });
+                if (m) {
+                    m.streaming = false;
+                    m.text = data.answer;
+                    m.sources = data.sources || [];
+                    m.references = data.references || [];
+                }
+            } catch (e2) {
+                if (m) {
+                    m.streaming = false;
+                    if (/quota exceeded/i.test(e2?.message || '')) {
+                        // The non-streaming path can also 403 (e.g. the stream
+                        // endpoint failed first) — same deterministic message.
+                        m.text = this._copilotQuotaExceededText();
+                        m.quotaExceeded = true;
+                    } else {
+                        m.text = e2?.message || 'PMO Copilot request failed.';
+                        m.error = true;
+                    }
+                }
             }
         }
     }
@@ -242,7 +286,12 @@ async _copilotStreamAsk(question, history) {
     if (!res.ok) {
         let detail = `API error (${res.status})`;
         try { const j = await res.json(); detail = j.detail || j.message || detail; } catch (_) { /* non-JSON body */ }
-        throw new Error(detail);
+        const err = new Error(detail);
+        // FR-T6: quota exhaustion (403 'Quota exceeded: AI call limit…') is
+        // tagged so copilotAsk renders the deterministic message with a
+        // Settings link instead of a raw error bubble.
+        if (res.status === 403 && /quota exceeded/i.test(detail)) err.quota = true;
+        throw err;
     }
     const ctype = (res.headers.get('content-type') || '').toLowerCase();
     if (!ctype.includes('text/event-stream')) {

@@ -127,6 +127,11 @@ def create_tenant(
         role="owner",
     )
     db.add(membership)
+    # The 12 standard RACI roles — every new tenant starts with its own
+    # registry (roles are per-tenant; the first tenant no longer owns the
+    # registry for everyone).
+    from app.seed import seed_raci_roles_for_tenant
+    seed_raci_roles_for_tenant(db, tenant.id)
     db.commit()
 
     return {
@@ -1393,9 +1398,7 @@ def tenant_admin_create_user(
     current_user: User = Depends(get_current_user),
 ):
     """Create a new user in the current tenant (tenant admin/owner only)."""
-    from app.services.plan_enforcement import require_feature
     from app.services.usage_service import METRIC_USERS, check_quota
-    require_feature(current_tenant.plan, "team_management")
 
     # Check role
     mem = db.query(TenantMembership).filter(

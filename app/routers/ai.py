@@ -266,14 +266,32 @@ def copilot_chat_endpoint(
     current_tenant: Tenant = Depends(get_current_tenant),
 ):
     """Grounded, read-only Q&A over the user's data. Sources returned with every answer."""
-    from app.services.plan_enforcement import require_feature
-    require_feature(current_tenant.plan, "ai_assistant")
+    from app.services import copilot as copilot_service
+    from app.services.plan_enforcement import has_feature, require_feature
+
+    # Mode resolves FIRST so the Free-plan carve-out can key on it: the
+    # deterministic fast path (copilot_lookup) costs ZERO LLM tokens, so
+    # cheap plans get generous free lookups under a bounded daily budget
+    # (require_lookup_budget) instead of the ai_assistant feature gate.
+    try:
+        mode = copilot_service.resolve_mode(req.question, req.mode)
+    except ValueError as e:
+        raise HTTPException(400, str(e))
 
     tenant_config = get_ai_config(db, current_tenant.id)
+
+    if mode == "lookup" and not has_feature(current_tenant.plan, "ai_assistant"):
+        from app.services.plan_enforcement import require_lookup_budget
+        require_lookup_budget(current_tenant.id)
+        return copilot_service.copilot_lookup(
+            db, current_user, current_tenant, req.question,
+            project_id=req.project_id, forced=(req.mode == "lookup"),
+        )
+
+    require_feature(current_tenant.plan, "ai_assistant")
     if not tenant_config["api_key"]:
         raise HTTPException(400, "AI is not configured. Set the API key in Settings.")
 
-    from app.services import copilot as copilot_service
     try:
         return copilot_service.copilot_chat(
             db, current_user, current_tenant, req.question, tenant_config,

@@ -61,13 +61,67 @@ def _check_login_limit(bucket: dict[str, list[float]], key: str, max_attempts: i
     return True, 0
 
 
+def _trusted_proxy_list() -> list[str]:
+    return [p.strip() for p in settings.trusted_proxies.split(",") if p.strip()]
+
+
+def _is_trusted_proxy(addr: str, proxies: list[str]) -> bool:
+    """True if addr matches a trusted-proxy allowlist entry (IP or CIDR)."""
+    import ipaddress
+
+    try:
+        ip = ipaddress.ip_address(addr)
+    except ValueError:
+        return addr in proxies
+    for entry in proxies:
+        try:
+            if ip in ipaddress.ip_network(entry, strict=False):
+                return True
+        except ValueError:
+            if addr == entry:
+                return True
+    return False
+
+
 def _client_ip(request: _Request | None) -> str:
+    """Client IP for lockout keying.
+
+    X-Forwarded-For is honored ONLY when the socket peer is a trusted proxy
+    (settings.trusted_proxies), parsed right-to-left: the first non-trusted
+    hop is the client. With the default empty allowlist XFF is ignored
+    entirely — an attacker rotating XFF per attempt cannot bypass the
+    lockout, which keys on request.client.host instead.
+    """
     if request is None:
         return "unknown"
+    peer = request.client.host if request.client else "unknown"
+    proxies = _trusted_proxy_list()
     fwd = request.headers.get("x-forwarded-for")
-    if fwd:
-        return fwd.split(",")[0].strip()
-    return request.client.host if request.client else "unknown"
+    if not fwd or not proxies:
+        return peer
+    if not _is_trusted_proxy(peer, proxies):
+        return peer
+    for hop in reversed([h.strip() for h in fwd.split(",") if h.strip()]):
+        if not _is_trusted_proxy(hop, proxies):
+            return hop
+    return peer
+
+
+def cleanup_login_lockouts() -> None:
+    """Prune expired entries from the login lockout buckets.
+
+    Sliding-window dicts grow one key per IP/account forever; without a
+    sweep they leak. Called from the startup cleanup loop in main.py.
+    """
+    now = _time.time()
+    horizon = now - LOGIN_WINDOW_SECONDS - LOGIN_LOCKOUT_SECONDS
+    for bucket in (_login_ip_attempts, _login_account_attempts):
+        for key in list(bucket.keys()):
+            kept = [ts for ts in bucket[key] if ts > horizon]
+            if kept:
+                bucket[key] = kept
+            else:
+                bucket.pop(key, None)
 
 
 @router.post("/login", response_model=TokenResponse)

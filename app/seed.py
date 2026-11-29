@@ -60,6 +60,26 @@ DEFAULT_PLANS = [
 ]
 
 
+def seed_raci_roles_for_tenant(db, tenant_id: int) -> int:
+    """Seed the 12 standard RACI roles for ONE tenant (idempotent).
+
+    Roles are a per-tenant registry: skips names already present for that
+    tenant, inserts the rest, and does NOT commit — the caller owns the
+    transaction. Every new tenant starts with the full registry instead of
+    inheriting the first tenant's roles (or an empty one).
+    """
+    added = 0
+    existing = {
+        r.name for r in db.query(Role).filter(Role.tenant_id == tenant_id).all()
+    }
+    for name, desc in RACI_ROLES:
+        if name in existing:
+            continue
+        db.add(Role(name=name, description=desc, tenant_id=tenant_id))
+        added += 1
+    return added
+
+
 def seed():
     """Create minimal demo data if the database is empty."""
     Base.metadata.create_all(bind=engine)
@@ -153,11 +173,14 @@ def seed():
     print(f"✅ Assigned 'Enterprise' plan to tenant '{tenant.name}'")
 
     # ── RACI Roles ──────────────────────────────────────────────────────
-    for name, desc in RACI_ROLES:
-        existing = db.query(Role).filter(Role.name == name).first()
-        if not existing:
-            db.add(Role(name=name, description=desc, tenant_id=tenant.id))
-    db.commit()
+    # Per-tenant registry: seed the 12 standard roles for THIS tenant, and
+    # backfill every other existing tenant that lacks them (idempotent).
+    added = seed_raci_roles_for_tenant(db, tenant.id)
+    if added:
+        db.commit()
+    for other in db.query(Tenant).filter(Tenant.id != tenant.id).all():
+        if seed_raci_roles_for_tenant(db, other.id):
+            db.commit()
     print(f"✅ RACI roles: {db.query(Role).count()} in database")
 
     # ── Clients ─────────────────────────────────────────────────────────
@@ -209,7 +232,7 @@ def seed():
 
     # Assign Rana as PM + gate-keeper roles on PNU Cloud
     for role_name in ["Product Manager", "Product Owner", "Tech Lead", "QA Lead", "DevOps Lead"]:
-        role = db.query(Role).filter(Role.name == role_name).first()
+        role = db.query(Role).filter(Role.name == role_name, Role.tenant_id == tenant.id).first()
         if role:
             exists = db.query(RoleAssignment).filter(
                 RoleAssignment.user_id == rana.id,
@@ -409,7 +432,7 @@ def seed():
         print("✅ Created project: CloudGate Platform")
 
     # Assign Rana as PM on CloudGate
-    pm_role = db.query(Role).filter(Role.name == "Product Manager").first()
+    pm_role = db.query(Role).filter(Role.name == "Product Manager", Role.tenant_id == tenant.id).first()
     if pm_role:
         exists = db.query(RoleAssignment).filter(
             RoleAssignment.user_id == rana.id,

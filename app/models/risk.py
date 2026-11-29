@@ -36,8 +36,11 @@ class Risk(Base):
 
     id = Column(Integer, primary_key=True, index=True)
     tenant_id = Column(Integer, nullable=False, index=True)
-    project_id = Column(Integer, ForeignKey("projects.id"), nullable=False, index=True)
-    release_id = Column(Integer, nullable=True)  # optional: risk tied to a release
+    project_id = Column(Integer, ForeignKey("projects.id", ondelete="CASCADE"), nullable=False, index=True)
+    # Optional: risk tied to a release. FK + SET NULL — a release's deletion
+    # keeps the risk row and drops the link; the router validates ownership
+    # (422 when the release belongs to another project).
+    release_id = Column(Integer, ForeignKey("releases.id", ondelete="SET NULL"), nullable=True, index=True)
 
     title = Column(String(255), nullable=False)
     description = Column(Text, nullable=True)

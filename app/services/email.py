@@ -12,6 +12,7 @@ import json
 import logging
 import smtplib
 import urllib.request
+from email.header import Header
 from email.mime.multipart import MIMEMultipart
 from email.mime.text import MIMEText
 
@@ -60,11 +61,15 @@ def _send_via_smtp(to_email: str, subject: str, html_body: str, text_body: str =
     msg = MIMEMultipart("alternative")
     msg["From"] = settings.email_from
     msg["To"] = to_email
-    msg["Subject"] = subject
+    # RFC 2047 encoded-word: a raw Arabic/emoji subject raised
+    # UnicodeEncodeError inside msg.as_string().
+    msg["Subject"] = Header(subject, "utf-8")
     if text_body:
-        msg.attach(MIMEText(text_body, "plain"))
+        # us-ascii (the MIMEText default) raises on any non-ASCII body —
+        # Arabic titles are the norm in this tenant; always utf-8.
+        msg.attach(MIMEText(text_body, "plain", "utf-8"))
     if html_body:
-        msg.attach(MIMEText(html_body, "html"))
+        msg.attach(MIMEText(html_body, "html", "utf-8"))
     if not msg.get_payload():
         return False  # nothing to send
     try:
@@ -78,7 +83,9 @@ def _send_via_smtp(to_email: str, subject: str, html_body: str, text_body: str =
         server.quit()
         return True
     except Exception as e:
-        print(f"[email] SMTP failed: {e}")
+        # Surfaced, not swallowed: a send that fails must be diagnosable
+        # from the logs even though the caller only sees sent: false.
+        logger.exception(f"[email] SMTP failed: {e}")
         return False
 
 

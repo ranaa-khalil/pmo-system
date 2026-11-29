@@ -7,7 +7,7 @@ app.services.lifecycle.release_lifecycle (the software family walks the
 Each release links to backlog items and can generate release notes.
 """
 from sqlalchemy import Column, DateTime, ForeignKey, Integer, String, Text, UniqueConstraint
-from sqlalchemy.orm import relationship
+from sqlalchemy.orm import backref, relationship
 from sqlalchemy.sql import func
 
 from app.database import Base
@@ -20,7 +20,7 @@ class Release(Base):
 
     id = Column(Integer, primary_key=True, index=True)
     tenant_id = Column(Integer, nullable=True, index=True)
-    project_id = Column(Integer, ForeignKey("projects.id", ondelete="CASCADE"), nullable=False)
+    project_id = Column(Integer, ForeignKey("projects.id", ondelete="CASCADE"), nullable=False, index=True)
     version = Column(String(50), nullable=False)
     name = Column(String(255), nullable=False)
     description = Column(Text, nullable=True)
@@ -34,7 +34,10 @@ class Release(Base):
     updated_at = Column(DateTime(timezone=True), onupdate=func.now())
 
     # Relationships
-    project = relationship("Project", backref="releases")
+    # passive_deletes: a release cannot exist without its project — the
+    # DB-level ON DELETE CASCADE owns the cleanup (the ORM's default
+    # pre-NULLing of the NOT NULL project_id 500s the parent delete).
+    project = relationship("Project", backref=backref("releases", passive_deletes=True))
     items = relationship("ReleaseItem", backref="release", cascade="all, delete-orphan")
 
     def __repr__(self):

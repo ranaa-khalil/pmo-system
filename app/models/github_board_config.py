@@ -8,7 +8,7 @@ GitHub (issue created + added to project board) when they reach the
 configured export trigger phase.
 """
 from sqlalchemy import Boolean, Column, ForeignKey, Integer, String
-from sqlalchemy.orm import relationship
+from sqlalchemy.orm import backref, relationship
 from sqlalchemy.sql import func
 
 from app.database import Base
@@ -61,7 +61,10 @@ class GitHubBoardConfig(Base):
     updated_at = Column(String, server_default=func.now(), onupdate=func.now())
 
     # Relationship
-    project = relationship("Project", backref="github_board_config")
+    # passive_deletes: the config cannot exist without its project — the
+    # DB-level ON DELETE CASCADE owns the cleanup (the ORM's default
+    # pre-NULLing of the NOT NULL project_id 500s the parent delete).
+    project = relationship("Project", backref=backref("github_board_config", passive_deletes=True))
 
     def __repr__(self):
         return f"<GitHubBoardConfig(project_id={self.project_id}, repo={self.repo}, auto_export={self.auto_export})>"

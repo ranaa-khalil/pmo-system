@@ -1,5 +1,20 @@
 """Test the guest approval link API — TDD."""
 
+import pytest
+
+
+@pytest.fixture(autouse=True)
+def _stub_gate_digest(monkeypatch):
+    """The approval-creation flow fires the gate digest (AI evidence draft).
+    These API tests stay hermetic: the fire is stubbed here; the wiring is
+    exercised in tests/test_gates_reporting_fix_wave.py."""
+    import app.services.digest as digest_module
+
+    monkeypatch.setattr(
+        digest_module, "fire_gate_digest",
+        lambda *a, **k: {"digest_fired": False, "stubbed": True},
+    )
+
 
 class TestGuestLinksAPI:
     """Tokenized links: create/list/revoke + public view/decide."""

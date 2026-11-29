@@ -181,6 +181,107 @@ def render_snapshot_markdown(report: dict) -> str:
     return "\n".join(lines).strip()
 
 
+# Degraded-fallback statuses: work the client-facing floor treats as shipped.
+CLIENT_DONE_STATUSES = ("Done", "Approved")
+# Internal statuses the evidence floor counts as still open at the gate.
+EVIDENCE_OPEN_STATUSES = ("In Progress", "Blocked")
+
+
+def _upcoming_milestones(db: Session, tenant: Tenant, project, limit: int = 6) -> list[dict]:
+    """Milestones still ahead, target date first — the client floor's dates."""
+    from app.models.milestone import Milestone
+    from app.models.roadmap import Roadmap
+    from app.services.scope import tenant_scoped
+
+    rows = (
+        tenant_scoped(db, Milestone, tenant.id)
+        .join(Roadmap, Milestone.roadmap_id == Roadmap.id)
+        .filter(Roadmap.project_id == project.id)
+        .order_by(Milestone.target_date)
+        .all()
+    )
+    out = []
+    for m in rows:
+        if not m.title or (m.status or "").lower() in ("done", "completed"):
+            continue
+        out.append({"title": m.title, "target_date": str(m.target_date) if m.target_date else None})
+    return out[:limit]
+
+
+def _client_progress_markdown(db: Session, tenant: Tenant, project) -> str:
+    """Degraded fallback for the client audience: progress + upcoming only.
+
+    The client profile (AUDIENCE_PROFILES) is plain language — no by-phase
+    counts, no internal statuses. What shipped, what's in the works, and the
+    dates ahead. Same tenant_scoped seam as the grounding bundles.
+    """
+    from app.models.backlog_item import BacklogItem
+    from app.services.scope import tenant_scoped
+
+    items = tenant_scoped(db, BacklogItem, tenant.id).filter(
+        BacklogItem.project_id == project.id,
+    ).order_by(BacklogItem.id).all()
+    done_items = [i for i in items if i.status in CLIENT_DONE_STATUSES]
+    in_flight = [i for i in items if i.status not in CLIENT_DONE_STATUSES]
+    progress = round(len(done_items) / len(items) * 100) if items else 0
+
+    lines = [f"# Client update — {project.name}", ""]
+    lines.append(f"- {len(done_items)} of {len(items)} items complete ({progress}%)")
+    if done_items:
+        lines += ["", "## What shipped"]
+        lines += [f"- {i.title}" for i in done_items[-8:]]
+    if in_flight:
+        lines += ["", "## In the works"]
+        lines += [f"- {i.title}" for i in in_flight[:8]]
+    milestones = _upcoming_milestones(db, tenant, project)
+    if milestones:
+        lines += ["", "## What's next"]
+        for m in milestones:
+            target = f", target {m['target_date']}" if m.get("target_date") else ""
+            lines.append(f"- {m['title']}{target}")
+    return "\n".join(lines).strip()
+
+
+def _evidence_summary_markdown(db: Session, tenant: Tenant, project) -> str:
+    """Degraded fallback for the approver_gate audience: the deterministic
+    evidence summary.
+
+    Mirrors evidence.draft_evidence's grounding without the LLM: what's
+    waiting on sign-off + the gate's deliverables + the release's real
+    backlog state. Gate-only — no status noise beyond the gate itself.
+    """
+    from app.models.approval import ApprovalRequest
+    from app.models.backlog_item import BacklogItem
+    from app.services.lifecycle import gate_deliverables, gate_roles
+    from app.services.scope import tenant_scoped
+
+    pending = tenant_scoped(db, ApprovalRequest, tenant.id).filter(
+        ApprovalRequest.project_id == project.id,
+        ApprovalRequest.status == "Pending",
+    ).order_by(ApprovalRequest.id).all()
+    items = tenant_scoped(db, BacklogItem, tenant.id).filter(
+        BacklogItem.project_id == project.id,
+    ).order_by(BacklogItem.id).all()
+    open_items = [i for i in items if i.status in EVIDENCE_OPEN_STATUSES]
+
+    lines = [f"# Gate evidence — {project.name}", ""]
+    if pending:
+        lines.append("## Awaiting sign-off")
+        for a in pending:
+            role = gate_roles(project.project_type).get(a.target_phase or "", "approver")
+            lines.append(f"- {a.title} — {a.target_phase or 'phase unspecified'} (awaiting {role})")
+            for d in gate_deliverables(project.project_type).get(a.target_phase or "", []):
+                lines.append(f"  - {d}")
+    else:
+        lines.append("## No gate approvals pending")
+    lines += ["", f"## Release backlog state ({len(items)} items, {len(open_items)} open)"]
+    if items:
+        lines += [f"- {i.title} [{i.item_type or 'Feature'}] — {i.current_phase}, {i.status}" for i in items[:20]]
+    else:
+        lines.append("(empty backlog)")
+    return "\n".join(lines).strip()
+
+
 def draft_report(
     db: Session,
     tenant: Tenant,
@@ -209,14 +310,27 @@ def draft_report(
         report["degraded"] = False
         return report
 
-    # LLM down / unconfigured / over quota → deterministic markdown draft
+    # LLM down / unconfigured / over quota → deterministic markdown draft.
+    # Audience-aware: the client profile forbids internal jargon (no by-phase
+    # counts, no internal statuses) and the approver gate profile is gate-only
+    # — the generic snapshot would serve both the same internal numbers.
     data_hash = _data_fingerprint({"project_id": project.id, "audience": audience})
+    generic = fallback_markdown or render_markdown(project, AUDIENCE_PROFILES[audience], {})
+    markdown = generic
+    if audience == "client":
+        try:
+            markdown = _client_progress_markdown(db, tenant, project)
+        except Exception:  # noqa: BLE001 — the degraded floor never blocks
+            markdown = generic
+    elif audience == "approver_gate":
+        try:
+            markdown = _evidence_summary_markdown(db, tenant, project)
+        except Exception:  # noqa: BLE001 — the degraded floor never blocks
+            markdown = generic
     return {
         "audience": audience,
         "content": {},
-        "markdown": fallback_markdown or render_markdown(
-            project, AUDIENCE_PROFILES[audience], {},
-        ),
+        "markdown": markdown,
         "sections": [],
         "data_hash": data_hash,
         "report_id": None,

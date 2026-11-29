@@ -35,8 +35,10 @@ def get_current_user(
     if user is None or not user.is_active:
         raise credentials_exception
     # Token version check: a bumped user.token_version (password reset,
-    # logout-everywhere) revokes every previously issued JWT.
-    if payload.get("tv") is not None and payload["tv"] != (user.token_version or 0):
+    # logout-everywhere) revokes every previously issued JWT. A MISSING `tv`
+    # claim is invalid — create_access_token always stamps it, so a tv-less
+    # token was not minted here (forgeable by anyone who has seen the source).
+    if payload.get("tv") is None or payload["tv"] != (user.token_version or 0):
         raise credentials_exception
     return user
 

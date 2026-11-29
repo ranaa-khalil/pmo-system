@@ -144,10 +144,10 @@ def ai_configured(monkeypatch):
 class TestGroundingBundles:
     """The five bundles: contract shape + the tenant_scoped seam."""
 
-    def test_all_five_bundles_exist(self):
+    def test_all_six_bundles_exist(self):
         assert grounding.BUNDLES == (
             "project_health", "release_readiness", "risk_exposure",
-            "stakeholder_map", "backlog_shape",
+            "stakeholder_map", "backlog_shape", "decisions",
         )
 
     def test_bundle_contract_shape(self, db, copilot_world):
@@ -255,7 +255,7 @@ class TestGroundingBundles:
             "projects", "project_identity", "portfolio_identity",
             "pending_approvals", "aging_items", "overdue_tasks",
             "at_risk_releases", "open_risks", "predictive_flags",
-            "epic_tree", "schedule", "schedules",
+            "epic_tree", "schedule", "schedules", "decisions",
         }
         ctx = copilot_service.build_context(
             db, copilot_world["admin"], copilot_world["tenant"],

@@ -4,8 +4,9 @@ Every AI call goes through call_llm: ~20s timeout per attempt, exactly one
 retry (2 attempts total), a deterministic fallback on failure (AI NEVER
 blocks a user flow — the fallback string is deliberately non-JSON so
 downstream parsers yield {} and the caller's own deterministic path runs),
-and one LlmUsage row per call. Tenant LLM keys come from tenant_config —
-key VALUES are never logged or recorded.
+and one LlmUsage row per attempted call (a call with no API key configured
+attempted nothing and writes no row). Tenant LLM keys come from
+tenant_config — key VALUES are never logged or recorded.
 """
 import json
 import logging
@@ -85,11 +86,14 @@ def call_llm(
     _enforce_ai_quota(tenant_config)
     started = time.monotonic()
     ok = False
+    attempted = True
     provider_usage = None
     try:
         api_key, base_url, model = _resolve_config(tenant_config)
         if not api_key:
             logger.info("AI not configured (feature=%s) — deterministic fallback", feature)
+            # Nothing was attempted — no llm_usage row (honest metering).
+            attempted = False
             return FALLBACK_TEXT
 
         headers = {"Authorization": f"Bearer {api_key}", "Content-Type": "application/json"}
@@ -127,7 +131,8 @@ def call_llm(
                     time.sleep(RETRY_DELAY_S)
         return FALLBACK_TEXT
     finally:
-        _record_usage(tenant_config, feature, ok, time.monotonic() - started, provider_usage)
+        _record_usage(tenant_config, feature, ok, time.monotonic() - started, provider_usage,
+                      attempted=attempted)
 
 
 def stream_llm(
@@ -153,12 +158,15 @@ def stream_llm(
     _enforce_ai_quota(tenant_config)
     started = time.monotonic()
     ok = False
+    attempted = True
     provider_usage = None
     yielded = 0
     try:
         api_key, base_url, model = _resolve_config(tenant_config)
         if not api_key:
             logger.info("AI not configured (feature=%s) — streaming fallback", feature)
+            # Nothing was attempted — no llm_usage row (honest metering).
+            attempted = False
             raise LLMStreamError("AI not configured")
 
         headers = {"Authorization": f"Bearer {api_key}", "Content-Type": "application/json"}
@@ -232,7 +240,8 @@ def stream_llm(
             f"stream failed: {type(last_error).__name__ if last_error else 'no content'}"
         )
     finally:
-        _record_usage(tenant_config, feature, ok, time.monotonic() - started, provider_usage)
+        _record_usage(tenant_config, feature, ok, time.monotonic() - started, provider_usage,
+                      attempted=attempted)
 
 
 def _record_usage(
@@ -241,8 +250,15 @@ def _record_usage(
     ok: bool,
     elapsed_s: float,
     provider_usage: dict | None = None,
+    attempted: bool = True,
 ) -> None:
-    """One LlmUsage row per call. Key values are never recorded."""
+    """One LlmUsage row per ATTEMPTED call. Key values are never recorded.
+
+    A call with no API key configured attempted nothing (no HTTP request, no
+    provider contact) — it writes no row, so a tenant without a key never
+    accumulates quota-consuming rows."""
+    if not attempted:
+        return
     try:
         from app.database import SessionLocal
         from app.models.llm_usage import LlmUsage

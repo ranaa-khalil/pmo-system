@@ -98,7 +98,7 @@ def test_wrapper_no_key_never_raises(db, auth_user, monkeypatch):
     assert out == FALLBACK_TEXT
     assert attempts == []  # no HTTP call without a key
     rows = _usage_rows(db, auth_user["tenant"].id)
-    assert len(rows) == 1 and rows[0].ok is False
+    assert rows == []  # nothing attempted without a key — no llm_usage row (honest metering)
 
 
 def test_fallback_is_non_json_so_intake_verbatim_path_triggers():

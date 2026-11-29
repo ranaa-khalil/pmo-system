@@ -181,6 +181,8 @@ draftAudiences: [
     { key: 'exec_weekly', label: 'Executive weekly' },
     { key: 'pm_weekly', label: 'PM weekly' },
     { key: 'client', label: 'Client update' },
+    { key: 'approver_gate', label: 'Gate evidence' },
+    { key: 'team_daily', label: 'Team daily' },
 ],
 async openStatusReport() {
     this.showReportModal = true;
@@ -213,6 +215,12 @@ async openDraftDeskForProject(projectId, audience = '') {
     if (project) { this.selectedProject = project; this.openDraftDesk(audience); return; }
     await this.selectProjectById(projectId);
     if (this.selectedProject && this.selectedProject.id === projectId) this.openDraftDesk(audience);
+},
+async openApprovalEvidenceDesk() {
+    // Gate evidence pack (Rethink §3 #2): the Draft Desk pre-scoped to the
+    // approval's project with the approver_gate audience, drafting immediately.
+    await this.openDraftDeskForProject(this.selectedApproval?.project_id, 'approver_gate');
+    this.generateDraft('approver_gate');
 },
 async generateDraft(audience) {
     if (this.draftDeskBusy || !this.selectedProject) return;

@@ -331,6 +331,9 @@
                     <button @click="copilotStartEscalationIntake()" class="px-3 py-1.5 rounded-lg text-[11px] font-medium text-ink-600 border border-ink-200 hover:bg-ink-50 transition-colors" title="Escalation interview — draft the note with the PMO Copilot">
                         Escalate with AI
                     </button>
+                    <button @click="openApprovalEvidenceDesk()" class="px-3 py-1.5 rounded-lg text-[11px] font-medium text-ink-600 border border-ink-200 hover:bg-ink-50 transition-colors" title="Gate evidence pack — draft the evidence for this gate in the Draft Desk">
+                        Gate evidence
+                    </button>
                     <button @click="openDraftDeskForProject(selectedApproval?.project_id)" class="px-3 py-1.5 rounded-lg text-[11px] font-medium text-white bg-brand-600 hover:bg-brand-700 transition-colors" title="Draft Desk — draft an update for this approval's project">
                         Draft update
                     </button>

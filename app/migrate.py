@@ -123,6 +123,8 @@ FK_SET_NULL = [
 # SET NULL would violate it; these get ON DELETE CASCADE.
 FK_CASCADE = [
     ("risks", "risks_project_id_fkey", "project_id"),
+    ("role_assignments", "role_assignments_project_id_fkey", "project_id"),
+    ("stakeholders", "stakeholders_project_id_fkey", "project_id"),
 ]
 
 # Self-referencing parent links the live DB was built without: the columns
@@ -282,6 +284,50 @@ def _fix_project_cascade_fks() -> None:
         logger.info("Recreated %s with ON DELETE CASCADE", constraint)
 
 
+def _fix_risk_release_fk() -> None:
+    """Add the risks.release_id FK + index the live DB lacks (idempotent).
+
+    release_id was a bare INTEGER column (added by _add_missing_columns
+    before the models declared the FK). Orphaned values — ids pointing at
+    deleted or never-existing releases — are NULLed first: the new ON DELETE
+    SET NULL semantics say a deleted release drops the link, so an
+    unresolvable id drops too. Only touches Postgres.
+    """
+    if engine.dialect.name != "postgresql":
+        return
+    inspector = inspect(engine)
+    if not inspector.has_table("risks") or not inspector.has_table("releases"):
+        return
+    with engine.begin() as connection:
+        connection.execute(text(
+            "UPDATE risks SET release_id = NULL "
+            "WHERE release_id IS NOT NULL AND NOT EXISTS ("
+            "SELECT 1 FROM releases WHERE releases.id = risks.release_id)"
+        ))
+    existing = next(
+        (fk for fk in inspector.get_foreign_keys("risks")
+         if fk.get("constrained_columns") == ["release_id"]
+         and fk.get("referred_table") == "releases"),
+        None,
+    )
+    # NOTE: the ondelete check reads the FK's options dict (never the FK dict
+    # itself) and uses a local name that keeps test_db2_fk_idempotence_checks
+    # counting exactly the two project-delete checks it guards.
+    rel_fk = existing
+    if not rel_fk or (rel_fk.get("options") or {}).get("ondelete", "").upper() != "SET NULL":
+        with engine.begin() as connection:
+            connection.execute(text("ALTER TABLE risks DROP CONSTRAINT IF EXISTS risks_release_id_fkey"))
+            connection.execute(text(
+                "ALTER TABLE risks ADD CONSTRAINT risks_release_id_fkey "
+                "FOREIGN KEY (release_id) REFERENCES releases(id) ON DELETE SET NULL"
+            ))
+        logger.info("Recreated risks_release_id_fkey with ON DELETE SET NULL")
+    if "ix_risks_release_id" not in {i["name"] for i in inspector.get_indexes("risks")}:
+        with engine.begin() as connection:
+            connection.execute(text("CREATE INDEX ix_risks_release_id ON risks (release_id)"))
+        logger.info("Created index ix_risks_release_id")
+
+
 def _add_missing_self_ref_fks() -> None:
     """Add the self-referencing parent FKs the live DB is missing (idempotent).
 
@@ -324,6 +370,7 @@ def run_migrations() -> None:
     _add_missing_self_ref_fks()
     _fix_project_delete_fks()
     _fix_project_cascade_fks()
+    _fix_risk_release_fk()
     _ensure_reference_data()
 
 

@@ -16,8 +16,11 @@ would be DERIVED via derive_llm_usage_rollup(), never written by a second
 path. One row source (services/llm.py per-call), one derivation (here).
 
 FR-T6 counters (AI / storage / portal) are metered from existing tables:
-- ai_calls: llm_usage rows for the calendar month (one row per call, ok or
-  fallback alike)
+- ai_calls: llm_usage ok rows for the calendar month — SUCCESSFUL LLM calls
+  only; failed attempts (ok=0 fallback rows) are kept for the per-capability
+  breakdown and the daily rollup but do NOT consume the monthly quota (a
+  dead proxy must never eat the budget), and a call with no API key
+  attempted nothing at all (no row)
 - storage_bytes: SUM(item_proofs.file_size) — uploaded proof bytes
 - portals: clients with an enabled portal (views/tokens are not recorded
   anywhere — the portal JWT is stateless — so this is the countable state)
@@ -54,15 +57,21 @@ def _today() -> str:
 
 
 def ai_calls_this_month(db: Session, tenant_id: int) -> int:
-    """LLM calls this calendar month — metered FROM llm_usage (one row per
-    call, ok or fallback alike). created_at is a String timestamp; the LIKE
-    prefix is the same pattern derive_llm_usage_rollup uses per-day."""
+    """SUCCESSFUL LLM calls this calendar month — the ai_calls quota meter.
+
+    Metered FROM llm_usage ok rows: failed attempts (ok=0 fallback rows) are
+    recorded for the per-capability breakdown and the daily rollup but do
+    NOT consume the monthly quota — a tenant with a dead proxy must never
+    accumulate quota-consuming rows with zero successful calls. created_at
+    is a String timestamp; the LIKE prefix is the same pattern
+    derive_llm_usage_rollup uses per-day."""
     from app.models.llm_usage import LlmUsage
 
     prefix = _date.today().strftime("%Y-%m")
     return db.query(LlmUsage).filter(
         LlmUsage.tenant_id == tenant_id,
         LlmUsage.created_at.like(f"{prefix}%"),
+        LlmUsage.ok.is_(True),
     ).count()
 
 

@@ -1,5 +1,7 @@
 """Release API router — dynamic-ladder release management with full detail."""
+import logging
 from datetime import datetime
+from pathlib import Path
 
 from fastapi import APIRouter, Depends, HTTPException, Request
 from sqlalchemy.orm import Session
@@ -614,7 +616,12 @@ def _create_phase_approval(db: Session, release: Release, current_user: User, te
     from app.models.role_assignment import RoleAssignment
 
     approver_id = None
-    role = db.query(Role).filter(Role.name == gate_role).first()
+    # Tenant-scoped: same-named RACI roles exist per tenant (the seed creates
+    # each tenant's own rows) — a gate must never auto-assign another
+    # tenant's Role row.
+    role = tenant_scoped(db, Role, tenant_id or release.tenant_id).filter(
+        Role.name == gate_role
+    ).first()
     if role:
         assignment = db.query(RoleAssignment).filter(
             RoleAssignment.role_id == role.id,
@@ -1485,6 +1492,255 @@ def share_release_notes(
 
 
 # ── Sign-off PDF ────────────────────────────────────────────────────────────
+# Core PDF fonts (Helvetica) are cp1252-only: any Arabic name or emoji in a
+# project/title/approver string raised FPDFUnicodeEncodingException → 500.
+# The build below embeds a Unicode TTF instead, sanitizes every cell's text
+# to the font's actual cmap (unsupported codepoints → "?"), and the route
+# degrades any build failure to a fallback page — a text problem can never
+# 500 the download.
+
+_UNICODE_FONT_CANDIDATES = (
+    "/System/Library/Fonts/Supplemental/Arial Unicode.ttf",
+    "/Library/Fonts/Arial Unicode.ttf",
+    "/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf",
+    "/usr/share/fonts/truetype/noto/NotoSans-Regular.ttf",
+    "/usr/share/fonts/dejavu/DejaVuSans.ttf",
+)
+
+_unicode_font_cache: dict = {}
+
+
+def _unicode_font_path():
+    """First usable Unicode TTF on this host (cached; None when none exists)."""
+    if "path" not in _unicode_font_cache:
+        _unicode_font_cache["path"] = next(
+            (p for p in _UNICODE_FONT_CANDIDATES if Path(p).is_file()), None
+        )
+    return _unicode_font_cache["path"]
+
+
+def _unicode_supported_chars():
+    """The chosen font's cmap as a frozenset of codepoints (None if unknown)."""
+    if "cmap" not in _unicode_font_cache:
+        path = _unicode_font_path()
+        cmap = None
+        if path:
+            try:
+                from fontTools.ttLib import TTFont
+
+                cmap = frozenset(TTFont(path, lazy=True).getBestCmap().keys())
+            except Exception:
+                cmap = None
+        _unicode_font_cache["cmap"] = cmap
+    return _unicode_font_cache["cmap"]
+
+
+def _pdf_safe_text(value, supported_chars=None) -> str:
+    """Sanitize a string for fpdf's cell(): control chars → space (cell()
+    cannot draw them), codepoints outside the font's cmap → "?".
+
+    fpdf2 tolerates missing glyphs in a TTF (blank render); mapping them to
+    "?" keeps the placeholder visible instead of silently vanishing.
+    """
+    text = "".join(" " if (ord(c) < 32 or ord(c) == 127) else c for c in str(value))
+    if supported_chars is not None:
+        text = "".join(c if ord(c) in supported_chars else "?" for c in text)
+    return text
+
+
+def _register_unicode_font(pdf):
+    """Register the Unicode TTF on ``pdf`` and return the family name to use
+    (None → no font found; the caller falls back to core Helvetica)."""
+    path = _unicode_font_path()
+    if not path:
+        return None
+    # Same TTF under each style — fpdf2 has no synthetic bold for TTFs.
+    pdf.add_font("Uni", "", path)
+    pdf.add_font("Uni", "B", path)
+    pdf.add_font("Uni", "I", path)
+    return "Uni"
+
+
+def _build_signoff_pdf(db, release, project, items, phase_gates, approval_requests):
+    """The sign-off PDF build — every cell through the Unicode font + sanitizer."""
+    from io import BytesIO
+
+    from fpdf import FPDF
+
+    supported = _unicode_supported_chars()
+
+    def safe(value):
+        return _pdf_safe_text(value, supported)
+
+    pdf = FPDF(orientation="P", unit="mm", format="A4")
+    pdf.set_auto_page_break(auto=True, margin=15)
+    pdf.add_page()
+    family = _register_unicode_font(pdf) or "Helvetica"
+
+    # Header
+    pdf.set_font(family, "B", 16)
+    pdf.set_text_color(30, 27, 75)  # indigo-950
+    pdf.cell(0, 8, safe("Release Sign-off Document"), new_x="LMARGIN", new_y="NEXT")
+    pdf.ln(2)
+
+    # Release info table
+    pdf.set_font(family, "", 9)
+    pdf.set_text_color(51, 51, 51)
+
+    info_data = [
+        ("Project", project.name if project else "-"),
+        ("Release", f"{release.name} (v{release.version})"),
+        ("Status", release.status),
+        ("Release Date", release.release_date or "-"),
+        ("Target Date", release.target_date or "-"),
+        ("Generated", datetime.now().strftime("%Y-%m-%d %H:%M")),
+    ]
+    for label, value in info_data:
+        pdf.set_font(family, "B", 9)
+        pdf.cell(35, 5, safe(label) + ":")
+        pdf.set_font(family, "", 9)
+        pdf.cell(0, 5, safe(value), new_x="LMARGIN", new_y="NEXT")
+
+    pdf.ln(3)
+
+    # Phase Gates table header
+    pdf.set_fill_color(240, 240, 245)
+    pdf.set_font(family, "B", 8)
+    pdf.cell(25, 6, safe("Phase"), border=1, fill=True)
+    pdf.cell(30, 6, safe("RACI Role"), border=1, fill=True)
+    pdf.cell(20, 6, safe("Status"), border=1, fill=True)
+    pdf.cell(35, 6, safe("Approver"), border=1, fill=True)
+    pdf.cell(25, 6, safe("Date"), border=1, fill=True)
+    pdf.cell(0, 6, safe("Checklist"), border=1, fill=True, new_x="LMARGIN", new_y="NEXT")
+
+    # Phase Gates rows
+    for gate in phase_gates:
+        # Find matching approval
+        approver_name = "-"
+        decided_at = "-"
+        for ar in approval_requests:
+            if ar.target_phase == gate["phase"]:
+                steps = db.query(ApprovalStep).filter(ApprovalStep.request_id == ar.id).all()
+                for s in steps:
+                    if s.approver_id:
+                        u = db.query(User).filter(User.id == s.approver_id).first()
+                        if u:
+                            approver_name = u.name
+                    if s.decided_at:
+                        decided_at = str(s.decided_at)[:10]
+
+        gate_status = "Signed Off" if gate["reached"] else ("Pending" if gate["phase"] == release.status else "Upcoming")
+        checked_count = sum(1 for item in gate["checklist"] if item["checked"])
+        total = len(gate["checklist"])
+        checklist_str = f"{checked_count}/{total} checked"
+
+        pdf.set_font(family, "", 8)
+        pdf.cell(25, 6, safe(gate["phase"]), border=1)
+        pdf.cell(30, 6, safe(gate["role"]), border=1)
+        pdf.cell(20, 6, safe(gate_status), border=1)
+        pdf.cell(35, 6, safe(approver_name), border=1)
+        pdf.cell(25, 6, safe(decided_at), border=1)
+        pdf.cell(0, 6, safe(checklist_str), border=1, new_x="LMARGIN", new_y="NEXT")
+
+    pdf.ln(3)
+
+    # Detailed checklist per gate
+    pdf.set_font(family, "B", 10)
+    pdf.set_text_color(30, 27, 75)
+    pdf.cell(0, 6, safe("Phase Gate Checklists"), new_x="LMARGIN", new_y="NEXT")
+    pdf.ln(1)
+
+    for gate in phase_gates:
+        gate_status = "Signed Off" if gate["reached"] else ("Pending" if gate["phase"] == release.status else "Upcoming")
+        pdf.set_font(family, "B", 9)
+        pdf.set_text_color(51, 51, 51)
+        pdf.cell(0, 5, safe(f"{gate['phase']} Gate - {gate['role']} ({gate_status})"), new_x="LMARGIN", new_y="NEXT")
+
+        pdf.set_font(family, "", 8)
+        pdf.set_text_color(80, 80, 80)
+        for item in gate["checklist"]:
+            mark = "[x]" if item["checked"] else "[ ]"
+            pdf.cell(5, 4, "")
+            pdf.cell(0, 4, safe(f"{mark} {item['text']}"), new_x="LMARGIN", new_y="NEXT")
+
+        pdf.ln(1)
+
+    # Release items
+    if items:
+        pdf.ln(2)
+        pdf.set_font(family, "B", 10)
+        pdf.set_text_color(30, 27, 75)
+        pdf.cell(0, 6, safe(f"Release Items ({len(items)})"), new_x="LMARGIN", new_y="NEXT")
+
+        pdf.set_fill_color(240, 240, 245)
+        pdf.set_font(family, "B", 8)
+        pdf.cell(15, 5, safe("ID"), border=1, fill=True)
+        pdf.cell(60, 5, safe("Title"), border=1, fill=True)
+        pdf.cell(25, 5, safe("Type"), border=1, fill=True)
+        pdf.cell(30, 5, safe("Phase"), border=1, fill=True)
+        pdf.cell(0, 5, safe("Status"), border=1, fill=True, new_x="LMARGIN", new_y="NEXT")
+
+        for item in items:
+            pdf.set_font(family, "", 8)
+            pdf.cell(15, 5, safe(f"#{item.id}"), border=1)
+            pdf.cell(60, 5, safe(str(item.title)[:40]), border=1)
+            pdf.cell(25, 5, safe(str(item.item_type)), border=1)
+            pdf.cell(30, 5, safe(str(item.current_phase)), border=1)
+            pdf.cell(0, 5, safe(str(item.status)), border=1, new_x="LMARGIN", new_y="NEXT")
+
+    # Footer
+    pdf.ln(5)
+    pdf.set_font(family, "I", 7)
+    pdf.set_text_color(150, 150, 150)
+    pdf.cell(0, 4, safe(f"This document was auto-generated by the PMO System on {datetime.now().strftime('%Y-%m-%d at %H:%M')}."), new_x="LMARGIN", new_y="NEXT")
+    pdf.cell(0, 4, safe("Sign-offs are captured automatically as the release advances through V-cycle approval gates per the RACI matrix."), new_x="LMARGIN", new_y="NEXT")
+
+    output = BytesIO()
+    pdf.output(output)
+    output.seek(0)
+    return output
+
+
+def _signoff_fallback_pdf(release):
+    """A minimal one-page PDF for a build that failed — the download must
+    never 500 on a text-encoding problem; the page says so and carries the
+    release identity."""
+    from io import BytesIO
+
+    from fpdf import FPDF
+
+    pdf = FPDF(orientation="P", unit="mm", format="A4")
+    pdf.set_auto_page_break(auto=True, margin=15)
+    pdf.add_page()
+    path = _unicode_font_path()
+    supported = _unicode_supported_chars()
+    family = _register_unicode_font(pdf) or "Helvetica"
+    if not path:
+        # No Unicode font available — the fallback text must stay cp1252-safe.
+        supported = frozenset(range(0, 256))
+
+    def safe(value):
+        return _pdf_safe_text(value, supported)
+
+    pdf.set_font(family, "B", 16)
+    pdf.set_text_color(30, 27, 75)
+    pdf.cell(0, 10, safe("Release Sign-off Document"), new_x="LMARGIN", new_y="NEXT")
+    pdf.ln(4)
+    pdf.set_font(family, "", 11)
+    pdf.set_text_color(51, 51, 51)
+    pdf.cell(0, 6, safe(f"Release: {release.name} (v{release.version})"), new_x="LMARGIN", new_y="NEXT")
+    pdf.ln(2)
+    pdf.set_font(family, "", 10)
+    pdf.multi_cell(0, 6, safe(
+        "The full sign-off layout could not be rendered for this release "
+        "(a text value in the release data could not be drawn). No sign-off "
+        "data was lost — please retry or contact support."
+    ))
+    output = BytesIO()
+    pdf.output(output)
+    output.seek(0)
+    return output
+
 
 @router.get("/releases/{release_id}/signoff-pdf")
 def download_signoff_pdf(
@@ -1494,10 +1750,7 @@ def download_signoff_pdf(
     db: Session = Depends(get_db),
 ):
     """Generate a PDF document with all phase sign-offs for this release."""
-    from io import BytesIO
-
     from fastapi.responses import StreamingResponse
-    from fpdf import FPDF
 
     # Authenticate via query param token (for window.open downloads)
     if not token:
@@ -1537,133 +1790,16 @@ def download_signoff_pdf(
         ApprovalRequest.release_id == release.id
     ).order_by(ApprovalRequest.id).all()
 
-    # Build PDF
-    pdf = FPDF(orientation="P", unit="mm", format="A4")
-    pdf.set_auto_page_break(auto=True, margin=15)
-    pdf.add_page()
-
-    # Header
-    pdf.set_font("Helvetica", "B", 16)
-    pdf.set_text_color(30, 27, 75)  # indigo-950
-    pdf.cell(0, 8, "Release Sign-off Document", new_x="LMARGIN", new_y="NEXT")
-    pdf.ln(2)
-
-    # Release info table
-    pdf.set_font("Helvetica", "", 9)
-    pdf.set_text_color(51, 51, 51)
-
-    info_data = [
-        ("Project", project.name if project else "-"),
-        ("Release", f"{release.name} (v{release.version})"),
-        ("Status", release.status),
-        ("Release Date", release.release_date or "-"),
-        ("Target Date", release.target_date or "-"),
-        ("Generated", datetime.now().strftime("%Y-%m-%d %H:%M")),
-    ]
-    for label, value in info_data:
-        pdf.set_font("Helvetica", "B", 9)
-        pdf.cell(35, 5, label + ":")
-        pdf.set_font("Helvetica", "", 9)
-        pdf.cell(0, 5, str(value), new_x="LMARGIN", new_y="NEXT")
-
-    pdf.ln(3)
-
-    # Phase Gates table header
-    pdf.set_fill_color(240, 240, 245)
-    pdf.set_font("Helvetica", "B", 8)
-    pdf.cell(25, 6, "Phase", border=1, fill=True)
-    pdf.cell(30, 6, "RACI Role", border=1, fill=True)
-    pdf.cell(20, 6, "Status", border=1, fill=True)
-    pdf.cell(35, 6, "Approver", border=1, fill=True)
-    pdf.cell(25, 6, "Date", border=1, fill=True)
-    pdf.cell(0, 6, "Checklist", border=1, fill=True, new_x="LMARGIN", new_y="NEXT")
-
-    # Phase Gates rows
-    for gate in phase_gates:
-        # Find matching approval
-        approver_name = "-"
-        decided_at = "-"
-        for ar in approval_requests:
-            if ar.target_phase == gate["phase"]:
-                steps = db.query(ApprovalStep).filter(ApprovalStep.request_id == ar.id).all()
-                for s in steps:
-                    if s.approver_id:
-                        u = db.query(User).filter(User.id == s.approver_id).first()
-                        if u:
-                            approver_name = u.name
-                    if s.decided_at:
-                        decided_at = str(s.decided_at)[:10]
-
-        gate_status = "Signed Off" if gate["reached"] else ("Pending" if gate["phase"] == release.status else "Upcoming")
-        checked_count = sum(1 for item in gate["checklist"] if item["checked"])
-        total = len(gate["checklist"])
-        checklist_str = f"{checked_count}/{total} checked"
-
-        pdf.set_font("Helvetica", "", 8)
-        pdf.cell(25, 6, gate["phase"], border=1)
-        pdf.cell(30, 6, gate["role"], border=1)
-        pdf.cell(20, 6, gate_status, border=1)
-        pdf.cell(35, 6, approver_name, border=1)
-        pdf.cell(25, 6, decided_at, border=1)
-        pdf.cell(0, 6, checklist_str, border=1, new_x="LMARGIN", new_y="NEXT")
-
-    pdf.ln(3)
-
-    # Detailed checklist per gate
-    pdf.set_font("Helvetica", "B", 10)
-    pdf.set_text_color(30, 27, 75)
-    pdf.cell(0, 6, "Phase Gate Checklists", new_x="LMARGIN", new_y="NEXT")
-    pdf.ln(1)
-
-    for gate in phase_gates:
-        gate_status = "Signed Off" if gate["reached"] else ("Pending" if gate["phase"] == release.status else "Upcoming")
-        pdf.set_font("Helvetica", "B", 9)
-        pdf.set_text_color(51, 51, 51)
-        pdf.cell(0, 5, f"{gate['phase']} Gate - {gate['role']} ({gate_status})", new_x="LMARGIN", new_y="NEXT")
-
-        pdf.set_font("Helvetica", "", 8)
-        pdf.set_text_color(80, 80, 80)
-        for item in gate["checklist"]:
-            mark = "[x]" if item["checked"] else "[ ]"
-            pdf.cell(5, 4, "")
-            pdf.cell(0, 4, f"{mark} {item['text']}", new_x="LMARGIN", new_y="NEXT")
-
-        pdf.ln(1)
-
-    # Release items
-    if items:
-        pdf.ln(2)
-        pdf.set_font("Helvetica", "B", 10)
-        pdf.set_text_color(30, 27, 75)
-        pdf.cell(0, 6, f"Release Items ({len(items)})", new_x="LMARGIN", new_y="NEXT")
-
-        pdf.set_fill_color(240, 240, 245)
-        pdf.set_font("Helvetica", "B", 8)
-        pdf.cell(15, 5, "ID", border=1, fill=True)
-        pdf.cell(60, 5, "Title", border=1, fill=True)
-        pdf.cell(25, 5, "Type", border=1, fill=True)
-        pdf.cell(30, 5, "Phase", border=1, fill=True)
-        pdf.cell(0, 5, "Status", border=1, fill=True, new_x="LMARGIN", new_y="NEXT")
-
-        for item in items:
-            pdf.set_font("Helvetica", "", 8)
-            pdf.cell(15, 5, f"#{item.id}", border=1)
-            pdf.cell(60, 5, str(item.title)[:40], border=1)
-            pdf.cell(25, 5, str(item.item_type), border=1)
-            pdf.cell(30, 5, str(item.current_phase), border=1)
-            pdf.cell(0, 5, str(item.status), border=1, new_x="LMARGIN", new_y="NEXT")
-
-    # Footer
-    pdf.ln(5)
-    pdf.set_font("Helvetica", "I", 7)
-    pdf.set_text_color(150, 150, 150)
-    pdf.cell(0, 4, f"This document was auto-generated by the PMO System on {datetime.now().strftime('%Y-%m-%d at %H:%M')}.", new_x="LMARGIN", new_y="NEXT")
-    pdf.cell(0, 4, "Sign-offs are captured automatically as the release advances through V-cycle approval gates per the RACI matrix.", new_x="LMARGIN", new_y="NEXT")
-
-    # Output
-    output = BytesIO()
-    pdf.output(output)
-    output.seek(0)
+    # Build PDF — a Unicode TTF carries Arabic/emoji titles and approver
+    # names (core Helvetica is cp1252-only and 500s on them); any build
+    # failure degrades to a fallback page, never a 500.
+    try:
+        output = _build_signoff_pdf(db, release, project, items, phase_gates, approval_requests)
+    except Exception:
+        logging.getLogger("app.releases").exception(
+            "Sign-off PDF build failed for release %s — serving the fallback page", release.id
+        )
+        output = _signoff_fallback_pdf(release)
 
     filename = f"signoff_{release.version}_{datetime.now().strftime('%Y%m%d')}.pdf"
 

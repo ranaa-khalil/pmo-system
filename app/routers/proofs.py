@@ -26,6 +26,7 @@ router = APIRouter(prefix="/api", tags=["proofs"])
 _PROOFS_DIR = Path(__file__).resolve().parent.parent.parent / "uploads" / "proofs"
 _PROOFS_URL_PREFIX = "/uploads/proofs"
 _PROOF_MAX_SIZE = 10 * 1024 * 1024  # 10 MB
+_PROOF_CHUNK = 1024 * 1024  # 1 MB — the read window; never buffer the whole upload
 _ALLOWED_PROOF_TYPES = {
     "image/png": ".png", "image/jpeg": ".jpg", "image/webp": ".webp",
     "image/gif": ".gif", "application/pdf": ".pdf",
@@ -81,9 +82,24 @@ def upload_proof(
         ct = file.content_type or ""
         if ct not in _ALLOWED_PROOF_TYPES:
             raise HTTPException(status_code=400, detail="Unsupported file type. Use PNG, JPEG, WebP, GIF, or PDF.")
-        data = file.file.read()
-        if len(data) > _PROOF_MAX_SIZE:
+        # Stream the upload in fixed chunks with an early abort: the 10 MB
+        # check must happen DURING the read, so a multi-GB upload is rejected
+        # after ~10 MB of reading instead of being fully buffered in process
+        # memory. A declared size already over the cap is rejected unread.
+        declared = getattr(file, "size", None)
+        if declared is not None and declared > _PROOF_MAX_SIZE:
             raise HTTPException(status_code=400, detail="Proof file too large (max 10 MB).")
+        chunks = []
+        total = 0
+        while True:
+            chunk = file.file.read(_PROOF_CHUNK)
+            if not chunk:
+                break
+            total += len(chunk)
+            if total > _PROOF_MAX_SIZE:
+                raise HTTPException(status_code=400, detail="Proof file too large (max 10 MB).")
+            chunks.append(chunk)
+        data = b"".join(chunks)
         # FR-T6 storage quota: gate BEFORE the disk write + row insert — the
         # uploaded bytes meter into the tenant's item_proofs.file_size sum.
         from app.services.usage_service import check_storage_quota

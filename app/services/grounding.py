@@ -16,6 +16,9 @@ Bundles (call order = BUNDLES):
                         build_context's prompt view)
   - stakeholder_map     stakeholders with RACI roles per project
   - backlog_shape       epic → features tree + shape counts
+  - decisions           open + recently-decided decision records per project
+                        (DecisionRecord — exec_weekly's decisions_needed
+                        section grounds on these, never invented)
 
 Bundle contract (§7): {bundle, scope, records[], counts{}, notes[]} — records[]
 is the flat entity-backed view (every record: entity_type/entity_id/title +
@@ -35,6 +38,7 @@ from sqlalchemy.orm import Session
 from app.models.activity_log import ActivityLog
 from app.models.approval import ApprovalRequest, ApprovalStep
 from app.models.backlog_item import BacklogItem
+from app.models.decision_record import DecisionRecord
 from app.models.project import Project
 from app.models.release import Release, ReleaseItem
 from app.models.risk import PROBABILITY_LEVELS, SEVERITY_LEVELS, Risk
@@ -50,6 +54,7 @@ BUNDLES = (
     "risk_exposure",
     "stakeholder_map",
     "backlog_shape",
+    "decisions",
 )
 
 # Items sitting in a phase longer than this are "aging" (carved from
@@ -155,11 +160,13 @@ def assemble(bundles: list[dict]) -> dict:
         "pending_approvals": [], "aging_items": [], "overdue_tasks": [],
         "at_risk_releases": [], "open_risks": [], "predictive_flags": [],
         "epic_tree": {}, "schedule": None, "schedules": [],
+        "decisions": [],
     }
     for bundle in bundles:
         sections = bundle.get("sections") or {}
         for key in ("projects", "pending_approvals", "aging_items",
-                    "overdue_tasks", "at_risk_releases", "predictive_flags"):
+                    "overdue_tasks", "at_risk_releases", "predictive_flags",
+                    "decisions"):
             ctx[key] = ctx[key] + list(sections.get(key) or [])
         ctx["open_risks"] = (ctx["open_risks"] + list(sections.get("open_risks") or []))[:LEGACY_RISK_CAP]
         if sections.get("project_identity") is not None and ctx["project_identity"] is None:
@@ -660,12 +667,70 @@ def backlog_shape(
     return bundle
 
 
+def decisions(
+    db: Session, user: User | None, tenant, project_ids: list[int],
+    project_id: int | None = None,
+) -> dict:
+    """Open + recently-decided decision records per project — the calls bundle.
+
+    A DecisionRecord IS a call that was made: active rows are the calls still
+    in force (what the report writer's decisions_needed section grounds on),
+    superseded rows are the calls that were revisited. Open first, then the
+    revisited ones, newest first — deterministic, LLM-free, tenant-scoped
+    through the seam. Every record carries entity_type/entity_id/title +
+    status + made-at date like the other bundles.
+    """
+    tid = tenant.id
+    sections = {"decisions": []}
+
+    if not project_ids:
+        return _shell("decisions", user, tenant, project_ids, project_id,
+                      sections=sections,
+                      counts={"decisions": 0, "open": 0, "superseded": 0},
+                      notes=["no assigned projects — nothing is visible to the copilot"])
+
+    rows = tenant_scoped(db, DecisionRecord, tid).filter(
+        DecisionRecord.project_id.in_(project_ids),
+    ).order_by(DecisionRecord.made_at.desc(), DecisionRecord.id.desc()).all()
+
+    active = [d for d in rows if d.status == "active"]
+    superseded = [d for d in rows if d.status == "superseded"][:10]
+
+    def _rec(d: DecisionRecord) -> dict:
+        return {
+            "entity_type": "decision", "entity_id": d.id,
+            "record_type": "Decision",
+            "title": d.title, "project_id": d.project_id,
+            "status": d.status, "date": str(d.made_at) if d.made_at else None,
+            "decision": d.decision, "source": d.source,
+            "approval_request_id": d.approval_request_id,
+            "item_id": d.item_id,
+        }
+
+    sections["decisions"] = ([_rec(d) for d in active] + [_rec(d) for d in superseded])[:40]
+
+    counts = {
+        "decisions": len(sections["decisions"]),
+        "open": len(active),
+        "superseded": len(superseded),
+    }
+    notes = [
+        "open = active decision records (calls still in force); superseded = revisited calls",
+        "counts are the decision register's own rows — nothing derived or guessed",
+    ]
+    bundle = _shell("decisions", user, tenant, project_ids, project_id,
+                    sections=sections, counts=counts, notes=notes)
+    bundle["records"] = _flatten(sections)
+    return bundle
+
+
 _BUILDERS = {
     "project_health": project_health,
     "release_readiness": release_readiness,
     "risk_exposure": risk_exposure,
     "stakeholder_map": stakeholder_map,
     "backlog_shape": backlog_shape,
+    "decisions": decisions,
 }
 
 

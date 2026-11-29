@@ -16,8 +16,9 @@ from app.database import Base
 # Valid request types
 REQUEST_TYPES = ["release", "hotfix", "rollback", "backlog_advance", "form_signoff"]
 
-# Valid statuses
-APPROVAL_STATUSES = ["Pending", "Approved", "Rejected", "Skipped"]
+# Valid statuses — Cancelled is set by the requester's withdraw endpoint
+# (POST /approvals/{id}/withdraw, allowed only while every step is Pending)
+APPROVAL_STATUSES = ["Pending", "Approved", "Rejected", "Skipped", "Cancelled"]
 
 
 class ApprovalRequest(Base):
@@ -27,7 +28,7 @@ class ApprovalRequest(Base):
 
     id = Column(Integer, primary_key=True, index=True)
     tenant_id = Column(Integer, nullable=True, index=True)
-    project_id = Column(Integer, ForeignKey("projects.id", ondelete="CASCADE"), nullable=False)
+    project_id = Column(Integer, ForeignKey("projects.id", ondelete="CASCADE"), nullable=False, index=True)
     title = Column(String(255), nullable=False)
     description = Column(Text, nullable=True)
     request_type = Column(String(100), nullable=False)

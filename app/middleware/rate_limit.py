@@ -1,7 +1,10 @@
 """Rate limiting middleware — per-tenant request rate limits.
 
-Uses slowapi with an in-memory backend (upgradeable to Redis).
-Free plan: 100 req/min, Paid plans: 1000 req/min.
+Hand-rolled in-process limiter (InMemoryRateLimiter below): a 60s sliding
+window per key (module-level singleton, upgradeable to a Redis backend).
+Free plan: 500 req/min, team: 2000, business: 5000, enterprise: 10000
+(RATE_LIMITS below); unknown plans and unauthenticated requests fall back
+to DEFAULT_LIMIT (500).
 
 Returns 429 with Retry-After header when limit is exceeded.
 """

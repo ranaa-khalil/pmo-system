@@ -103,7 +103,21 @@ uploads_path = Path(__file__).parent.parent / "uploads"
 uploads_path.mkdir(parents=True, exist_ok=True)
 app.mount("/uploads", StaticFiles(directory=str(uploads_path)), name="uploads")
 
-# CORS — restrict in production, allow all in development
+# CORS — restrict in production; explicit origin allowlist in development.
+# The dev branch previously used allow_origins=["*"] WITH credentials, which
+# Starlette implements by REFLECTING any request origin — effectively an
+# open CORS policy even in dev (a malicious site gets credentialed reads).
+def _dev_cors_origins() -> list[str]:
+    origins = {
+        settings.app_url,
+        "http://localhost:8000",
+        "http://127.0.0.1:8000",
+        "http://localhost:3000",
+        "http://localhost:5173",
+    }
+    return sorted(o for o in origins if o)
+
+
 if settings.is_production:
     app.add_middleware(
         CORSMiddleware,
@@ -115,7 +129,7 @@ if settings.is_production:
 else:
     app.add_middleware(
         CORSMiddleware,
-        allow_origins=["*"],
+        allow_origins=_dev_cors_origins(),
         allow_credentials=True,
         allow_methods=["*"],
         allow_headers=["*"],
@@ -193,12 +207,27 @@ def stop_officer_beat():
     shutdown_scheduler()
 
 
+def ensure_safe_production_secret() -> None:
+    """Fail fast: a production deploy must never boot with the default secret.
+
+    Tokens minted with the default secret key are forgeable by anyone who
+    has seen the source (they can sign a valid JWT for any user id). Raising
+    at startup keeps a misconfigured production deploy (PMO_ENV=production,
+    no PMO_SECRET_KEY) from serving at all.
+    """
+    if settings.is_production and settings.has_default_secret:
+        raise RuntimeError(
+            "Refusing to start: PMO_ENV=production with the default PMO_SECRET_KEY — "
+            "tokens minted with the default secret are forgeable. Set a strong "
+            "PMO_SECRET_KEY before deploying."
+        )
+
+
 @app.on_event("startup")
 def auto_seed_on_startup():
     """Auto-seed the database on first run / each deploy on ephemeral filesystems."""
     # Production safety checks
-    if settings.is_production and settings.has_default_secret:
-        logger.warning("⚠️  SECRET_KEY is still the default! Change it in .env immediately.")
+    ensure_safe_production_secret()  # raises: production can never boot forgeable
     if settings.is_production and settings.debug:
         logger.warning("⚠️  DEBUG is True in production! Set PMO_DEBUG=false in .env.")
 
@@ -236,6 +265,12 @@ async def start_rate_limiter_cleanup():
                 rate_limiter.cleanup()
             except Exception as e:  # pragma: no cover — never kill the loop
                 logger.warning(f"Rate limiter cleanup error: {e}")
+            try:
+                from app.routers.auth import cleanup_login_lockouts
+
+                cleanup_login_lockouts()
+            except Exception as e:  # pragma: no cover — never kill the loop
+                logger.warning(f"Login lockout cleanup error: {e}")
 
     asyncio.create_task(_cleanup_loop())
 

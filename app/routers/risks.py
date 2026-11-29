@@ -19,6 +19,7 @@ from sqlalchemy.orm import Session
 from app.database import get_db
 from app.dependencies import get_current_user
 from app.models.project import Project
+from app.models.release import Release
 from app.models.risk import ESCALATION_TARGET, KIND_STATUSES, RAID_KINDS, Risk
 from app.models.tenant import TenantMembership
 from app.models.user import User
@@ -45,6 +46,7 @@ class RiskUpdate(BaseModel):
     severity: str | None = None
     probability: str | None = None
     mitigation: str | None = None
+    release_id: int | None = None
     validation_plan: str | None = None
     resolution: str | None = None
     needed_by: str | None = None
@@ -70,8 +72,23 @@ def _risk_row(risk: Risk) -> dict:
         "needed_by": str(risk.needed_by) if risk.needed_by else None,
         "external_owner": risk.external_owner,
         "escalated_from_id": risk.escalated_from_id,
+        "release_id": risk.release_id,
         "created_at": risk.created_at.isoformat() if risk.created_at else None,
     }
+
+
+def _validate_release(db: Session, project_id: int, release_id: int) -> Release:
+    """A risk may only point at a release of ITS OWN project.
+
+    release_id used to be an unvalidated bare integer — a risk could carry a
+    non-existent or cross-project release id. Both are a 422.
+    """
+    release = db.query(Release).filter(Release.id == release_id).first()
+    if not release:
+        raise HTTPException(422, f"Release {release_id} not found")
+    if release.project_id != project_id:
+        raise HTTPException(422, f"Release {release_id} belongs to a different project")
+    return release
 
 
 def _load_project(db: Session, project_id: int, user: User) -> Project:
@@ -133,6 +150,9 @@ def create_risk(project_id: int, req: RiskCreate, db: Session = Depends(get_db),
         external_owner=req.external_owner,
         owner_id=current_user.id, source="manual",
     )
+    if req.release_id is not None:
+        _validate_release(db, project.id, req.release_id)
+        risk.release_id = req.release_id
     db.add(risk)
     db.commit()
     db.refresh(risk)
@@ -157,6 +177,9 @@ def update_risk(risk_id: int, req: RiskUpdate, db: Session = Depends(get_db), cu
         value = getattr(req, field)
         if value is not None:
             setattr(risk, field, value)
+    if req.release_id is not None:
+        _validate_release(db, risk.project_id, req.release_id)
+        risk.release_id = req.release_id
     if req.needed_by is not None:
         risk.needed_by = needed_by
     db.commit()
@@ -180,13 +203,21 @@ def escalate_risk(risk_id: int, db: Session = Depends(get_db), current_user: Use
     if not target_kind:
         raise HTTPException(422, "Issues are terminal — they cannot escalate further")
     now = datetime.now(UTC).replace(tzinfo=None)
+    # Carry the source's mitigation into the new row: the issue inherits the
+    # plan (appended to the description — an issue starts unmitigated), and a
+    # release link travels with the escalation.
+    description = src.description
+    if src.mitigation:
+        carried = f"[Mitigation from {src.kind.lower()} '{src.title}'] {src.mitigation}"
+        description = f"{description}\n{carried}" if description else carried
     new = Risk(
         tenant_id=src.tenant_id, project_id=src.project_id,
         kind=target_kind,
         title=(_ESCALATION_PREFIX[src.kind] + src.title)[:255],
-        description=src.description,
+        description=description,
         severity=src.severity, probability=src.probability,
         status="Open",
+        release_id=src.release_id,
         owner_id=src.owner_id or current_user.id,
         source="escalation",
         escalated_from_id=src.id,

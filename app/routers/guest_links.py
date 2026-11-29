@@ -20,11 +20,16 @@ from app.dependencies import get_current_user
 from app.models.approval import ApprovalRequest, ApprovalStep
 from app.models.guest_link import ApprovalGuestDecision, ApprovalGuestLink
 from app.models.project import Project
+from app.models.release import Release
 from app.models.tenant import Tenant
 from app.models.user import User
 from app.schemas.guest_link import GuestDecisionCreate, GuestLinkCreate
 from app.services.auth import hash_password, verify_password
-from app.services.notifications import log_activity, notify_approval_result
+from app.services.notifications import (
+    log_activity,
+    notify_approval_created,
+    notify_approval_result,
+)
 from app.services.scope import tenant_scoped
 from app.services.tenant import get_current_tenant
 
@@ -165,7 +170,15 @@ def view_guest_approval(token: str, db: Session = Depends(get_db)):
     ).order_by(ApprovalGuestDecision.decided_at).all()
     bound_step = next((s for s in steps if s.id == link.step_id), None)
     if bound_step:
-        can_decide = request.status == "Pending" and bound_step.status == "Pending" and bound_step.step_order == request.current_step
+        # Sorted-pending drive: the bound step is decidable when it is the
+        # LOWEST-ORDER pending step (stored current_step is advisory)
+        lowest_pending = next((s for s in steps if s.status == "Pending"), None)
+        can_decide = (
+            request.status == "Pending"
+            and bound_step.status == "Pending"
+            and lowest_pending is not None
+            and lowest_pending.id == bound_step.id
+        )
     else:
         can_decide = request.status == "Pending"
     return {
@@ -211,6 +224,7 @@ def guest_decide(token: str, body: GuestDecisionCreate, db: Session = Depends(ge
     guest_name = ((body.guest_name or "").strip() or link.label or "Guest")[:200]
 
     step = None
+    all_steps = []
     if link.step_id:
         step = db.query(ApprovalStep).filter(
             ApprovalStep.id == link.step_id, ApprovalStep.request_id == request.id
@@ -219,10 +233,19 @@ def guest_decide(token: str, body: GuestDecisionCreate, db: Session = Depends(ge
             raise HTTPException(status_code=404, detail="Bound step not found")
         if step.status != "Pending":
             raise HTTPException(status_code=400, detail=f"Step is already '{step.status}'")
-        if step.step_order != request.current_step:
+        # Sorted-pending drive: a step is decidable when it is the LOWEST-ORDER
+        # pending step — stored current_step is advisory, so legacy rows with
+        # gapped or duplicated step orders self-heal instead of dead-ending.
+        all_steps = db.query(ApprovalStep).filter(
+            ApprovalStep.request_id == request.id,
+        ).order_by(ApprovalStep.step_order).all()
+        pending = [s for s in all_steps if s.status == "Pending"]
+        if not pending:
+            raise HTTPException(status_code=400, detail="No pending steps remain in this chain")
+        if pending[0].id != step.id:
             raise HTTPException(
                 status_code=400,
-                detail=f"This step is not the current step (current: step {request.current_step})",
+                detail=f"This step is not the current step (current: step {pending[0].step_order})",
             )
 
     # Verbatim audit row for every guest decision
@@ -255,17 +278,14 @@ def guest_decide(token: str, body: GuestDecisionCreate, db: Session = Depends(ge
             artifact_type="gate_event",
         )
 
-        all_steps = db.query(ApprovalStep).filter(
-            ApprovalStep.request_id == request.id
-        ).order_by(ApprovalStep.step_order).all()
+        remaining = [s for s in all_steps if s.status == "Pending"]
         if body.decision == "Approved":
-            if step.step_order >= all_steps[-1].step_order:
-                # Last step approved — request fully approved (mirror in-app flow)
+            if not remaining:
+                # No pending steps remain — request fully approved (mirror in-app flow)
                 request.status = "Approved"
                 if request.request_type == "release" and request.release_id and request.target_phase:
                     from datetime import date as _date
 
-                    from app.models.release import Release
                     from app.routers.releases import _create_phase_approval
 
                     release = tenant_scoped(db, Release, link.tenant_id).filter(
@@ -284,8 +304,6 @@ def guest_decide(token: str, body: GuestDecisionCreate, db: Session = Depends(ge
                 if request.requested_by:
                     release_name = ""
                     if request.release_id:
-                        from app.models.release import Release
-
                         rel = db.query(Release).filter(Release.id == request.release_id).first()
                         release_name = f"{rel.version} — {rel.name}" if rel else ""
                     notify_approval_result(
@@ -296,7 +314,20 @@ def guest_decide(token: str, body: GuestDecisionCreate, db: Session = Depends(ge
                              "approval", request.id, "approved",
                              f"Guest approved: {request.title[:80]} ({step.role_name})")
             else:
-                request.current_step = step.step_order + 1
+                # Sorted-pending drive: advance to the LOWEST-ORDER pending
+                # step and notify its approver (the same notice the step's
+                # approver gets at creation)
+                request.current_step = remaining[0].step_order
+                next_step = remaining[0]
+                if next_step.approver_id:
+                    release_name = ""
+                    if request.release_id:
+                        rel = db.query(Release).filter(Release.id == request.release_id).first()
+                        release_name = f"{rel.version} — {rel.name}" if rel else ""
+                    notify_approval_created(
+                        db, request.id, next_step.role_name, next_step.approver_id,
+                        request.project_id, release_name,
+                    )
                 log_activity(db, None, guest_name, request.project_id,
                              "approval", request.id, "approved",
                              f"Guest approved step {step.step_order}: {request.title[:80]}")

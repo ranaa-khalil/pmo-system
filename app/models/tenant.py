@@ -23,6 +23,8 @@ PLAN_ENTERPRISE = "enterprise"
 # DEFAULT_PLANS (app/seed.py) is the propagation source for the plans table —
 # this dict mirrors it for reference; storage bytes never use the 999999
 # sentinel (it is only ~1MB in bytes — None means unlimited there).
+# LIVE ENFORCEMENT LIMITS come from tenant.limits JSON via
+# usage_service.get_limits — this dict is reference-only.
 _MB = 1024 * 1024
 PLAN_LIMITS = {
     PLAN_FREE: {"users": 3, "projects": 1, "ai_calls": 100, "storage_bytes": 100 * _MB, "portals": 1},

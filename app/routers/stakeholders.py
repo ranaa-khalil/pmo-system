@@ -1,6 +1,7 @@
 """Stakeholder + Roles API router."""
 
 from fastapi import APIRouter, Depends, HTTPException
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from app.database import get_db
@@ -12,7 +13,7 @@ from app.models.project import Project
 from app.models.role import Role
 from app.models.role_assignment import RoleAssignment
 from app.models.stakeholder import Stakeholder
-from app.models.tenant import Tenant
+from app.models.tenant import Tenant, TenantMembership
 from app.models.user import User
 from app.permissions import (
     can_assign_role,
@@ -20,6 +21,7 @@ from app.permissions import (
     can_delete_user,
     can_manage_stakeholders,
     can_set_system_role,
+    users_share_tenant,
 )
 from app.schemas.stakeholder import (
     RoleAssignmentCreate,
@@ -129,7 +131,14 @@ def create_role(
         raise HTTPException(status_code=400, detail="Role already exists")
     db_role = Role(**role.model_dump(), tenant_id=current_tenant.id)
     db.add(db_role)
-    db.commit()
+    try:
+        db.commit()
+    except IntegrityError:
+        # The tenant-scoped duplicate check can race a concurrent create —
+        # the per-tenant unique (tenant_id, name) is the backstop, and it
+        # must surface as a 400, never an unhandled 500.
+        db.rollback()
+        raise HTTPException(status_code=400, detail="Role already exists")
     db.refresh(db_role)
     return db_role
 
@@ -458,16 +467,32 @@ def delete_user(
     user = db.query(User).filter(User.id == user_id).first()
     if not user:
         raise HTTPException(status_code=404, detail="User not found")
+    # Cross-tenant guard (IDOR): the target must belong to the actor's active
+    # tenant BEFORE any role grant is consulted. Super admins act globally.
+    if current_user.system_role != "super_admin" and not users_share_tenant(
+        current_user, user, db
+    ):
+        raise HTTPException(status_code=403, detail="You don't have permission to delete this user")
     if not can_delete_user(current_user, user, db):
         raise HTTPException(status_code=403, detail="You don't have permission to delete this user")
     # Child rows with NO ACTION FKs would 500 the delete on live Postgres:
     # audit history survives the user (user_id is nullable), notifications
-    # and preferences are meaningless without them.
+    # and preferences are meaningless without them. Memberships and role
+    # assignments are NOT NULL on user_id — the ORM would NULL them out at
+    # flush (NOT NULL violation) before any DB-level cascade; they are
+    # meaningless without the user, so delete them application-level
+    # (SQLite fires no ON DELETE CASCADE without the pragma either).
     db.query(ActivityLog).filter(ActivityLog.user_id == user_id).update(
         {"user_id": None}, synchronize_session=False
     )
     db.query(Notification).filter(Notification.user_id == user_id).delete(synchronize_session=False)
     db.query(NotificationPreference).filter(NotificationPreference.user_id == user_id).delete(
+        synchronize_session=False
+    )
+    db.query(TenantMembership).filter(TenantMembership.user_id == user_id).delete(
+        synchronize_session=False
+    )
+    db.query(RoleAssignment).filter(RoleAssignment.user_id == user_id).delete(
         synchronize_session=False
     )
     db.delete(user)

@@ -33,6 +33,11 @@ def create_access_token(
     Carries a unique `jti` (token id) and `tv` (token version). When the
     user's token_version is bumped (password reset, logout-everywhere),
     every previously issued token fails the version check on decode.
+
+    `tv` is ALWAYS stamped: token_version=None defaults to 0 so no mint
+    site can issue a token without the claim — get_current_user rejects
+    tokens missing `tv` (a tv-less token is forgeable by anyone who has
+    seen the source).
     """
     to_encode = data.copy()
     expire = datetime.now(UTC) + (
@@ -41,9 +46,8 @@ def create_access_token(
     to_encode.update({
         "exp": expire,
         "jti": str(uuid.uuid4()),
+        "tv": 0 if token_version is None else token_version,
     })
-    if token_version is not None:
-        to_encode["tv"] = token_version
     return jwt.encode(to_encode, settings.secret_key, algorithm=settings.algorithm)
 
 

@@ -13,7 +13,7 @@ from sqlalchemy.orm import Session
 
 from app.models.activity_log import ActivityLog
 from app.models.ai_interaction import AiInteraction
-from app.models.approval import ApprovalRequest
+from app.models.approval import ApprovalRequest, ApprovalStep
 from app.models.backlog_item import BacklogItem
 from app.models.project import Project
 from app.models.risk import Risk
@@ -60,7 +60,7 @@ def build_context(
         return {
             "projects": [], "pending_approvals": [], "aging_items": [],
             "overdue_tasks": [], "at_risk_releases": [], "epic_tree": {},
-            "open_risks": [], "predictive_flags": [],
+            "open_risks": [], "predictive_flags": [], "decisions": [],
             "schedule": None, "schedules": [],
         }
 
@@ -189,6 +189,12 @@ def summarize_context(ctx: dict, max_items: int = 40) -> str:
     if ctx.get("open_risks"):
         rows = [f"- Risk {r['entity_id']}: {r['title']} (severity {r['severity']} × probability {r['probability']}, score {r['score']}, {r['status']})" for r in ctx["open_risks"][:max_items]]
         lines.append("OPEN RISKS:\n" + "\n".join(rows))
+    if ctx.get("decisions"):
+        rows = [
+            f"- Decision {d['entity_id']}: {d['title']} ({d.get('status') or 'active'}, made {d.get('date') or 'unknown'})"
+            for d in ctx["decisions"][:max_items]
+        ]
+        lines.append("DECISION RECORDS (open + recently decided):\n" + "\n".join(rows))
     if ctx.get("predictive_flags"):
         rows = [f"- {f['message']} (trend: {f['trend']}, severity {f['severity']})" for f in ctx["predictive_flags"][:max_items]]
         lines.append("PREDICTIVE FLAGS (computed from KPI values + history — not manual flags):\n" + "\n".join(rows))
@@ -299,6 +305,12 @@ _FAST_RULES = [
     ("stakeholder_map", _re.compile(r"\bstakeholders?\b")),
     ("backlog_shape", _re.compile(r"\bhow\s+(many|big)\s+(is\s+the\s+)?(backlog|features?|epics?)\b")),
     ("backlog_shape", _re.compile(r"\bbacklog\s+shape\b")),
+    # Decisions (R3): the decision register is a lookup — the decisions
+    # bundle carries the open + recently-decided records, zero LLM tokens.
+    ("decisions", _re.compile(r"\bhow\s+many\s+decisions?\b")),
+    ("decisions", _re.compile(r"\bwhat\s+decisions?\b")),
+    ("decisions", _re.compile(r"\bopen\s+decisions?\b")),
+    ("decisions", _re.compile(r"\bdecision\s+records?\b")),
 ]
 
 _SELECTION_RULES = [
@@ -306,6 +318,7 @@ _SELECTION_RULES = [
     ("risk_exposure", _re.compile(r"\b(risks?|exposure|threat|mitigation|blockers?)\b")),
     ("stakeholder_map", _re.compile(r"\b(stakeholders?|sponsor|clients?|raci|team|owners?|who)\b")),
     ("backlog_shape", _re.compile(r"\b(backlog|epics?|features?|requirements|scope|items?)\b")),
+    ("decisions", _re.compile(r"\b(decisions?|decided|decision records?|rationale)\b")),
 ]
 
 
@@ -327,11 +340,10 @@ def _fast_route(question: str) -> list[str] | None:
 def _select_bundles(question: str) -> list[str]:
     """Rule-based bundle selection for the reasoned path (1–3 bundles).
 
-    project_health is always the spine (identity + schedule + aging +
-    overdue); the keyword rules add the bundles the question names. A
-    question that matches NO rule is broad — it gets the full grounding
-    (all five), the same context the pre-facade chat assembled, so general
-    questions lose nothing."""
+    project_health is always the spine (identity + schedule + aging + overdue);
+    the keyword rules add the bundles the question names. A question that
+    matches NO rule is broad — it gets the full grounding (all six), the same
+    context the pre-facade chat assembled, so general questions lose nothing."""
     q = (question or "").lower()
     if not any(pattern.search(q) for _, pattern in _SELECTION_RULES):
         return list(grounding.BUNDLES)
@@ -500,6 +512,18 @@ def _digest_for_bundle(bundle: dict) -> str:
         ]
         for epic, shape in list(by_epic.items())[:8]:
             lines.append(f"- Epic '{epic}': {shape['total']} item(s), {shape['done']} done")
+        return "\n".join(lines)
+
+    if name == "decisions":
+        n = counts.get("decisions", 0)
+        open_n = counts.get("open", 0)
+        sup_n = counts.get("superseded", 0)
+        lines = [
+            f"**{n} decision record{'s' if n != 1 else ''}: {open_n} open, {sup_n} superseded**"
+        ]
+        for d in (sections.get("decisions") or [])[:8]:
+            date = f", made {d['date']}" if d.get("date") else ""
+            lines.append(f"- Decision {d['entity_id']}: {d['title']} ({d.get('status') or 'active'}{date})")
         return "\n".join(lines)
 
     return ""
@@ -969,6 +993,7 @@ _CITATION_TYPES = {
     "release": "release",
     "risk": "risk",
     "project": "project",
+    "decision": "decision",
     "epic": "epic",
 }
 
@@ -980,6 +1005,7 @@ _REFERENCE_URLS = {
     "release": "/projects/{project_id}/releases",
     "risk": "/projects/{project_id}/risks",
     "user_task": "/tasks",
+    "decision": "/decisions",
 }
 
 
@@ -1022,7 +1048,7 @@ def _context_registry(ctx: dict) -> dict:
         )
 
     for key in ("projects", "pending_approvals", "aging_items", "overdue_tasks",
-                "at_risk_releases", "open_risks", "tool_records"):
+                "at_risk_releases", "open_risks", "tool_records", "decisions"):
         for entry in ctx.get(key) or []:
             _add(entry)
     for entry in ctx.get("schedules") or []:
@@ -1077,7 +1103,7 @@ def _validate_references(answer: str, sources: list, ctx: dict) -> tuple[list, l
     def _match_text(text: str) -> None:
         if not text:
             return
-        for m in _re.finditer(r"\b(Task|Approval|Item|Feature|Release|Risk|Project|Epic)\s+#?(\d+)\b", text, _re.IGNORECASE):
+        for m in _re.finditer(r"\b(Task|Approval|Item|Feature|Release|Risk|Project|Decision|Epic)\s+#?(\d+)\b", text, _re.IGNORECASE):
             etype = _CITATION_TYPES.get(m.group(1).lower())
             if not etype:
                 continue
@@ -1360,7 +1386,40 @@ def _execute_op(db: Session, user: User, tenant: Tenant, op: dict) -> dict:
         if not project or (project.project_manager_id != user.id and user.system_role != "super_admin"):
             raise PermissionError("Only the project manager can escalate this approval")
         note = op.get("note") or "Escalated via Copilot proposal"
+        # The append stays as the audit trail; the escalation ALSO notifies the
+        # awaiting gate-keeper + the PM — a cosmetic append stalled gates silently
         approval.description = f"{approval.description or ''}\n[ESCALATED] {note}".strip()
+
+        from app.services.notifications import create_notification, notify_approval_created
+
+        awaiting = (
+            db.query(ApprovalStep)
+            .filter(
+                ApprovalStep.request_id == approval.id,
+                ApprovalStep.status == "Pending",
+            )
+            .order_by(ApprovalStep.step_order)
+            .first()
+        )
+        if awaiting and awaiting.approver_id:
+            release_name = ""
+            if approval.release_id:
+                from app.models.release import Release
+
+                rel = db.query(Release).filter(Release.id == approval.release_id).first()
+                release_name = f"{rel.version} — {rel.name}" if rel else ""
+            notify_approval_created(
+                db, approval.id, awaiting.role_name, awaiting.approver_id,
+                approval.project_id, release_name,
+            )
+        if project.project_manager_id:
+            create_notification(
+                db, project.project_manager_id, "approval_request",
+                f"Approval escalated: {approval.title}",
+                f"{approval.title} was escalated via Copilot: {note}",
+                link=f"/projects/{approval.project_id}/approvals",
+                project_id=approval.project_id,
+            )
         db.commit()
         return {"approval_id": approval.id, "escalated": True}
 

@@ -2,6 +2,7 @@
 import csv
 import io
 import json
+from urllib.parse import quote
 
 from fastapi import APIRouter, Depends, HTTPException
 from fastapi.responses import StreamingResponse
@@ -28,8 +29,30 @@ from app.services.tenant import get_current_tenant
 router = APIRouter(prefix="/api", tags=["notifications"])
 
 
+def _csv_content_disposition(filename: str) -> str:
+    """RFC 5987 Content-Disposition for a CSV export filename.
+
+    Starlette encodes response headers latin-1: a raw Arabic/emoji project
+    name in the filename raised UnicodeEncodeError → 500, and a double-quote
+    broke the header syntax. The fallback is header-safe printable ASCII;
+    the real name (Unicode preserved) rides in filename*, percent-encoded
+    (CR/LF/control chars included).
+    """
+    fallback = "".join(
+        c if (c.isascii() and c.isprintable() and c not in '"\\') else "_"
+        for c in filename
+    ).strip() or "export.csv"
+    return f"attachment; filename=\"{fallback}\"; filename*=UTF-8''{quote(filename, safe='')}"
+
+
 def _get_user_from_token(token: str, db: Session) -> User:
-    """Parse a JWT token and return the user (for query-param auth on exports)."""
+    """Parse a JWT token and return the user (for query-param auth on exports).
+
+    Same token_version check as get_current_user: a token missing `tv` is
+    invalid, and a `tv` older than the user's token_version (password reset,
+    logout-everywhere) is revoked — a revoked token must not keep exporting
+    data until its expiry.
+    """
     try:
         payload = jwt.decode(token, settings.secret_key, algorithms=[settings.algorithm])
         user_id = int(payload.get("sub"))
@@ -38,6 +61,8 @@ def _get_user_from_token(token: str, db: Session) -> User:
     user = db.query(UserModel).filter(UserModel.id == user_id).first()
     if not user:
         raise HTTPException(401, "User not found")
+    if payload.get("tv") is None or payload["tv"] != (user.token_version or 0):
+        raise HTTPException(401, "Invalid token")
     return user
 
 
@@ -252,7 +277,7 @@ def export_backlog(
     return StreamingResponse(
         iter([output.getvalue()]),
         media_type="text/csv",
-        headers={"Content-Disposition": f"attachment; filename={filename}"}
+        headers={"Content-Disposition": _csv_content_disposition(filename)}
     )
 
 
@@ -327,7 +352,7 @@ def export_kpis(
     return StreamingResponse(
         iter([output.getvalue()]),
         media_type="text/csv",
-        headers={"Content-Disposition": f"attachment; filename={filename}"}
+        headers={"Content-Disposition": _csv_content_disposition(filename)}
     )
 
 

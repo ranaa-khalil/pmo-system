@@ -29,7 +29,7 @@ REPO = Path(__file__).resolve().parent.parent
 DASHBOARD_PY = REPO / "app/routers/dashboard.py"
 SCHEDULE_PY = REPO / "app/services/schedule.py"
 RELEASE_MACHINE_PY = REPO / "app/services/release_machine.py"
-RELEASES_PY = REPO / "app/routers/releases.py"
+RELEASES_SHARED_PY = REPO / "app/routers/_releases_shared.py"
 MIGRATE_PY = REPO / "app/migrate.py"
 BACKLOG_SCHEMAS_PY = REPO / "app/schemas/backlog.py"
 WORK_HTML = REPO / "app/templates/pmo/views/work.html"
@@ -135,7 +135,7 @@ def test_t2_advance_machine_stamps_actual_end_on_done():
 def test_t2_release_sync_stamps_actual_end():
     """The software family's items reach Done in the release sync — its
     twin stamp. Without it baseline-vs-actual never completes on live data."""
-    body = _route_body(_read(RELEASES_PY), "_sync_release_items_to_phase")
+    body = _route_body(_read(RELEASES_SHARED_PY), "_sync_release_items_to_phase")
     assert "item.actual_end_date is None" in body, "set-when-None"
     assert "item.actual_end_date =" in body, "Done items stamp their actual end"
 

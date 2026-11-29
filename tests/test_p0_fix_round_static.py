@@ -31,7 +31,9 @@ import re
 from pathlib import Path
 
 REPO = Path(__file__).resolve().parent.parent
-RELEASES_PY = REPO / "app/routers/releases.py"
+RELEASE_DOCS_PY = REPO / "app/routers/release_docs.py"
+RELEASE_SIGNOFF_PY = REPO / "app/routers/release_signoff.py"
+RELEASE_GATES_PY = REPO / "app/routers/release_gates.py"
 TENANT_PY = REPO / "app/services/tenant.py"
 COPILOT_PY = REPO / "app/services/copilot.py"
 TODAY_HTML = REPO / "app/templates/pmo/views/today.html"
@@ -73,7 +75,7 @@ def _fn_body(src: str, name: str) -> str:
 
 def test_r1_download_notes_resolves_the_tenant_from_the_token_user():
     """download_release_notes had no `current_tenant` — live 500 (NameError)."""
-    body = _route_body(_read(RELEASES_PY), "download_release_notes")
+    body = _route_body(_read(RELEASE_DOCS_PY), "download_release_notes")
     assert "resolve_tenant_for_user(db, current_user)" in body, (
         "the route must resolve the tenant from the token-derived user"
     )
@@ -81,7 +83,7 @@ def test_r1_download_notes_resolves_the_tenant_from_the_token_user():
 
 def test_r1_signoff_pdf_resolves_the_tenant_from_the_token_user():
     """download_signoff_pdf had no `current_tenant` — live 500 (NameError)."""
-    body = _route_body(_read(RELEASES_PY), "download_signoff_pdf")
+    body = _route_body(_read(RELEASE_SIGNOFF_PY), "download_signoff_pdf")
     assert "resolve_tenant_for_user(db, current_user)" in body, (
         "the route must resolve the tenant from the token-derived user"
     )
@@ -89,8 +91,10 @@ def test_r1_signoff_pdf_resolves_the_tenant_from_the_token_user():
 
 def test_r1_download_routes_keep_the_query_token_auth():
     """window.open cannot send headers — the query-param token must stay."""
-    src = _read(RELEASES_PY)
-    for name in ("download_release_notes", "download_signoff_pdf"):
+    for src, name in (
+        (_read(RELEASE_DOCS_PY), "download_release_notes"),
+        (_read(RELEASE_SIGNOFF_PY), "download_signoff_pdf"),
+    ):
         body = _route_body(src, name)
         assert "if not token:" in body, f"{name} lost the query-token gate"
         assert "get_current_user(token, db)" in body, f"{name} lost the token auth"
@@ -110,7 +114,7 @@ def test_r1_resolver_is_the_dependency_core():
 
 def test_r2_items_past_development_is_its_own_bucket():
     """The bucket was a copy of the Testing bucket and ignored Done items."""
-    body = _route_body(_read(RELEASES_PY), "_compute_phase_gates")
+    body = _route_body(_read(RELEASE_GATES_PY), "_compute_phase_gates")
     assert PAST_DEVELOPMENT_TAIL in body, (
         "items_past_development must count Done items and phases past Development"
     )

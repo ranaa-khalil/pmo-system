@@ -46,7 +46,13 @@ from app.services.release_machine import advance_release_phase
 REPO = Path(__file__).resolve().parent.parent
 LIFECYCLE_PY = REPO / "app/services/lifecycle.py"
 MACHINE_PY = REPO / "app/services/release_machine.py"
-RELEASES_PY = REPO / "app/routers/releases.py"
+RELEASE_CRUD_PY = REPO / "app/routers/release_crud.py"
+RELEASE_GATES_PY = REPO / "app/routers/release_gates.py"
+RELEASE_DOCS_PY = REPO / "app/routers/release_docs.py"
+RELEASE_SIGNOFF_PY = REPO / "app/routers/release_signoff.py"
+RELEASES_SHARED_PY = REPO / "app/routers/_releases_shared.py"
+RELEASE_FAMILY = [RELEASE_CRUD_PY, RELEASE_GATES_PY, RELEASE_DOCS_PY,
+                  RELEASE_SIGNOFF_PY, RELEASES_SHARED_PY]
 LIFECYCLE_ROUTER_PY = REPO / "app/routers/lifecycle.py"
 STATS_PY = REPO / "app/services/stats.py"
 MODEL_PY = REPO / "app/models/release.py"
@@ -84,13 +90,15 @@ def test_static_gate_free_advance_branch_is_deleted():
 
 
 def test_static_releases_router_retires_the_hardcoded_ladder():
-    """V_CYCLE / PHASE_GATE_ROLES retired from the router (moved verbatim to
-    services/lifecycle.py); the PUT gate-path 400 is present."""
-    src = _read(RELEASES_PY)
-    assert "V_CYCLE = [" not in src
-    assert "PHASE_GATE_ROLES" not in src
-    assert "Status changes only through the gate path: POST /api/releases/{id}/advance" in src
-    assert "RELEASE_LIFECYCLE_SOFTWARE" in src
+    """V_CYCLE / PHASE_GATE_ROLES retired from the releases family (moved
+    verbatim to services/lifecycle.py); the PUT gate-path 400 is present."""
+    for path in RELEASE_FAMILY:
+        src = _read(path)
+        assert "V_CYCLE = [" not in src, f"hardcoded ladder back in {path.name}"
+        assert "PHASE_GATE_ROLES" not in src, f"hardcoded gate table back in {path.name}"
+    crud_src = _read(RELEASE_CRUD_PY)
+    assert "Status changes only through the gate path: POST /api/releases/{id}/advance" in crud_src
+    assert "RELEASE_LIFECYCLE_SOFTWARE" in crud_src
 
 
 def test_static_software_gates_moved_verbatim():
@@ -113,11 +121,13 @@ def test_static_template_save_validates_gate_coverage():
 def test_static_done_vocabulary_sites_are_template_derived():
     """The 5 hardcoded done-vocabulary sites read the template-derived helper
     (releases.py ×4 + stats.py; the model's dead constant is deleted)."""
-    rel_src = _read(RELEASES_PY)
-    assert rel_src.count('["Pre-Release", "Release", "Post-Release", "Retrospective"]') == 0, (
-        "a hardcoded done list is back in releases.py"
-    )
-    assert "release_done_phases(" in rel_src
+    for path in RELEASE_FAMILY:
+        rel_src = _read(path)
+        assert rel_src.count('["Pre-Release", "Release", "Post-Release", "Retrospective"]') == 0, (
+            f"a hardcoded done list is back in {path.name}"
+        )
+    assert "release_done_phases(" in _read(RELEASE_CRUD_PY)
+    assert "release_done_phases(" in _read(RELEASE_DOCS_PY)
     stats_src = _read(STATS_PY)
     assert "DONE_PHASES = [" not in stats_src
     assert "release_done_phases" in stats_src

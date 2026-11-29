@@ -175,7 +175,9 @@ def test_releases_router_delegates_to_service(db, auth_user, client, monkeypatch
         calls.append((db_, tenant_, user_, release_))
         return {"delegated": True}
 
-    monkeypatch.setattr("app.routers.releases.advance_release_phase", fake_advance)
+    # the advance handler moved to release_crud.py in the releases split —
+    # patch the module whose global the route body actually reads
+    monkeypatch.setattr("app.routers.release_crud.advance_release_phase", fake_advance)
     resp = client.post(f"/api/releases/{release.id}/advance")
 
     assert resp.status_code == 200

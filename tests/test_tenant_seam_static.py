@@ -35,7 +35,11 @@ SCOPE_PY = REPO / "app/services/scope.py"
 # delegate to services/copilot.py).
 HOT_FILES = [
     "app/routers/dashboard.py", "app/routers/projects.py", "app/routers/backlog.py",
-    "app/routers/releases.py", "app/routers/approvals.py", "app/routers/ai.py",
+    # releases split (2026-11-29): the god-module is now an aggregator holding
+    # no reads; its sub-routers carry the family's seam reads
+    "app/routers/release_crud.py", "app/routers/release_gates.py",
+    "app/routers/release_docs.py", "app/routers/release_signoff.py",
+    "app/routers/approvals.py", "app/routers/ai.py",
     "app/routers/clients.py", "app/routers/stakeholders.py", "app/routers/tags.py",
     "app/routers/user_tasks.py",
     "app/services/stats.py", "app/services/schedule.py", "app/services/copilot.py",
@@ -48,7 +52,12 @@ SEAM_SITES = {
     "app/routers/dashboard.py": 3,
     "app/routers/projects.py": 6,
     "app/routers/backlog.py": 27,
-    "app/routers/releases.py": 29,  # i18n wave: _create_phase_approval's gate Role lookup joined the seam; gate-evidence wave: the readiness-seeding reads joined it
+    # releases split (2026-11-29): the family's 29 seam sites distributed
+    # across the sub-routers (13 + 3 + 10 + 3)
+    "app/routers/release_crud.py": 13,
+    "app/routers/release_gates.py": 3,
+    "app/routers/release_docs.py": 10,
+    "app/routers/release_signoff.py": 3,
     "app/routers/approvals.py": 18,  # gate-evidence wave: the checklist endpoints joined the seam
     "app/routers/ai.py": 17,
     "app/routers/clients.py": 4,

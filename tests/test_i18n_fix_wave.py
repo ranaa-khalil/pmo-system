@@ -19,7 +19,7 @@ from types import SimpleNamespace
 import pytest
 
 REPO = Path(__file__).resolve().parent.parent
-RELEASES_PY = REPO / "app/routers/releases.py"
+RELEASE_SIGNOFF_PY = REPO / "app/routers/release_signoff.py"
 NOTIFICATIONS_PY = REPO / "app/routers/notifications.py"
 EMAIL_PY = REPO / "app/services/email.py"
 REPORTS_PY = REPO / "app/routers/reports.py"
@@ -127,7 +127,9 @@ def test_signoff_pdf_never_500s_on_build_failure(client, db, auth_user, monkeypa
     def boom(*args, **kwargs):
         raise RuntimeError("simulated build failure")
 
-    monkeypatch.setattr("app.routers.releases._build_signoff_pdf", boom)
+    # _build_signoff_pdf moved to release_signoff.py in the releases split —
+    # patch the module whose global the route body actually reads
+    monkeypatch.setattr("app.routers.release_signoff._build_signoff_pdf", boom)
     token = create_access_token({"sub": str(user.id)})
     resp = client.get(f"/api/releases/{release.id}/signoff-pdf?token={token}")
     assert resp.status_code == 200, resp.text[:200]
@@ -138,7 +140,7 @@ def test_signoff_pdf_never_500s_on_build_failure(client, db, auth_user, monkeypa
 def test_signoff_build_uses_unicode_font_and_sanitizer():
     """The build registers a Unicode TTF for every cell and sanitizes cell
     text; the route wraps the build in the fallback path."""
-    src = RELEASES_PY.read_text()
+    src = RELEASE_SIGNOFF_PY.read_text()
     build = _fn(src, "_build_signoff_pdf")
     assert "_register_unicode_font" in build, "the build must embed the Unicode TTF"
     assert 'set_font("Helvetica"' not in build, "core Helvetica is cp1252-only — it must not render cells"

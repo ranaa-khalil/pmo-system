@@ -36,7 +36,8 @@ from pathlib import Path
 
 REPO = Path(__file__).resolve().parent.parent
 NOTIFICATIONS_PY = REPO / "app/services/notifications.py"
-RELEASES_PY = REPO / "app/routers/releases.py"
+RELEASE_CRUD_PY = REPO / "app/routers/release_crud.py"
+RELEASE_SIGNOFF_PY = REPO / "app/routers/release_signoff.py"
 RELEASE_MACHINE_PY = REPO / "app/services/release_machine.py"
 BACKLOG_PY = REPO / "app/routers/backlog.py"
 HEALTH_PY = REPO / "app/services/health.py"
@@ -101,7 +102,7 @@ def test_b1_activity_read_is_tenant_scoped():
 
 def test_b2_create_release_logs_before_the_single_commit():
     """flush → log_activity → commit → return: the audit row can't roll back."""
-    body = _py_body(_read(RELEASES_PY), "create_release")
+    body = _py_body(_read(RELEASE_CRUD_PY), "create_release")
     li = body.index("log_activity(")
     assert "db.flush()" in body[:li], "the ID must be assigned before the audit write"
     ci = body.index("db.commit()", li)
@@ -142,8 +143,9 @@ def test_b4_health_kpi_progress_rows_carry_project_identity():
 
 
 def test_b5_releases_top_import_drops_unused_date():
-    """The local imports in _build_release_notes/_build_docx are the real users."""
-    src = _read(RELEASES_PY)
+    """The top-level `datetime` import lives in release_signoff.py (the
+    sign-off PDF builders' datetime.now); `date` stays a local import."""
+    src = _read(RELEASE_SIGNOFF_PY)
     head = src[:800]
     assert "from datetime import datetime" in head
     assert "from datetime import date," not in head

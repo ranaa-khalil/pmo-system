@@ -35,7 +35,7 @@ from app.models.backlog_item import BacklogItem
 from app.models.client import Client
 from app.models.project import Project
 from app.models.release import Release
-from app.models.tenant import Tenant, TenantMembership
+from app.models.tenant import PLAN_LIMITS, Tenant, TenantMembership
 from app.models.usage_record import (
     METRIC_AI_CALLS,
     METRIC_API_CALLS,
@@ -145,25 +145,89 @@ def _limit(value, default: int) -> int:
     return default if value is None else int(value)
 
 
-def get_limits(tenant: Tenant) -> dict:
-    """Get plan limits for a tenant — reads from tenant.limits JSON column
-    (propagated from the assigned Plan, not configurable per-tenant).
+# ── THE ONE RESOLVER ──────────────────────────────────────────────────────
+# Plan limits live in ONE merge: PLAN_LIMITS[tenant.plan] defaults (the code
+# tier table, app/models/tenant.py) ← tenant.limits JSON overrides (per-key
+# exception layer). EVERY consumer reads through resolve_limits / get_limits;
+# nothing may read PLAN_LIMITS or tenant.limits directly anymore.
 
+# The canonical override vocabulary — the PLAN_LIMITS keys plus the per-plan
+# rate bucket. tenant.limits JSON MUST use these keys (the tenant update
+# endpoint validates on write; a null value means unlimited). Legacy max_*
+# keys written by the old plan-propagation are stale drift — the resolver
+# drops them, so those tenants fall back to the plan tier defaults.
+LIMIT_KEYS = (
+    "users",
+    "projects",
+    "ai_calls",
+    "storage_bytes",
+    "portals",
+    "requests_per_minute",
+)
+
+
+def plan_limit_defaults(plan: str) -> dict:
+    """PLAN_LIMITS tier defaults for a plan + the per-plan rate bucket.
+
+    One copy of each tier table: PLAN_LIMITS (models/tenant.py) for the
+    resource limits, RATE_LIMITS (middleware/rate_limit.py) for the request
+    bucket — both are pulled only here. A plan outside the tier table (a
+    custom DB plan) gets no resource defaults — unlimited, the
+    no-surprise-403s convention — and the DEFAULT_LIMIT rate bucket.
+    """
+    from app.middleware.rate_limit import DEFAULT_LIMIT, RATE_LIMITS
+
+    defaults = dict(PLAN_LIMITS.get(plan, {}))
+    defaults.setdefault("requests_per_minute", RATE_LIMITS.get(plan, DEFAULT_LIMIT))
+    return defaults
+
+
+def load_limit_overrides(tenant: Tenant) -> dict:
+    """tenant.limits JSON → canonical overrides (per-key; unknown keys dropped).
+
+    Only LIMIT_KEYS survive: the write path validates the vocabulary, and
+    stale legacy rows (max_* from the old propagation) are inert drift.
+    """
+    import json as _json
+
+    raw = _json.loads(tenant.limits) if tenant.limits else {}
+    if not isinstance(raw, dict):
+        return {}
+    return {key: raw[key] for key in LIMIT_KEYS if key in raw}
+
+
+def resolve_limits(db: Session, tenant: Tenant) -> dict:
+    """Resolve a tenant's effective limits — the ONE read.
+
+    Merge: PLAN_LIMITS[tenant.plan] defaults ← tenant.limits JSON overrides
+    (a per-key override wins, a null override means unlimited, a missing key
+    falls back to the plan tier). db is accepted for the service seam (a
+    future Plan-row fallback for custom plans); the merge itself is pure.
+    """
+    resolved = plan_limit_defaults(tenant.plan)
+    resolved.update(load_limit_overrides(tenant))
+    return resolved
+
+
+def get_limits(tenant: Tenant) -> dict:
+    """Get plan limits for a tenant — the METRIC-keyed view over resolve_limits.
+
+    Kept as the seam for the existing consumers (settings_service.get_ai_config,
+    check_quota, get_quota_headers); the merge itself lives in resolve_limits.
     Count metrics use UNLIMITED (999999); storage bytes use None — the count
     sentinel is only ~1MB in bytes and would shadow every real storage limit.
     """
-    import json as _json
-    limits = _json.loads(tenant.limits) if tenant.limits else {}
+    resolved = resolve_limits(None, tenant)
     return {
-        METRIC_USERS: _limit(limits.get("max_users"), UNLIMITED),
-        METRIC_PROJECTS: _limit(limits.get("max_projects"), UNLIMITED),
-        METRIC_CLIENTS: _limit(limits.get("max_clients"), UNLIMITED),
+        METRIC_USERS: _limit(resolved.get("users"), UNLIMITED),
+        METRIC_PROJECTS: _limit(resolved.get("projects"), UNLIMITED),
+        METRIC_CLIENTS: UNLIMITED,  # clients are not in the limit vocabulary
         METRIC_RELEASES: UNLIMITED,  # No limit on releases
         METRIC_BACKLOG_ITEMS: UNLIMITED,  # No limit on backlog items
         # FR-T6 counters (AI / storage / portal)
-        METRIC_AI_CALLS: _limit(limits.get("max_ai_calls"), UNLIMITED),
-        METRIC_STORAGE_BYTES: limits.get("max_storage_bytes"),  # None = unlimited
-        METRIC_PORTALS: _limit(limits.get("max_portals"), UNLIMITED),
+        METRIC_AI_CALLS: _limit(resolved.get("ai_calls"), UNLIMITED),
+        METRIC_STORAGE_BYTES: resolved.get("storage_bytes"),  # None = unlimited
+        METRIC_PORTALS: _limit(resolved.get("portals"), UNLIMITED),
     }
 
 

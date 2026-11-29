@@ -94,12 +94,15 @@ def create_tenant(
         if not plan:
             raise HTTPException(400, "Selected plan not found")
         plan_name = plan.name.lower()
+        # Canonical limit override keys (usage_service.LIMIT_KEYS) — the
+        # resolver merges them over the PLAN_LIMITS tier defaults; legacy
+        # max_* keys are dropped as stale drift.
         limits_json = _json.dumps({
-            "max_users": plan.max_users,
-            "max_projects": plan.max_projects,
-            "max_clients": plan.max_clients,
-            "max_releases": plan.max_releases,
-            "max_backlog_items": plan.max_backlog_items,
+            "users": plan.max_users,
+            "projects": plan.max_projects,
+            "ai_calls": plan.max_ai_calls,
+            "storage_bytes": plan.max_storage_bytes,
+            "portals": plan.max_portals,
         })
 
     # Create tenant
@@ -220,12 +223,28 @@ def update_tenant(
     db: Session = Depends(get_db),
     _user: User = Depends(require_tenant_role(MEMBER_ROLE_OWNER, MEMBER_ROLE_ADMIN)),
 ):
-    """Update tenant info (owner/admin only)."""
+    """Update tenant info (owner/admin only).
+
+    req.limits is the per-tenant override layer: keys must be the canonical
+    limit vocabulary (usage_service.LIMIT_KEYS) — unknown keys 422 with the
+    valid keys listed; a null value means unlimited. Enforcement reads the
+    merged result through usage_service.resolve_limits.
+    """
     import json as _json
     if req.name is not None:
         current_tenant.name = req.name
     if req.logo_url is not None:
         current_tenant.logo_url = req.logo_url
+    if req.limits is not None:
+        from app.services.usage_service import LIMIT_KEYS
+        unknown = sorted(set(req.limits) - set(LIMIT_KEYS))
+        if unknown:
+            raise HTTPException(
+                status_code=422,
+                detail=f"Unknown limit keys: {', '.join(unknown)}. "
+                       f"Valid limit keys: {', '.join(LIMIT_KEYS)}.",
+            )
+        current_tenant.limits = _json.dumps(req.limits)
     db.commit()
     db.refresh(current_tenant)
     return {
@@ -432,18 +451,31 @@ def get_tenant_limits(
     db: Session = Depends(get_db),
     _user: User = Depends(get_current_user),
 ):
-    """Get the current tenant's resource limits and usage (read-only — set by plan)."""
-    import json as _json
-    limits = _json.loads(current_tenant.limits) if current_tenant.limits else {}
-    max_users = limits.get("max_users", 999999)
-    max_projects = limits.get("max_projects", 999999)
-    max_clients = limits.get("max_clients", 999999)
-    # FR-T6 counters (AI / storage / portal)
-    max_ai_calls = limits.get("max_ai_calls", 999999)
-    max_storage_bytes = limits.get("max_storage_bytes")  # None = unlimited
-    max_portals = limits.get("max_portals", 999999)
+    """Get the current tenant's resource limits and usage.
 
-    from app.services.usage_service import _human_bytes, ai_capability_breakdown, get_usage_counts
+    Limits are the ONE resolver's read (usage_service.resolve_limits:
+    PLAN_LIMITS tier defaults ← tenant.limits canonical overrides); the
+    response keeps the max_* keys the settings UI renders.
+    """
+    from app.services.usage_service import (
+        UNLIMITED,
+        _human_bytes,
+        ai_capability_breakdown,
+        get_usage_counts,
+        resolve_limits,
+    )
+    resolved = resolve_limits(db, current_tenant)
+
+    def _count(key: str) -> int:
+        value = resolved.get(key)
+        return UNLIMITED if value is None else int(value)
+
+    max_users = _count("users")
+    max_projects = _count("projects")
+    max_clients = UNLIMITED  # clients are not in the limit vocabulary
+    max_ai_calls = _count("ai_calls")
+    max_storage_bytes = resolved.get("storage_bytes")  # None = unlimited
+    max_portals = _count("portals")
     counts = get_usage_counts(db, current_tenant.id)
 
     # Include plan name if assigned
@@ -780,9 +812,17 @@ def get_tenant_settings(
     db: Session = Depends(get_db),
     _user: User = Depends(require_tenant_role(MEMBER_ROLE_OWNER, MEMBER_ROLE_ADMIN)),
 ):
-    """Get all per-tenant settings (secrets are masked)."""
+    """Get all per-tenant settings (secrets are masked).
+
+    The response also carries limit_keys — the canonical limit vocabulary
+    (usage_service.LIMIT_KEYS) the tenant.limits override layer accepts —
+    so the UI can render the override fields without hardcoding it.
+    """
     from app.services.settings_service import get_all_settings
-    return get_all_settings(db, current_tenant.id)
+    from app.services.usage_service import LIMIT_KEYS
+    settings = get_all_settings(db, current_tenant.id)
+    settings["limit_keys"] = list(LIMIT_KEYS)
+    return settings
 
 
 @router.put("/tenant/settings")
@@ -918,18 +958,17 @@ def admin_update_plan(
         plan.is_active = req["is_active"]
     db.commit()
 
-    # Propagate limits to all tenants on this plan
+    # Propagate limits to all tenants on this plan — canonical override keys
+    # (usage_service.LIMIT_KEYS); the resolver merges them over the tier
+    # defaults, legacy max_* keys are dropped as stale drift.
     tenants = db.query(Tenant).filter(Tenant.plan_id == plan_id).all()
     for t in tenants:
         t.limits = _json.dumps({
-            "max_users": plan.max_users,
-            "max_projects": plan.max_projects,
-            "max_clients": plan.max_clients,
-            "max_releases": plan.max_releases,
-            "max_backlog_items": plan.max_backlog_items,
-            "max_ai_calls": plan.max_ai_calls,
-            "max_storage_bytes": plan.max_storage_bytes,
-            "max_portals": plan.max_portals,
+            "users": plan.max_users,
+            "projects": plan.max_projects,
+            "ai_calls": plan.max_ai_calls,
+            "storage_bytes": plan.max_storage_bytes,
+            "portals": plan.max_portals,
         })
     db.commit()
     return {"ok": True, "propagated_to": len(tenants)}
@@ -978,15 +1017,15 @@ def admin_assign_tenant_plan(
             raise HTTPException(404, "Plan not found")
         tenant.plan_id = plan.id
         tenant.plan = plan.name.lower()
+        # Canonical override keys (usage_service.LIMIT_KEYS) — the resolver
+        # merges them over the PLAN_LIMITS tier defaults; legacy max_* keys
+        # are dropped as stale drift.
         tenant.limits = _json.dumps({
-            "max_users": plan.max_users,
-            "max_projects": plan.max_projects,
-            "max_clients": plan.max_clients,
-            "max_releases": plan.max_releases,
-            "max_backlog_items": plan.max_backlog_items,
-            "max_ai_calls": plan.max_ai_calls,
-            "max_storage_bytes": plan.max_storage_bytes,
-            "max_portals": plan.max_portals,
+            "users": plan.max_users,
+            "projects": plan.max_projects,
+            "ai_calls": plan.max_ai_calls,
+            "storage_bytes": plan.max_storage_bytes,
+            "portals": plan.max_portals,
         })
     else:
         tenant.plan_id = None
@@ -1228,8 +1267,17 @@ def get_tenant_detail(
 
     # Settings
     from app.models.tenant_setting import TenantSetting
+    from app.services.usage_service import UNLIMITED, resolve_limits
     settings_list = tenant_scoped(db, TenantSetting, tenant_id).all()
     settings_keys = [{"key": s.key, "is_secret": s.is_secret} for s in settings_list]
+
+    # Limits through the ONE resolver (usage_service.resolve_limits) — the
+    # admin detail view keeps the max_* keys the admin UI renders.
+    resolved = resolve_limits(db, tenant)
+
+    def _limit_count(key: str) -> int:
+        value = resolved.get(key)
+        return UNLIMITED if value is None else int(value)
 
     return {
         "tenant": {
@@ -1240,7 +1288,11 @@ def get_tenant_detail(
             "status": tenant.status,
             "branding": _json.loads(tenant.branding) if tenant.branding else {},
             "logo_url": tenant.logo_url or (_json.loads(tenant.branding).get("logo_url", "") if tenant.branding else ""),
-            "limits": _json.loads(tenant.limits) if tenant.limits else {"max_users": 999999, "max_projects": 999999, "max_clients": 999999},
+            "limits": {
+                "max_users": _limit_count("users"),
+                "max_projects": _limit_count("projects"),
+                "max_clients": UNLIMITED,  # clients are not in the limit vocabulary
+            },
             "created_at": tenant.created_at.isoformat() if tenant.created_at else None,
         },
         "members": members,

@@ -16,6 +16,9 @@ class TenantCreate(TenantBase):
 class TenantUpdate(BaseModel):
     name: str | None = Field(None, min_length=1, max_length=255)
     logo_url: str | None = None
+    # Per-tenant limit overrides — the canonical limit vocabulary
+    # (usage_service.LIMIT_KEYS); unknown keys 422 at the update endpoint.
+    limits: dict | None = None
 
 
 class TenantResponse(TenantBase):

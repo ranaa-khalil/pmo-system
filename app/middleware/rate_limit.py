@@ -2,9 +2,13 @@
 
 Hand-rolled in-process limiter (InMemoryRateLimiter below): a 60s sliding
 window per key (module-level singleton, upgradeable to a Redis backend).
-Free plan: 500 req/min, team: 2000, business: 5000, enterprise: 10000
-(RATE_LIMITS below); unknown plans and unauthenticated requests fall back
-to DEFAULT_LIMIT (500).
+The per-plan bucket size is resolved through usage_service.plan_limit_defaults
+/ resolve_limits — RATE_LIMITS below is the tier TABLE the resolver merges,
+never read directly by dispatch. Free plan: 500 req/min, team: 2000,
+business: 5000, enterprise: 10000; a tenant.limits "requests_per_minute"
+override (canonical limit vocabulary) beats the plan tier when a tenant
+object rides request.state. Unknown plans and unauthenticated requests fall
+back to DEFAULT_LIMIT (500).
 
 Returns 429 with Retry-After header when limit is exceeded.
 """
@@ -16,8 +20,10 @@ from fastapi.responses import JSONResponse
 from starlette.middleware.base import BaseHTTPMiddleware
 
 from app.models.tenant import PLAN_FREE
+from app.services.usage_service import plan_limit_defaults, resolve_limits
 
-# Rate limits per plan (requests per minute)
+# Rate limits per plan (requests per minute) — the tier TABLE; dispatch reads
+# the bucket through usage_service.plan_limit_defaults / resolve_limits below.
 RATE_LIMITS = {
     PLAN_FREE: 500,       # 500 req/min
     "team": 2000,         # 2000 req/min
@@ -101,7 +107,14 @@ class RateLimitMiddleware(BaseHTTPMiddleware):
             limit = DEFAULT_LIMIT
         else:
             key = f"tenant:{tenant_id}"
-            limit = RATE_LIMITS.get(plan, DEFAULT_LIMIT)
+            # The bucket size is the ONE resolver's read: a tenant.limits
+            # "requests_per_minute" override (canonical vocabulary) beats the
+            # plan tier; without a tenant object the plan-tier default applies.
+            tenant = getattr(request.state, "tenant", None)
+            if tenant is not None:
+                limit = resolve_limits(None, tenant).get("requests_per_minute") or DEFAULT_LIMIT
+            else:
+                limit = plan_limit_defaults(plan).get("requests_per_minute", DEFAULT_LIMIT)
 
         allowed, retry_after = rate_limiter.check(key, limit)
 

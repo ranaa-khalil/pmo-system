@@ -6,11 +6,12 @@ Covers the two 5-lens review items:
 detector; alembic is the single schema writer):
   - run_migrations() executes nothing beyond create_all + reference data;
   - drift (a missing column) is LOGGED, never ALTERed;
-  - the convergence revision c1d5e9f3a7b2 is the single head, chained from
-    the governance wave's a3c7e9f1b5d2, and creates the three self-referencing
+  - the convergence revision c1d5e9f3a7b2 creates the three self-referencing
     parent FKs the live DB lacked (backlog_items.parent_item_id,
     risks.escalated_from_id, user_tasks.parent_task_id) + verifies the
-    risks.project_id CASCADE with an inspector-guarded no-op.
+    risks.project_id CASCADE with an inspector-guarded no-op; the current
+    single head is the tenant-RLS isolation revision f7a3e9c1d5b8, chained
+    on top of it.
 
 [P3] Project status vocabulary + completion flow:
   - PROJECT_STATUSES = Active | On Hold | Completed | Cancelled — create/
@@ -41,8 +42,8 @@ from app.schemas.project import ProjectHealth, ProjectStatus
 REPO_ROOT = Path(__file__).resolve().parent.parent
 ALEMBIC_INI = REPO_ROOT / "alembic.ini"
 
-NEW_HEAD = "c1d5e9f3a7b2"          # migration-convergence revision (this wave)
-CHAIN_PARENT = "b8d2f4a6c1e3"      # gate-checklist wave (itself from a3c7e9f1b5d2)
+NEW_HEAD = "f7a3e9c1d5b8"          # tenant-RLS isolation revision (this wave)
+CHAIN_PARENT = "c1d5e9f3a7b2"      # migration-convergence wave (itself from b8d2f4a6c1e3)
 
 # The three self-ref FKs the live DB lacked (model declarations).
 SELF_REF_FKS = {
@@ -250,7 +251,8 @@ class TestMigrateFrozen:
 
 
 class TestMigrationConvergenceRevision:
-    """c1d5e9f3a7b2 reconciles the recorded drift; it is the single head."""
+    """c1d5e9f3a7b2 reconciles the recorded drift; f7a3e9c1d5b8 (tenant-RLS
+    isolation) is the current single head chained on top of it."""
 
     def test_single_head_chained_from_the_governance_wave(self):
         cfg = _alembic_config("sqlite://")  # offline — script tree only

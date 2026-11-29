@@ -41,7 +41,7 @@ from app.models.user import User
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
 ALEMBIC_INI = REPO_ROOT / "alembic.ini"
-NEW_HEAD = "c1d5e9f3a7b2"  # migration-convergence revision (chains from b8d2f4a6c1e3)
+NEW_HEAD = "f7a3e9c1d5b8"  # tenant-RLS isolation revision (chains from c1d5e9f3a7b2)
 PREVIOUS_HEAD = "c9d4e8f2a6b1"
 
 

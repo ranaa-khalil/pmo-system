@@ -12,11 +12,13 @@ The three counters meter from EXISTING tables (no new tracking tables):
   recorded anywhere (the portal JWT is stateless by design), so this is the
   countable portal state; gated at setup (passcode regen never consumes).
 
-Limits ride the plan tiers: PLAN_LIMITS / DEFAULT_PLANS → Plan rows →
-tenant.limits JSON (max_ai_calls / max_storage_bytes / max_portals).
-Enforcement is 403 with an upgrade message — the same pattern the
-users/projects quotas use. Storage never uses the 999999 count sentinel
-(it is only ~1MB in bytes): unlimited there is None/absent.
+Limits ride the plan tiers: PLAN_LIMITS / DEFAULT_PLANS → the ONE resolver
+(usage_service.resolve_limits: PLAN_LIMITS tier defaults ← tenant.limits
+canonical overrides) → enforcement. Overrides use the canonical vocabulary
+(users / projects / ai_calls / storage_bytes / portals); enforcement is 403
+with an upgrade message — the same pattern the users/projects quotas use.
+Storage never uses the 999999 count sentinel (it is only ~1MB in bytes):
+unlimited there is None/absent.
 """
 import json
 import re
@@ -40,7 +42,7 @@ _PNG_BYTES = b"\x89PNG\r\n\x1a\n0123456789"  # 17 bytes of a valid-looking PNG
 
 
 def _set_limits(db, tenant, **limits):
-    """Write a limits JSON onto the tenant (the plan-propagated shape)."""
+    """Write a canonical limits override JSON onto the tenant."""
     db.refresh(tenant)
     tenant.limits = json.dumps(limits)
     db.commit()
@@ -156,7 +158,7 @@ def test_ai_quota_gates_at_the_llm_door(client, db, auth_user):
     """At the monthly limit, copilot chat 403s BEFORE any HTTP attempt and
     the rejected call writes no llm_usage row."""
     tenant, _ = auth_user["tenant"], auth_user["user"]
-    _set_limits(db, tenant, max_ai_calls=3)
+    _set_limits(db, tenant, ai_calls=3)
     _seed_llm_calls(db, tenant, 3)
     _configure_ai(client)
 
@@ -173,7 +175,7 @@ def test_ai_quota_meters_allowed_calls_then_gates(client, db, auth_user, monkeyp
     """Below the limit the call goes through (and meters); the row it writes
     counts toward the quota — the next call 403s."""
     tenant, _ = auth_user["tenant"], auth_user["user"]
-    _set_limits(db, tenant, max_ai_calls=3)
+    _set_limits(db, tenant, ai_calls=3)
     _seed_llm_calls(db, tenant, 2)
     _configure_ai(client)
     _patch_http_ok(monkeypatch)
@@ -188,7 +190,8 @@ def test_ai_quota_meters_allowed_calls_then_gates(client, db, auth_user, monkeyp
 
 
 def test_ai_quota_unlimited_when_absent(client, db, auth_user, monkeypatch):
-    """No limits JSON → unlimited (backward-compatible default)."""
+    """No overrides JSON → the PLAN_LIMITS tier default (enterprise: 100k
+    calls/mo — effectively unlimited at this test's scale)."""
     tenant, _ = auth_user["tenant"], auth_user["user"]
     assert tenant.limits is None
     _configure_ai(client)
@@ -203,7 +206,7 @@ def test_suggest_endpoint_propagates_the_quota_403(client, db, auth_user):
     """The suggest endpoints re-raise HTTPException (no 502 wrap) — the
     quota 403 reaches the client with its message, not a 502."""
     tenant, user = auth_user["tenant"], auth_user["user"]
-    _set_limits(db, tenant, max_ai_calls=1)
+    _set_limits(db, tenant, ai_calls=1)
     _seed_llm_calls(db, tenant, 1)
     _configure_ai(client)
 
@@ -230,7 +233,7 @@ def test_get_ai_config_carries_the_quota_numbers(db, auth_user):
     from app.services.settings_service import get_ai_config
 
     tenant, _ = auth_user["tenant"], auth_user["user"]
-    _set_limits(db, tenant, max_ai_calls=42)
+    _set_limits(db, tenant, ai_calls=42)
     _seed_llm_calls(db, tenant, 2)
     config = get_ai_config(db, tenant.id)
     assert config["ai_calls_used"] == 2
@@ -262,7 +265,7 @@ def test_storage_quota_meters_and_gates_upload(client, db, auth_user):
     would exceed the quota 403s before any disk write or row insert."""
     tenant, user = auth_user["tenant"], auth_user["user"]
     _, item = _project_with_item(db, tenant, user)
-    _set_limits(db, tenant, max_storage_bytes=30)
+    _set_limits(db, tenant, storage_bytes=30)
 
     resp = _upload_proof(client, item, size=12)
     assert resp.status_code == 201
@@ -280,13 +283,14 @@ def test_storage_quota_meters_and_gates_upload(client, db, auth_user):
     assert db.query(ItemProof).filter(ItemProof.tenant_id == tenant.id).count() == 1
 
     # Dropping the limit below the current usage also blocks further uploads
-    _set_limits(db, tenant, max_storage_bytes=5)
+    _set_limits(db, tenant, storage_bytes=5)
     resp = _upload_proof(client, item, size=1)
     assert resp.status_code == 403
 
 
 def test_storage_quota_unlimited_when_absent(client, db, auth_user):
-    """No limits JSON → unlimited storage (backward-compatible default)."""
+    """No overrides JSON → the PLAN_LIMITS tier default (enterprise: 50GB —
+    far above this test's 12-byte upload)."""
     tenant, user = auth_user["tenant"], auth_user["user"]
     _, item = _project_with_item(db, tenant, user)
 
@@ -307,12 +311,13 @@ def test_check_storage_quota_bytes_semantics(db, auth_user):
 
     tenant, _ = auth_user["tenant"], auth_user["user"]
 
-    # Absent → unlimited
-    _set_limits(db, tenant, max_users=3)
+    # Absent → unlimited: a null storage_bytes override means unlimited
+    # (the plan tier would otherwise default storage to 50GB for enterprise)
+    _set_limits(db, tenant, users=3, storage_bytes=None)
     assert check_storage_quota(db, tenant, 10 ** 12) is None
 
     # A real limit (50GB) enforces — even though it is >= the count sentinel
-    _set_limits(db, tenant, max_storage_bytes=50 * 1024 ** 3)
+    _set_limits(db, tenant, storage_bytes=50 * 1024 ** 3)
     with pytest.raises(HTTPException) as exc:
         check_storage_quota(db, tenant, 10 ** 12)
     assert exc.value.status_code == 403
@@ -326,7 +331,7 @@ def test_portal_quota_gates_new_portal(client, db, auth_user):
     """Enabling a portal beyond the plan limit 403s; the first portal fits."""
     tenant, _ = auth_user["tenant"], auth_user["user"]
     c1, c2 = _two_clients(db, tenant)
-    _set_limits(db, tenant, max_portals=1)
+    _set_limits(db, tenant, portals=1)
 
     resp = client.post(f"/api/clients/{c1.id}/portal", json={"passcode": "LongEnough1!"})
     assert resp.status_code == 200
@@ -342,7 +347,7 @@ def test_portal_quota_passcode_regen_never_consumes(client, db, auth_user):
     the quota — only NEW portals consume capacity."""
     tenant, _ = auth_user["tenant"], auth_user["user"]
     c1, _ = _two_clients(db, tenant)
-    _set_limits(db, tenant, max_portals=1)
+    _set_limits(db, tenant, portals=1)
 
     resp = client.post(f"/api/clients/{c1.id}/portal", json={"passcode": "LongEnough1!"})
     assert resp.status_code == 200
@@ -351,7 +356,8 @@ def test_portal_quota_passcode_regen_never_consumes(client, db, auth_user):
 
 
 def test_portal_quota_unlimited_when_absent(client, db, auth_user):
-    """No limits JSON → unlimited portals."""
+    """No overrides JSON → the PLAN_LIMITS tier default (enterprise: 999999
+    portals)."""
     c1, c2 = _two_clients(db, auth_user["tenant"])
     r1 = client.post(f"/api/clients/{c1.id}/portal", json={"passcode": "LongEnough1!"})
     r2 = client.post(f"/api/clients/{c2.id}/portal", json={"passcode": "LongEnough2!"})
@@ -384,7 +390,7 @@ def test_portal_count_matches_enabled_state(db, auth_user):
 def test_tenant_limits_exposes_the_new_counters(client, db, auth_user):
     """GET /tenant/limits carries AI/storage/portal in limits + current."""
     tenant, _ = auth_user["tenant"], auth_user["user"]
-    _set_limits(db, tenant, max_ai_calls=100, max_storage_bytes=104857600, max_portals=1)
+    _set_limits(db, tenant, ai_calls=100, storage_bytes=104857600, portals=1)
     _seed_llm_calls(db, tenant, 4)
 
     resp = client.get("/api/tenant/limits")
@@ -399,21 +405,22 @@ def test_tenant_limits_exposes_the_new_counters(client, db, auth_user):
     assert data["current"]["storage_display"] == "0 B / 100.0 MB"
 
 
-def test_tenant_limits_unlimited_shapes(client, db, auth_user):
-    """No limits JSON → 999999 for counts, None for storage, ∞ display."""
+def test_tenant_limits_plan_defaults_when_no_overrides(client, db, auth_user):
+    """No overrides JSON → the PLAN_LIMITS tier defaults surface through
+    /tenant/limits (the convergence: code tiers are the default layer)."""
     resp = client.get("/api/tenant/limits")
     assert resp.status_code == 200
     data = resp.json()
-    assert data["limits"]["max_ai_calls"] == 999999
-    assert data["limits"]["max_storage_bytes"] is None
+    assert data["limits"]["max_ai_calls"] == 100_000  # PLAN_LIMITS enterprise
+    assert data["limits"]["max_storage_bytes"] == 50 * 1024 ** 3
     assert data["limits"]["max_portals"] == 999999
-    assert data["current"]["storage_display"].endswith("∞")
+    assert data["current"]["storage_display"] == "0 B / 50.0 GB"
 
 
 def test_usage_response_exposes_the_new_counters(client, db, auth_user):
     """GET /tenant/usage carries the FR-T6 counters."""
     tenant, _ = auth_user["tenant"], auth_user["user"]
-    _set_limits(db, tenant, max_ai_calls=500, max_storage_bytes=1024, max_portals=2)
+    _set_limits(db, tenant, ai_calls=500, storage_bytes=1024, portals=2)
     _seed_llm_calls(db, tenant, 1)
 
     resp = client.get("/api/tenant/usage")
@@ -428,7 +435,7 @@ def test_usage_history_carries_the_new_metrics(client, db, auth_user):
     """/tenant/usage/history returns counts + limits dicts — the new metrics
     flow through untouched (the JS usage card reads this shape)."""
     tenant, _ = auth_user["tenant"], auth_user["user"]
-    _set_limits(db, tenant, max_ai_calls=7)
+    _set_limits(db, tenant, ai_calls=7)
     _seed_llm_calls(db, tenant, 2)
 
     resp = client.get("/api/tenant/usage/history?days=1")

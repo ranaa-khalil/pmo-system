@@ -50,8 +50,42 @@ spec:
           args:
             - |
               set -eu
-              # Fresh/dev DB bootstrap stays on app.migrate (ADR-04): creates
-              # tables, adds missing columns/indexes, seeds reference data.
+              # Bring databases created before the Alembic baseline up to the
+              # schema expected by the current models. app.migrate deliberately
+              # keeps these manifests log-only during normal app startup; this
+              # explicit Job is the controlled legacy-upgrade boundary.
+              python - <<'PY'
+              from sqlalchemy import inspect, text
+
+              import app.models
+              from app.database import Base, engine
+              from app.migrate import COLUMNS, INDEXES
+
+              Base.metadata.create_all(bind=engine)
+
+              for table, column_def in COLUMNS:
+                  inspector = inspect(engine)
+                  column = column_def.split()[0]
+                  if not inspector.has_table(table):
+                      continue
+                  if column in {item["name"] for item in inspector.get_columns(table)}:
+                      continue
+                  with engine.begin() as connection:
+                      connection.execute(text(f"ALTER TABLE {table} ADD COLUMN {column_def}"))
+                  print(f"Added legacy column {table}.{column}")
+
+              for index_name, table, columns in INDEXES:
+                  inspector = inspect(engine)
+                  if not inspector.has_table(table):
+                      continue
+                  if index_name in {item["name"] for item in inspector.get_indexes(table)}:
+                      continue
+                  with engine.begin() as connection:
+                      connection.execute(text(f"CREATE INDEX {index_name} ON {table} ({columns})"))
+                  print(f"Added legacy index {index_name}")
+              PY
+
+              # Seed reference data and report any remaining schema drift.
               python -m app.migrate
               # Stamp-if-needed (R0 baseline, ADR-04): a DB whose schema was
               # built by app.migrate has no alembic_version yet — stamp head

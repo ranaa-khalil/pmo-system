@@ -4,7 +4,10 @@ fastapi>=0.104.0
 uvicorn>=0.24.0
 gunicorn>=21.2.0
 httpx>=0.24.0
-sqlalchemy>=2.0.0
+# SQLAlchemy 2.1 changes the bare postgresql:// default from psycopg2 to
+# psycopg v3. The application image installs psycopg2-binary, so remain on
+# the maintained 2.0 series unless every database URL names its driver.
+sqlalchemy>=2.0.0,<2.1
 python-jose[cryptography]>=3.3.0
 cryptography>=42.0.0
 bcrypt>=4.0.0

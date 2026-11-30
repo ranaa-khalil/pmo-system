@@ -55,7 +55,7 @@ spec:
               python -m app.migrate
               # Stamp-if-needed (R0 baseline, ADR-04): a DB whose schema was
               # built by app.migrate has no alembic_version yet — stamp head
-              # so `alembic upgrade` only applies NEW revisions and never
+              # so alembic upgrade only applies NEW revisions and never
               # re-runs the baseline DDL on a populated schema.
               if ! python -c "
               import os

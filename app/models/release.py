@@ -1,26 +1,16 @@
 """Release model — groups backlog items into a versioned release.
 
-A release goes through the V-cycle:
-  Planning → In Progress → Testing → UAT → Pre-Release → Released → Post-Release
+The release stage ladder is DATA per project type, resolved by
+app.services.lifecycle.release_lifecycle (the software family walks the
+7-phase V-cycle; other ladders come from the template's release_stages).
 
 Each release links to backlog items and can generate release notes.
 """
 from sqlalchemy import Column, DateTime, ForeignKey, Integer, String, Text, UniqueConstraint
-from sqlalchemy.orm import relationship
+from sqlalchemy.orm import backref, relationship
 from sqlalchemy.sql import func
 
 from app.database import Base
-
-# Valid release statuses (maps to the V-cycle phases)
-RELEASE_STATUSES = [
-    "Planning",      # Gathering requirements, selecting items
-    "In Progress",   # Design + Development
-    "Testing",       # SIT
-    "UAT",           # User acceptance testing
-    "Pre-Release",   # Ready to deploy, generating release notes
-    "Released",      # Deployed to production
-    "Post-Release",  # Monitoring, hotfixes if needed
-]
 
 
 class Release(Base):
@@ -30,7 +20,7 @@ class Release(Base):
 
     id = Column(Integer, primary_key=True, index=True)
     tenant_id = Column(Integer, nullable=True, index=True)
-    project_id = Column(Integer, ForeignKey("projects.id", ondelete="CASCADE"), nullable=False)
+    project_id = Column(Integer, ForeignKey("projects.id", ondelete="CASCADE"), nullable=False, index=True)
     version = Column(String(50), nullable=False)
     name = Column(String(255), nullable=False)
     description = Column(Text, nullable=True)
@@ -44,7 +34,10 @@ class Release(Base):
     updated_at = Column(DateTime(timezone=True), onupdate=func.now())
 
     # Relationships
-    project = relationship("Project", backref="releases")
+    # passive_deletes: a release cannot exist without its project — the
+    # DB-level ON DELETE CASCADE owns the cleanup (the ORM's default
+    # pre-NULLing of the NOT NULL project_id 500s the parent delete).
+    project = relationship("Project", backref=backref("releases", passive_deletes=True))
     items = relationship("ReleaseItem", backref="release", cascade="all, delete-orphan")
 
     def __repr__(self):
@@ -61,7 +54,7 @@ class ReleaseItem(Base):
 
     id = Column(Integer, primary_key=True, index=True)
     tenant_id = Column(Integer, nullable=True, index=True)
-    release_id = Column(Integer, ForeignKey("releases.id", ondelete="CASCADE"), nullable=False)
+    release_id = Column(Integer, ForeignKey("releases.id", ondelete="CASCADE"), nullable=False, index=True)
     backlog_item_id = Column(Integer, ForeignKey("backlog_items.id", ondelete="CASCADE"), nullable=False)
 
     # Relationship

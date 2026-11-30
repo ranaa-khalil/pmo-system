@@ -8,7 +8,6 @@ when a per-tenant setting is not set, so the system works in both modes.
 """
 import base64
 import hashlib
-import json
 
 from cryptography.fernet import Fernet, InvalidToken
 from sqlalchemy.orm import Session
@@ -20,6 +19,7 @@ from app.models.tenant_setting import (
     SETTING_AI_BASE_URL,
     SETTING_AI_MODEL,
     SETTING_GITHUB_TOKEN,
+    SETTING_RULES_ENABLED,
     TenantSetting,
 )
 
@@ -77,7 +77,11 @@ def get_setting(db: Session, tenant_id: int, key: str) -> str | None:
 
 
 def set_setting(db: Session, tenant_id: int, key: str, value: str) -> TenantSetting:
-    """Set a per-tenant setting value. Encrypts secrets."""
+    """Set a per-tenant setting value. Encrypts secrets.
+
+    Race-safe: on the unique (tenant_id, key) index, a concurrent insert
+    conflict falls back to updating the winning row instead of raising.
+    """
     is_secret = 1 if key in SECRET_KEYS else 0
     stored_value = _encrypt(value) if is_secret and value else value
 
@@ -97,8 +101,22 @@ def set_setting(db: Session, tenant_id: int, key: str, value: str) -> TenantSett
             is_secret=is_secret,
         )
         db.add(setting)
+        try:
+            db.flush()
+        except Exception:
+            # Lost an insert race — another worker created the row between
+            # our SELECT and INSERT. Update it instead.
+            db.rollback()
+            setting = db.query(TenantSetting).filter(
+                TenantSetting.tenant_id == tenant_id,
+                TenantSetting.key == key,
+            ).first()
+            if setting is None:
+                raise
+            setting.value = stored_value
+            setting.is_secret = is_secret
+            db.flush()
 
-    db.flush()
     return setting
 
 
@@ -150,11 +168,26 @@ def get_github_token(db: Session, tenant_id: int) -> str | None:
 
 
 def get_ai_config(db: Session, tenant_id: int) -> dict:
-    """Get AI configuration for a tenant (per-tenant or global fallback)."""
+    """Get AI configuration for a tenant (per-tenant or global fallback).
+
+    tenant_id rides in the dict so the LLM wrapper can attribute every
+    LlmUsage row to its tenant. The monthly AI-call quota rides too
+    (ai_calls_used / ai_calls_limit — FR-T6): computed on the caller's
+    session so services/llm.call_llm can gate the call at the ONE door
+    without opening its own session.
+    """
+    from app.models.tenant import Tenant
+    from app.services.usage_service import ai_calls_this_month, get_limits
+
+    tenant = db.query(Tenant).filter(Tenant.id == tenant_id).first()
+    limits = get_limits(tenant) if tenant else {}
     return {
+        "tenant_id": tenant_id,
         "api_key": get_setting(db, tenant_id, SETTING_AI_API_KEY) or "",
         "base_url": get_setting(db, tenant_id, SETTING_AI_BASE_URL) or settings.ai_base_url,
         "model": get_setting(db, tenant_id, SETTING_AI_MODEL) or settings.ai_model,
+        "ai_calls_used": ai_calls_this_month(db, tenant_id),
+        "ai_calls_limit": (limits or {}).get("ai_calls"),
     }
 
 
@@ -162,3 +195,16 @@ def is_ai_configured_for_tenant(db: Session, tenant_id: int) -> bool:
     """Check if AI is configured for a tenant (per-tenant or global)."""
     config = get_ai_config(db, tenant_id)
     return bool(config["api_key"])
+
+
+def rules_enabled(db: Session, tenant_id: int) -> bool:
+    """The officer's rules master switch (per tenant) — ON by default.
+
+    The KV row only exists once a human has clicked it off (or back on):
+    absent means ON (Unified System v2 §2 route 10 — "rules ON by default,
+    one click off"). Stored plaintext as '1'/'0'.
+    """
+    value = get_setting(db, tenant_id, SETTING_RULES_ENABLED)
+    if value is None:
+        return True
+    return str(value).strip().lower() not in ("0", "false", "no", "off")

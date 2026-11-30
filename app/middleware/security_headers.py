@@ -24,16 +24,23 @@ class SecurityHeadersMiddleware(BaseHTTPMiddleware):
         # HSTS (only in production with HTTPS)
         # response.headers["Strict-Transport-Security"] = "max-age=31536000; includeSubDomains"
 
-        # Basic CSP (allow inline + eval for Alpine.js, Tailwind CDN)
+        # Strict CSP with per-response nonce (set by app/frontend.py for the
+        # SPA shell): script-src allows only nonced scripts + self-hosted
+        # files — no unsafe-inline for scripts. 'unsafe-eval' is REQUIRED:
+        # Alpine 3.x compiles every directive (x-show, @click, x-data) via
+        # new Function(); without it every binding silently fails (all
+        # x-show elements visible, all actions dead — the "popups on load"
+        # incident). Scripts stay fully nonced; the eval surface is our own
+        # self-hosted, nonced Alpine + app code only.
         response.headers["Content-Security-Policy"] = (
             "default-src 'self'; "
-            "script-src 'self' 'unsafe-inline' 'unsafe-eval' https://cdn.tailwindcss.com https://cdn.jsdelivr.net; "
+            "script-src 'self' 'nonce-{nonce}' 'unsafe-eval'; "
             "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; "
             "font-src 'self' https://fonts.gstatic.com; "
             "img-src 'self' data: https:; "
             "connect-src 'self' https:; "
             "frame-ancestors 'self'"
-        )
+        ).format(nonce=getattr(request.state, "csp_nonce", ""))
 
         # Permissions policy
         response.headers["Permissions-Policy"] = "geolocation=(), microphone=(), camera=()"

@@ -3,7 +3,7 @@ PMO System — Frontend UI
 A clean, modern single-page app served by FastAPI.
 Uses Tailwind CSS + Alpine.js for reactivity.
 """
-import json as _json
+import secrets
 from datetime import datetime
 from pathlib import Path
 
@@ -23,12 +23,18 @@ async def dashboard(request: Request):
     branding = getattr(request.state, "tenant_branding", None) or {}
     tenant_slug = getattr(request.state, "tenant_slug", None) or ""
 
+    # Per-response CSP nonce — strict CSP: every <script> in the shell carries
+    # nonce="{{ csp_nonce }}"; inline/eval are NOT allowed globally.
+    nonce = secrets.token_urlsafe(16)
+    request.state.csp_nonce = nonce
+
     response = templates.TemplateResponse(
         request=request,
         name="index.html",
         context={
             "tenant_branding": branding,
             "tenant_slug": tenant_slug,
+            "csp_nonce": nonce,
         },
     )
     # Prevent browser caching — always serve the latest version
@@ -36,6 +42,34 @@ async def dashboard(request: Request):
     response.headers["Pragma"] = "no-cache"
     response.headers["Expires"] = "0"
     response.headers["X-PMO-Version"] = datetime.now().strftime("%Y%m%d%H%M%S")
+    return response
+
+
+@router.get("/guest/approval/{token}", response_class=HTMLResponse)
+async def guest_approval_page(request: Request, token: str):
+    """Public guest approval page — tokenized link, no login."""
+    nonce = secrets.token_urlsafe(16)
+    request.state.csp_nonce = nonce
+    response = templates.TemplateResponse(
+        request=request,
+        name="guest_approval.html",
+        context={"csp_nonce": nonce, "token": token},
+    )
+    response.headers["Cache-Control"] = "no-cache, no-store, must-revalidate"
+    return response
+
+
+@router.get("/share/{token}", response_class=HTMLResponse)
+async def share_view_page(request: Request, token: str):
+    """Public read-only shared view — tokenized link, optional password."""
+    nonce = secrets.token_urlsafe(16)
+    request.state.csp_nonce = nonce
+    response = templates.TemplateResponse(
+        request=request,
+        name="share_view.html",
+        context={"csp_nonce": nonce, "token": token},
+    )
+    response.headers["Cache-Control"] = "no-cache, no-store, must-revalidate"
     return response
 
 

@@ -1,5 +1,5 @@
 """BacklogItem model — a business requirement following the 9-phase release process."""
-from sqlalchemy import Column, ForeignKey, Integer, String, Table, Text
+from sqlalchemy import Column, Date, ForeignKey, Integer, String, Table, Text
 from sqlalchemy.orm import relationship
 from sqlalchemy.sql import func
 
@@ -50,10 +50,10 @@ class BacklogItem(Base):
 
     id = Column(Integer, primary_key=True, index=True)
     tenant_id = Column(Integer, nullable=True, index=True)
-    project_id = Column(Integer, ForeignKey("projects.id", ondelete="CASCADE"), nullable=False)
+    project_id = Column(Integer, ForeignKey("projects.id", ondelete="CASCADE"), nullable=False, index=True)
     title = Column(String(500), nullable=False)
     description = Column(Text, nullable=True)
-    current_phase = Column(String(50), default="Requirements", nullable=False)
+    current_phase = Column(String(50), default="Requirements", nullable=False, index=True)
     status = Column(String(50), default="Draft", nullable=False)
     priority = Column(String(50), default="Medium", nullable=False)
     # Extended fields from Master Backlog
@@ -74,6 +74,20 @@ class BacklogItem(Base):
     github_last_sync_at = Column(String, nullable=True)  # ISO timestamp of last import from GitHub
     assigned_to = Column(Integer, ForeignKey("users.id", ondelete="SET NULL"), nullable=True)
     kpi_id = Column(Integer, ForeignKey("kpis.id", ondelete="SET NULL"), nullable=True)
+    # Board ordering within a phase lane (Kanban). Lower = higher in the lane.
+    # NULL = never manually ordered — lane falls back to created_at ordering.
+    board_order = Column(Integer, nullable=True, index=True)
+    # Sub-issues (GitHub Boards parity): self-referencing parent, one level
+    # only — a sub-item may never itself have a parent (guarded in the router).
+    parent_item_id = Column(Integer, ForeignKey("backlog_items.id", ondelete="CASCADE"), nullable=True, index=True)
+    # Gantt scheduling: planned window for this item (drag on the item Gantt)
+    start_date = Column(Date, nullable=True)
+    end_date = Column(Date, nullable=True)
+    # Actuals (Timeline P2): machine-stamped — actual start on the first
+    # advance, actual end when the item reaches Done. Baseline-vs-actual
+    # bars on the item Gantt read these; they are never user-edited.
+    actual_start_date = Column(Date, nullable=True)
+    actual_end_date = Column(Date, nullable=True)
     created_at = Column(String, server_default=func.now(), nullable=False)
     updated_at = Column(String, server_default=func.now(), onupdate=func.now())
 
@@ -85,6 +99,15 @@ class BacklogItem(Base):
         secondaryjoin=(id == backlog_dependencies.c.depends_on_id),
         backref="blocked_by",
         lazy="selectin",
+    )
+
+
+    # Sub-items: children of this item (one level deep)
+    subitems = relationship(
+        "BacklogItem",
+        primaryjoin=(id == parent_item_id),
+        lazy="selectin",
+        viewonly=True,
     )
 
     def __repr__(self):

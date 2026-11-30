@@ -5,9 +5,9 @@ from datetime import UTC, datetime, timedelta
 from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy.orm import Session
 
+from app.config import settings
 from app.database import get_db
 from app.dependencies import get_current_user
-from app.config import settings
 from app.models.password_reset_token import PasswordResetToken
 from app.models.tenant import TenantMembership
 from app.models.user import User
@@ -16,17 +16,132 @@ from app.schemas.auth import (
     ResetPasswordRequest,
     TokenResponse,
     UserLogin,
-    UserResponse,
     ValidateTokenRequest,
 )
 from app.services.auth import create_access_token, hash_password, verify_password
 
 router = APIRouter(prefix="/api/auth", tags=["auth"])
 
+# ---------------------------------------------------------------------------
+# Login brute-force protection
+# ---------------------------------------------------------------------------
+# /api/auth/login is excluded from the global per-tenant rate limiter (auth
+# happens before a tenant context exists), so login gets its own limiter:
+# per-IP and per-account sliding windows with 429 + Retry-After.
+import time as _time
+from collections import defaultdict as _defaultdict
+
+from fastapi import Request as _Request
+
+LOGIN_MAX_ATTEMPTS = 8          # attempts per window per IP
+LOGIN_ACCOUNT_MAX = 5           # attempts per window per account
+LOGIN_WINDOW_SECONDS = 300      # 5 minutes
+LOGIN_LOCKOUT_SECONDS = 900     # 15 minutes after limit hit
+
+_login_ip_attempts: dict[str, list[float]] = _defaultdict(list)
+_login_account_attempts: dict[str, list[float]] = _defaultdict(list)
+
+
+def _prune(bucket: dict[str, list[float]], key: str, now: float) -> list[float]:
+    cutoff = now - LOGIN_WINDOW_SECONDS
+    bucket[key] = [ts for ts in bucket[key] if ts > cutoff]
+    return bucket[key]
+
+
+def _check_login_limit(bucket: dict[str, list[float]], key: str, max_attempts: int) -> tuple[bool, int]:
+    """Return (allowed, retry_after_seconds)."""
+    now = _time.time()
+    attempts = _prune(bucket, key, now)
+    if len(attempts) >= max_attempts:
+        oldest = min(attempts)
+        # Escalate: once over the limit, lock out for the full lockout period
+        retry_after = max(1, int(oldest + LOGIN_LOCKOUT_SECONDS - now))
+        return False, retry_after
+    attempts.append(now)
+    return True, 0
+
+
+def _trusted_proxy_list() -> list[str]:
+    return [p.strip() for p in settings.trusted_proxies.split(",") if p.strip()]
+
+
+def _is_trusted_proxy(addr: str, proxies: list[str]) -> bool:
+    """True if addr matches a trusted-proxy allowlist entry (IP or CIDR)."""
+    import ipaddress
+
+    try:
+        ip = ipaddress.ip_address(addr)
+    except ValueError:
+        return addr in proxies
+    for entry in proxies:
+        try:
+            if ip in ipaddress.ip_network(entry, strict=False):
+                return True
+        except ValueError:
+            if addr == entry:
+                return True
+    return False
+
+
+def _client_ip(request: _Request | None) -> str:
+    """Client IP for lockout keying.
+
+    X-Forwarded-For is honored ONLY when the socket peer is a trusted proxy
+    (settings.trusted_proxies), parsed right-to-left: the first non-trusted
+    hop is the client. With the default empty allowlist XFF is ignored
+    entirely — an attacker rotating XFF per attempt cannot bypass the
+    lockout, which keys on request.client.host instead.
+    """
+    if request is None:
+        return "unknown"
+    peer = request.client.host if request.client else "unknown"
+    proxies = _trusted_proxy_list()
+    fwd = request.headers.get("x-forwarded-for")
+    if not fwd or not proxies:
+        return peer
+    if not _is_trusted_proxy(peer, proxies):
+        return peer
+    for hop in reversed([h.strip() for h in fwd.split(",") if h.strip()]):
+        if not _is_trusted_proxy(hop, proxies):
+            return hop
+    return peer
+
+
+def cleanup_login_lockouts() -> None:
+    """Prune expired entries from the login lockout buckets.
+
+    Sliding-window dicts grow one key per IP/account forever; without a
+    sweep they leak. Called from the startup cleanup loop in main.py.
+    """
+    now = _time.time()
+    horizon = now - LOGIN_WINDOW_SECONDS - LOGIN_LOCKOUT_SECONDS
+    for bucket in (_login_ip_attempts, _login_account_attempts):
+        for key in list(bucket.keys()):
+            kept = [ts for ts in bucket[key] if ts > horizon]
+            if kept:
+                bucket[key] = kept
+            else:
+                bucket.pop(key, None)
+
 
 @router.post("/login", response_model=TokenResponse)
-def login(credentials: UserLogin, db: Session = Depends(get_db)):
+def login(
+    credentials: UserLogin,
+    db: Session = Depends(get_db),
+    request: _Request = None,
+):
     """Login and get a JWT access token."""
+    ip = _client_ip(request)
+    email_key = (credentials.email or "").strip().lower()
+    allowed_ip, retry_ip = _check_login_limit(_login_ip_attempts, ip, LOGIN_MAX_ATTEMPTS)
+    allowed_acct, retry_acct = _check_login_limit(_login_account_attempts, email_key, LOGIN_ACCOUNT_MAX)
+    if not allowed_ip or not allowed_acct:
+        retry_after = max(retry_ip, retry_acct)
+        raise HTTPException(
+            status_code=status.HTTP_429_TOO_MANY_REQUESTS,
+            detail=f"Too many login attempts. Try again in {retry_after} seconds.",
+            headers={"Retry-After": str(retry_after)},
+        )
     user = db.query(User).filter(User.email == credentials.email).first()
     if not user or not user.hashed_password:
         raise HTTPException(
@@ -38,7 +153,25 @@ def login(credentials: UserLogin, db: Session = Depends(get_db)):
             status_code=status.HTTP_401_UNAUTHORIZED,
             detail="Invalid email or password",
         )
-    token = create_access_token(data={"sub": str(user.id)})
+    token = create_access_token(
+        data={"sub": str(user.id)},
+        token_version=user.token_version or 0,
+    )
+    return TokenResponse(access_token=token)
+
+
+@router.post("/refresh", response_model=TokenResponse)
+def refresh_token(current_user: User = Depends(get_current_user)):
+    """Issue a fresh access token for the current user (sliding session).
+
+    The old token remains valid until its own expiry — acceptable for a
+    stateless setup; the token_version check covers revocation.
+    Call this from the frontend before a long-lived token expires.
+    """
+    token = create_access_token(
+        data={"sub": str(current_user.id)},
+        token_version=current_user.token_version or 0,
+    )
     return TokenResponse(access_token=token)
 
 
@@ -164,6 +297,7 @@ def reset_password(req: ResetPasswordRequest, db: Session = Depends(get_db)):
         raise HTTPException(status_code=400, detail="User not found")
 
     user.hashed_password = hash_password(req.new_password)
+    user.token_version = (user.token_version or 0) + 1  # revoke all existing JWTs
     reset_token.used = True
     db.commit()
 

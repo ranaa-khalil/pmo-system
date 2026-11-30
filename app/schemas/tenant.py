@@ -16,6 +16,9 @@ class TenantCreate(TenantBase):
 class TenantUpdate(BaseModel):
     name: str | None = Field(None, min_length=1, max_length=255)
     logo_url: str | None = None
+    # Per-tenant limit overrides — the canonical limit vocabulary
+    # (usage_service.LIMIT_KEYS); unknown keys 422 at the update endpoint.
+    limits: dict | None = None
 
 
 class TenantResponse(TenantBase):
@@ -27,6 +30,14 @@ class TenantResponse(TenantBase):
     created_at: datetime
 
     model_config = {"from_attributes": True}
+
+    from pydantic import field_validator
+
+    @field_validator("branding", mode="before")
+    @classmethod
+    def _null_branding_is_empty(cls, v):
+        """Legacy rows carry NULL branding — coerce to {} instead of a 500."""
+        return v if isinstance(v, dict) else {}
 
 
 class TenantMembershipResponse(BaseModel):
@@ -82,6 +93,16 @@ class UsageResponse(BaseModel):
     users_limit: int
     projects: int
     projects_limit: int
+    # FR-T6 counters (AI / storage / portal)
+    ai_calls: int = 0
+    ai_calls_limit: int = 999999
+    storage_bytes: int = 0
+    storage_limit: int | None = None  # None = unlimited (bytes never use the count sentinel)
+    portals: int = 0
+    portals_limit: int = 999999
+    # Per-capability metering (Rethink slice 2): LLM burn per llm_usage
+    # feature label — {calls, prompt_tokens, completion_tokens} per label.
+    ai_capabilities: dict[str, dict] = {}
 
 
 class AdminCreateUserRequest(BaseModel):

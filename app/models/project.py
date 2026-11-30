@@ -1,9 +1,19 @@
 """Project model — a project for a client (e.g., PNU Cloud, CloudGate)."""
-from sqlalchemy import Column, Date, DateTime, ForeignKey, Integer, String, Text
+from sqlalchemy import Column, Date, DateTime, ForeignKey, Integer, Numeric, String, Text
 from sqlalchemy.orm import relationship
 from sqlalchemy.sql import func
 
 from app.database import Base
+
+# Status vocabulary (P3 — completion flow): the ONLY values the API accepts
+# (ProjectCreate/ProjectUpdate validate with a Literal; anything else 422s).
+# Completed | Cancelled are terminal — delete is no longer the only exit.
+# The frontend dropdown mirrors this list (app/static/js/app/domains/projects.js
+# projectStatuses + the project modal).
+PROJECT_STATUSES = ["Active", "On Hold", "Completed", "Cancelled"]
+
+# Quick-scan health vocabulary (GitHub Boards status updates parity).
+PROJECT_HEALTHS = ["On track", "At risk", "Off track"]
 
 
 class Project(Base):
@@ -16,7 +26,13 @@ class Project(Base):
     name = Column(String(255), nullable=False)
     client_id = Column(Integer, ForeignKey("clients.id"), nullable=False)
     description = Column(Text, nullable=True)
-    status = Column(String(50), nullable=False, default="Active")
+    status = Column(String(50), nullable=False, default="Active", index=True)
+    # Quick-scan health (GitHub Boards status updates parity): On track | At risk | Off track
+    health = Column(String(20), nullable=True)
+    # Budget fields (Q1): planned hours + planned cost; spent = rollup from time_entries
+    budget_hours = Column(Numeric(8, 1), nullable=True)
+    budget_amount = Column(Numeric(12, 2), nullable=True)
+    project_type = Column(String(50), nullable=False, default="software")  # software | ai | marketing | operations
     start_date = Column(Date, nullable=True)
     github_repo = Column(String(255), nullable=True)
     version_prefix = Column(String(20), nullable=True)  # e.g. "1.0" → releases auto-number 1.0.0, 1.1.0, 1.2.0

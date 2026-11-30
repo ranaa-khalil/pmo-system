@@ -41,6 +41,12 @@ class Settings(BaseSettings):
     # Sentry (optional — set to enable error tracking)
     sentry_dsn: str = ""
 
+    # Trusted reverse proxies (optional — comma-separated IPs/CIDRs). When
+    # empty (default), X-Forwarded-For is attacker-controlled and IGNORED
+    # entirely (uvicorn runs without --proxy-headers): client IP for login
+    # lockout keying falls back to request.client.host.
+    trusted_proxies: str = ""
+
     @property
     def is_production(self) -> bool:
         return self.env == "production"

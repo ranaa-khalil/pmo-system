@@ -3,7 +3,7 @@ import re
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
-from fastapi import APIRouter, Depends, HTTPException, UploadFile, File
+from fastapi import APIRouter, Depends, File, HTTPException, UploadFile
 from pydantic import BaseModel, EmailStr, Field
 from sqlalchemy.orm import Session
 
@@ -15,7 +15,6 @@ from app.models.tenant import (
     MEMBER_ROLE_ADMIN,
     MEMBER_ROLE_MEMBER,
     MEMBER_ROLE_OWNER,
-    PLAN_LIMITS,
     Invitation,
     Tenant,
     TenantMembership,
@@ -26,7 +25,6 @@ from app.schemas.tenant import (
     AdminCreateUserRequest,
     InvitationResponse,
     InviteRequest,
-    RegisterRequest,
     SwitchTenantRequest,
     TenantMembershipResponse,
     TenantResponse,
@@ -34,6 +32,7 @@ from app.schemas.tenant import (
     UsageResponse,
 )
 from app.services.auth import create_access_token, hash_password
+from app.services.scope import tenant_scoped
 from app.services.tenant import get_current_tenant, require_tenant_role
 
 router = APIRouter(prefix="/api", tags=["tenant"])
@@ -95,12 +94,15 @@ def create_tenant(
         if not plan:
             raise HTTPException(400, "Selected plan not found")
         plan_name = plan.name.lower()
+        # Canonical limit override keys (usage_service.LIMIT_KEYS) — the
+        # resolver merges them over the PLAN_LIMITS tier defaults; legacy
+        # max_* keys are dropped as stale drift.
         limits_json = _json.dumps({
-            "max_users": plan.max_users,
-            "max_projects": plan.max_projects,
-            "max_clients": plan.max_clients,
-            "max_releases": plan.max_releases,
-            "max_backlog_items": plan.max_backlog_items,
+            "users": plan.max_users,
+            "projects": plan.max_projects,
+            "ai_calls": plan.max_ai_calls,
+            "storage_bytes": plan.max_storage_bytes,
+            "portals": plan.max_portals,
         })
 
     # Create tenant
@@ -128,6 +130,11 @@ def create_tenant(
         role="owner",
     )
     db.add(membership)
+    # The 12 standard RACI roles — every new tenant starts with its own
+    # registry (roles are per-tenant; the first tenant no longer owns the
+    # registry for everyone).
+    from app.seed import seed_raci_roles_for_tenant
+    seed_raci_roles_for_tenant(db, tenant.id)
     db.commit()
 
     return {
@@ -216,12 +223,28 @@ def update_tenant(
     db: Session = Depends(get_db),
     _user: User = Depends(require_tenant_role(MEMBER_ROLE_OWNER, MEMBER_ROLE_ADMIN)),
 ):
-    """Update tenant info (owner/admin only)."""
+    """Update tenant info (owner/admin only).
+
+    req.limits is the per-tenant override layer: keys must be the canonical
+    limit vocabulary (usage_service.LIMIT_KEYS) — unknown keys 422 with the
+    valid keys listed; a null value means unlimited. Enforcement reads the
+    merged result through usage_service.resolve_limits.
+    """
     import json as _json
     if req.name is not None:
         current_tenant.name = req.name
     if req.logo_url is not None:
         current_tenant.logo_url = req.logo_url
+    if req.limits is not None:
+        from app.services.usage_service import LIMIT_KEYS
+        unknown = sorted(set(req.limits) - set(LIMIT_KEYS))
+        if unknown:
+            raise HTTPException(
+                status_code=422,
+                detail=f"Unknown limit keys: {', '.join(unknown)}. "
+                       f"Valid limit keys: {', '.join(LIMIT_KEYS)}.",
+            )
+        current_tenant.limits = _json.dumps(req.limits)
     db.commit()
     db.refresh(current_tenant)
     return {
@@ -428,14 +451,31 @@ def get_tenant_limits(
     db: Session = Depends(get_db),
     _user: User = Depends(get_current_user),
 ):
-    """Get the current tenant's resource limits and usage (read-only — set by plan)."""
-    import json as _json
-    limits = _json.loads(current_tenant.limits) if current_tenant.limits else {}
-    max_users = limits.get("max_users", 999999)
-    max_projects = limits.get("max_projects", 999999)
-    max_clients = limits.get("max_clients", 999999)
+    """Get the current tenant's resource limits and usage.
 
-    from app.services.usage_service import get_usage_counts
+    Limits are the ONE resolver's read (usage_service.resolve_limits:
+    PLAN_LIMITS tier defaults ← tenant.limits canonical overrides); the
+    response keeps the max_* keys the settings UI renders.
+    """
+    from app.services.usage_service import (
+        UNLIMITED,
+        _human_bytes,
+        ai_capability_breakdown,
+        get_usage_counts,
+        resolve_limits,
+    )
+    resolved = resolve_limits(db, current_tenant)
+
+    def _count(key: str) -> int:
+        value = resolved.get(key)
+        return UNLIMITED if value is None else int(value)
+
+    max_users = _count("users")
+    max_projects = _count("projects")
+    max_clients = UNLIMITED  # clients are not in the limit vocabulary
+    max_ai_calls = _count("ai_calls")
+    max_storage_bytes = resolved.get("storage_bytes")  # None = unlimited
+    max_portals = _count("portals")
     counts = get_usage_counts(db, current_tenant.id)
 
     # Include plan name if assigned
@@ -446,14 +486,35 @@ def get_tenant_limits(
         if plan:
             plan_name = plan.name
 
+    storage_current = counts.get("storage_bytes", 0)
+    storage_display = (
+        f"{_human_bytes(storage_current)} / {_human_bytes(max_storage_bytes)}"
+        if max_storage_bytes is not None else f"{_human_bytes(storage_current)} / ∞"
+    )
+
     return {
         "plan_name": plan_name,
-        "limits": {"max_users": max_users, "max_projects": max_projects, "max_clients": max_clients},
+        "limits": {
+            "max_users": max_users,
+            "max_projects": max_projects,
+            "max_clients": max_clients,
+            "max_ai_calls": max_ai_calls,
+            "max_storage_bytes": max_storage_bytes,
+            "max_portals": max_portals,
+        },
         "current": {
             "users": counts.get("users", 0),
             "projects": counts.get("projects", 0),
             "clients": counts.get("clients", 0),
+            "ai_calls": counts.get("ai_calls", 0),
+            "storage_bytes": storage_current,
+            "storage_display": storage_display,
+            "portals": counts.get("portals", 0),
         },
+        # Per-capability metering (Rethink slice 2): LLM burn per capability —
+        # the settings.html Plan tiles read this for copilot.reasoned /
+        # copilot.briefing burn.
+        "ai_capabilities": ai_capability_breakdown(db, current_tenant.id),
     }
 
 
@@ -494,12 +555,11 @@ def create_invitation(
 ):
     """Invite a new member to the tenant (owner/admin only)."""
     # Check quota
-    from app.services.usage_service import check_quota, METRIC_USERS
+    from app.services.usage_service import METRIC_USERS, check_quota
     check_quota(db, current_tenant, METRIC_USERS)
 
     # Check if already invited
-    existing = db.query(Invitation).filter(
-        Invitation.tenant_id == current_tenant.id,
+    existing = tenant_scoped(db, Invitation, current_tenant.id).filter(
         Invitation.email == req.email.lower(),
         Invitation.status == "pending",
     ).first()
@@ -578,7 +638,10 @@ def accept_invitation(req: AcceptInviteRequest, db: Session = Depends(get_db)):
     invitation.accepted_at = datetime.now(UTC)
     db.commit()
 
-    token = create_access_token({"sub": str(user.id)})
+    token = create_access_token(
+        data={"sub": str(user.id)},
+        token_version=user.token_version or 0,
+    )
     tenant = db.query(Tenant).filter(Tenant.id == invitation.tenant_id).first()
     return {
         "token": token,
@@ -663,8 +726,7 @@ def list_invitations(
     db: Session = Depends(get_db),
 ):
     """List pending invitations for the tenant."""
-    return db.query(Invitation).filter(
-        Invitation.tenant_id == current_tenant.id,
+    return tenant_scoped(db, Invitation, current_tenant.id).filter(
         Invitation.status == "pending",
     ).all()
 
@@ -677,9 +739,8 @@ def revoke_invitation(
     db: Session = Depends(get_db),
 ):
     """Revoke a pending invitation."""
-    invitation = db.query(Invitation).filter(
+    invitation = tenant_scoped(db, Invitation, current_tenant.id).filter(
         Invitation.id == invitation_id,
-        Invitation.tenant_id == current_tenant.id,
     ).first()
     if not invitation:
         raise HTTPException(404, "Invitation not found.")
@@ -696,7 +757,16 @@ def get_usage(
     _user: User = Depends(get_current_user),
 ):
     """Get current usage metrics for the tenant."""
-    from app.services.usage_service import get_usage_counts, get_limits, METRIC_USERS, METRIC_PROJECTS
+    from app.services.usage_service import (
+        METRIC_AI_CALLS,
+        METRIC_PORTALS,
+        METRIC_PROJECTS,
+        METRIC_STORAGE_BYTES,
+        METRIC_USERS,
+        ai_capability_breakdown,
+        get_limits,
+        get_usage_counts,
+    )
     counts = get_usage_counts(db, current_tenant.id)
     limits = get_limits(current_tenant)
     return UsageResponse(
@@ -705,6 +775,13 @@ def get_usage(
         users_limit=limits[METRIC_USERS],
         projects=counts[METRIC_PROJECTS],
         projects_limit=limits[METRIC_PROJECTS],
+        ai_calls=counts[METRIC_AI_CALLS],
+        ai_calls_limit=limits[METRIC_AI_CALLS],
+        storage_bytes=counts[METRIC_STORAGE_BYTES],
+        storage_limit=limits[METRIC_STORAGE_BYTES],
+        portals=counts[METRIC_PORTALS],
+        portals_limit=limits[METRIC_PORTALS],
+        ai_capabilities=ai_capability_breakdown(db, current_tenant.id),
     )
 
 
@@ -716,7 +793,7 @@ def get_usage_history_endpoint(
     _user: User = Depends(require_tenant_role(MEMBER_ROLE_OWNER, MEMBER_ROLE_ADMIN)),
 ):
     """Get usage history for the last N days (for charts)."""
-    from app.services.usage_service import get_usage_history, get_usage_counts, get_limits
+    from app.services.usage_service import get_limits, get_usage_counts, get_usage_history
     history = get_usage_history(db, current_tenant.id, days)
     counts = get_usage_counts(db, current_tenant.id)
     limits = get_limits(current_tenant)
@@ -735,9 +812,17 @@ def get_tenant_settings(
     db: Session = Depends(get_db),
     _user: User = Depends(require_tenant_role(MEMBER_ROLE_OWNER, MEMBER_ROLE_ADMIN)),
 ):
-    """Get all per-tenant settings (secrets are masked)."""
+    """Get all per-tenant settings (secrets are masked).
+
+    The response also carries limit_keys — the canonical limit vocabulary
+    (usage_service.LIMIT_KEYS) the tenant.limits override layer accepts —
+    so the UI can render the override fields without hardcoding it.
+    """
     from app.services.settings_service import get_all_settings
-    return get_all_settings(db, current_tenant.id)
+    from app.services.usage_service import LIMIT_KEYS
+    settings = get_all_settings(db, current_tenant.id)
+    settings["limit_keys"] = list(LIMIT_KEYS)
+    return settings
 
 
 @router.put("/tenant/settings")
@@ -753,7 +838,7 @@ def update_tenant_settings(
     are encrypted at rest. Empty values clear the setting.
     """
     from app.models.tenant_setting import SECRET_KEYS
-    from app.services.settings_service import set_setting, delete_setting
+    from app.services.settings_service import delete_setting, set_setting
 
     updated = []
     for key, value in req.items():
@@ -828,6 +913,11 @@ def admin_create_plan(
         max_clients=int(req.get("max_clients", 999999)),
         max_releases=int(req.get("max_releases", 999999)),
         max_backlog_items=int(req.get("max_backlog_items", 999999)),
+        # FR-T6 counters: counts default to the unlimited sentinel; storage
+        # bytes default to None (the 999999 sentinel is only ~1MB in bytes).
+        max_ai_calls=int(req.get("max_ai_calls", 999999)),
+        max_storage_bytes=(int(req["max_storage_bytes"]) if req.get("max_storage_bytes") is not None else None),
+        max_portals=int(req.get("max_portals", 999999)),
         price_monthly=int(req.get("price_monthly", 0)),
         price_yearly=int(req.get("price_yearly", 0)),
         is_active=req.get("is_active", True),
@@ -848,8 +938,9 @@ def admin_update_plan(
 ):
     """Update a plan and propagate limits to all tenants on this plan."""
     _require_super_admin(current_user)
-    from app.models.plan import Plan
     import json as _json
+
+    from app.models.plan import Plan
     plan = db.query(Plan).filter(Plan.id == plan_id).first()
     if not plan:
         raise HTTPException(404, "Plan not found")
@@ -858,22 +949,26 @@ def admin_update_plan(
         if existing:
             raise HTTPException(400, f"Plan name '{req['name']}' already exists")
         plan.name = req["name"]
-    for field in ["description", "max_users", "max_projects", "max_clients", "max_releases", "max_backlog_items", "price_monthly", "price_yearly", "sort_order"]:
+    for field in ["description", "max_users", "max_projects", "max_clients", "max_releases", "max_backlog_items", "max_ai_calls", "max_portals", "price_monthly", "price_yearly", "sort_order"]:
         if field in req:
             setattr(plan, field, int(req[field]) if field not in ["description"] else req[field])
+    if "max_storage_bytes" in req:
+        plan.max_storage_bytes = int(req["max_storage_bytes"]) if req["max_storage_bytes"] is not None else None
     if "is_active" in req:
         plan.is_active = req["is_active"]
     db.commit()
 
-    # Propagate limits to all tenants on this plan
+    # Propagate limits to all tenants on this plan — canonical override keys
+    # (usage_service.LIMIT_KEYS); the resolver merges them over the tier
+    # defaults, legacy max_* keys are dropped as stale drift.
     tenants = db.query(Tenant).filter(Tenant.plan_id == plan_id).all()
     for t in tenants:
         t.limits = _json.dumps({
-            "max_users": plan.max_users,
-            "max_projects": plan.max_projects,
-            "max_clients": plan.max_clients,
-            "max_releases": plan.max_releases,
-            "max_backlog_items": plan.max_backlog_items,
+            "users": plan.max_users,
+            "projects": plan.max_projects,
+            "ai_calls": plan.max_ai_calls,
+            "storage_bytes": plan.max_storage_bytes,
+            "portals": plan.max_portals,
         })
     db.commit()
     return {"ok": True, "propagated_to": len(tenants)}
@@ -909,8 +1004,9 @@ def admin_assign_tenant_plan(
 ):
     """Assign a plan to a tenant — copies plan limits to tenant.limits."""
     _require_super_admin(current_user)
-    from app.models.plan import Plan
     import json as _json
+
+    from app.models.plan import Plan
     tenant = db.query(Tenant).filter(Tenant.id == tenant_id).first()
     if not tenant:
         raise HTTPException(404, "Tenant not found")
@@ -921,12 +1017,15 @@ def admin_assign_tenant_plan(
             raise HTTPException(404, "Plan not found")
         tenant.plan_id = plan.id
         tenant.plan = plan.name.lower()
+        # Canonical override keys (usage_service.LIMIT_KEYS) — the resolver
+        # merges them over the PLAN_LIMITS tier defaults; legacy max_* keys
+        # are dropped as stale drift.
         tenant.limits = _json.dumps({
-            "max_users": plan.max_users,
-            "max_projects": plan.max_projects,
-            "max_clients": plan.max_clients,
-            "max_releases": plan.max_releases,
-            "max_backlog_items": plan.max_backlog_items,
+            "users": plan.max_users,
+            "projects": plan.max_projects,
+            "ai_calls": plan.max_ai_calls,
+            "storage_bytes": plan.max_storage_bytes,
+            "portals": plan.max_portals,
         })
     else:
         tenant.plan_id = None
@@ -959,8 +1058,8 @@ def list_all_tenants(
             "logo_url": t.logo_url,
             "created_at": t.created_at.isoformat() if t.created_at else None,
             "member_count": db.query(TenantMembership).filter(TenantMembership.tenant_id == t.id).count(),
-            "project_count": db.query(Project).filter(Project.tenant_id == t.id).count(),
-            "client_count": db.query(Client).filter(Client.tenant_id == t.id).count(),
+            "project_count": tenant_scoped(db, Project, t.id).count(),
+            "client_count": tenant_scoped(db, Client, t.id).count(),
         }
         for t in tenants
     ]
@@ -1037,10 +1136,10 @@ def get_admin_insights(
     """
     _require_super_admin(current_user)
 
+    from app.models.api_key import ApiKey
     from app.models.backlog_item import BacklogItem
     from app.models.project import Project
     from app.models.release import Release
-    from app.models.api_key import ApiKey
 
     tenants = db.query(Tenant).all()
     active_tenants = [t for t in tenants if t.status == "active"]
@@ -1069,9 +1168,9 @@ def get_admin_insights(
     tenant_details = []
     for t in tenants:
         members = db.query(TenantMembership).filter(TenantMembership.tenant_id == t.id).count()
-        projects = db.query(Project).filter(Project.tenant_id == t.id).count()
-        backlog = db.query(BacklogItem).filter(BacklogItem.tenant_id == t.id).count()
-        releases = db.query(Release).filter(Release.tenant_id == t.id).count()
+        projects = tenant_scoped(db, Project, t.id).count()
+        backlog = tenant_scoped(db, BacklogItem, t.id).count()
+        releases = tenant_scoped(db, Release, t.id).count()
         # Get plan name
         plan_name = t.plan
         if t.plan_id:
@@ -1122,10 +1221,11 @@ def get_tenant_detail(
     _require_super_admin(current_user)
 
     import json as _json
+
+    from app.models.api_key import ApiKey
     from app.models.backlog_item import BacklogItem
     from app.models.project import Project
     from app.models.release import Release
-    from app.models.api_key import ApiKey
 
     tenant = db.query(Tenant).filter(Tenant.id == tenant_id).first()
     if not tenant:
@@ -1150,7 +1250,7 @@ def get_tenant_detail(
             })
 
     # Projects
-    projects = db.query(Project).filter(Project.tenant_id == tenant_id).all()
+    projects = tenant_scoped(db, Project, tenant_id).all()
     project_list = []
     for p in projects:
         project_list.append({
@@ -1161,14 +1261,23 @@ def get_tenant_detail(
         })
 
     # Stats
-    backlog_count = db.query(BacklogItem).filter(BacklogItem.tenant_id == tenant_id).count()
-    release_count = db.query(Release).filter(Release.tenant_id == tenant_id).count()
-    api_key_count = db.query(ApiKey).filter(ApiKey.tenant_id == tenant_id).count()
+    backlog_count = tenant_scoped(db, BacklogItem, tenant_id).count()
+    release_count = tenant_scoped(db, Release, tenant_id).count()
+    api_key_count = tenant_scoped(db, ApiKey, tenant_id).count()
 
     # Settings
     from app.models.tenant_setting import TenantSetting
-    settings_list = db.query(TenantSetting).filter(TenantSetting.tenant_id == tenant_id).all()
+    from app.services.usage_service import UNLIMITED, resolve_limits
+    settings_list = tenant_scoped(db, TenantSetting, tenant_id).all()
     settings_keys = [{"key": s.key, "is_secret": s.is_secret} for s in settings_list]
+
+    # Limits through the ONE resolver (usage_service.resolve_limits) — the
+    # admin detail view keeps the max_* keys the admin UI renders.
+    resolved = resolve_limits(db, tenant)
+
+    def _limit_count(key: str) -> int:
+        value = resolved.get(key)
+        return UNLIMITED if value is None else int(value)
 
     return {
         "tenant": {
@@ -1179,7 +1288,11 @@ def get_tenant_detail(
             "status": tenant.status,
             "branding": _json.loads(tenant.branding) if tenant.branding else {},
             "logo_url": tenant.logo_url or (_json.loads(tenant.branding).get("logo_url", "") if tenant.branding else ""),
-            "limits": _json.loads(tenant.limits) if tenant.limits else {"max_users": 999999, "max_projects": 999999, "max_clients": 999999},
+            "limits": {
+                "max_users": _limit_count("users"),
+                "max_projects": _limit_count("projects"),
+                "max_clients": UNLIMITED,  # clients are not in the limit vocabulary
+            },
             "created_at": tenant.created_at.isoformat() if tenant.created_at else None,
         },
         "members": members,
@@ -1187,7 +1300,7 @@ def get_tenant_detail(
         "stats": {
             "member_count": len(members),
             "project_count": len(project_list),
-            "client_count": db.query(Client).filter(Client.tenant_id == tenant.id).count(),
+            "client_count": tenant_scoped(db, Client, tenant.id).count(),
             "backlog_items": backlog_count,
             "releases": release_count,
             "api_keys": api_key_count,
@@ -1337,9 +1450,7 @@ def tenant_admin_create_user(
     current_user: User = Depends(get_current_user),
 ):
     """Create a new user in the current tenant (tenant admin/owner only)."""
-    from app.services.usage_service import check_quota, METRIC_USERS
-    from app.services.plan_enforcement import require_feature
-    require_feature(current_tenant.plan, "team_management")
+    from app.services.usage_service import METRIC_USERS, check_quota
 
     # Check role
     mem = db.query(TenantMembership).filter(
@@ -1501,7 +1612,7 @@ def get_audit_log(
 ):
     """Paginated audit log with filters (owner/admin only)."""
     from app.models.activity_log import ActivityLog
-    q = db.query(ActivityLog).filter(ActivityLog.tenant_id == current_tenant.id)
+    q = tenant_scoped(db, ActivityLog, current_tenant.id)
     if entity_type:
         q = q.filter(ActivityLog.entity_type == entity_type)
     if action:
@@ -1555,41 +1666,41 @@ def delete_tenant_data(
     deleted = {}
 
     # Delete in dependency order
-    from app.models.release import ReleaseItem, Release
+    from app.models.activity_log import ActivityLog
     from app.models.approval import ApprovalRequest, ApprovalStep
-    from app.models.backlog_item import BacklogItem, backlog_dependencies
+    from app.models.backlog_item import BacklogItem
     from app.models.form_template import FormInstance, FormTemplate
+    from app.models.github_board_config import GitHubBoardConfig
     from app.models.kpi import KPI
     from app.models.milestone import Milestone
+    from app.models.notification import Notification
+    from app.models.project_test_account import ProjectTestAccount
+    from app.models.project_vision import ProjectVision
+    from app.models.release import Release, ReleaseItem
     from app.models.roadmap import Roadmap
     from app.models.stakeholder import Stakeholder
     from app.models.user_persona import UserPersona
-    from app.models.project_test_account import ProjectTestAccount
-    from app.models.project_vision import ProjectVision
-    from app.models.github_board_config import GitHubBoardConfig
     from app.models.user_task import UserTask
-    from app.models.notification import Notification
-    from app.models.activity_log import ActivityLog
 
-    deleted["release_items"] = db.query(ReleaseItem).filter(ReleaseItem.tenant_id == tid).delete()
-    deleted["releases"] = db.query(Release).filter(Release.tenant_id == tid).delete()
-    deleted["approval_steps"] = db.query(ApprovalStep).filter(ApprovalStep.tenant_id == tid).delete()
-    deleted["approval_requests"] = db.query(ApprovalRequest).filter(ApprovalRequest.tenant_id == tid).delete()
-    deleted["backlog_items"] = db.query(BacklogItem).filter(BacklogItem.tenant_id == tid).delete()
-    deleted["form_instances"] = db.query(FormInstance).filter(FormInstance.tenant_id == tid).delete()
-    deleted["form_templates"] = db.query(FormTemplate).filter(FormTemplate.tenant_id == tid).delete()
-    deleted["kpis"] = db.query(KPI).filter(KPI.tenant_id == tid).delete()
-    deleted["milestones"] = db.query(Milestone).filter(Milestone.tenant_id == tid).delete()
-    deleted["roadmaps"] = db.query(Roadmap).filter(Roadmap.tenant_id == tid).delete()
-    deleted["stakeholders"] = db.query(Stakeholder).filter(Stakeholder.tenant_id == tid).delete()
-    deleted["personas"] = db.query(UserPersona).filter(UserPersona.tenant_id == tid).delete()
-    deleted["test_accounts"] = db.query(ProjectTestAccount).filter(ProjectTestAccount.tenant_id == tid).delete()
-    deleted["visions"] = db.query(ProjectVision).filter(ProjectVision.tenant_id == tid).delete()
-    deleted["github_configs"] = db.query(GitHubBoardConfig).filter(GitHubBoardConfig.tenant_id == tid).delete()
-    deleted["user_tasks"] = db.query(UserTask).filter(UserTask.tenant_id == tid).delete()
-    deleted["notifications"] = db.query(Notification).filter(Notification.tenant_id == tid).delete()
-    deleted["activity_logs"] = db.query(ActivityLog).filter(ActivityLog.tenant_id == tid).delete()
-    deleted["projects"] = db.query(Project).filter(Project.tenant_id == tid).delete()
+    deleted["release_items"] = tenant_scoped(db, ReleaseItem, tid).delete()
+    deleted["releases"] = tenant_scoped(db, Release, tid).delete()
+    deleted["approval_steps"] = tenant_scoped(db, ApprovalStep, tid).delete()
+    deleted["approval_requests"] = tenant_scoped(db, ApprovalRequest, tid).delete()
+    deleted["backlog_items"] = tenant_scoped(db, BacklogItem, tid).delete()
+    deleted["form_instances"] = tenant_scoped(db, FormInstance, tid).delete()
+    deleted["form_templates"] = tenant_scoped(db, FormTemplate, tid).delete()
+    deleted["kpis"] = tenant_scoped(db, KPI, tid).delete()
+    deleted["milestones"] = tenant_scoped(db, Milestone, tid).delete()
+    deleted["roadmaps"] = tenant_scoped(db, Roadmap, tid).delete()
+    deleted["stakeholders"] = tenant_scoped(db, Stakeholder, tid).delete()
+    deleted["personas"] = tenant_scoped(db, UserPersona, tid).delete()
+    deleted["test_accounts"] = tenant_scoped(db, ProjectTestAccount, tid).delete()
+    deleted["visions"] = tenant_scoped(db, ProjectVision, tid).delete()
+    deleted["github_configs"] = tenant_scoped(db, GitHubBoardConfig, tid).delete()
+    deleted["user_tasks"] = tenant_scoped(db, UserTask, tid).delete()
+    deleted["notifications"] = tenant_scoped(db, Notification, tid).delete()
+    deleted["activity_logs"] = tenant_scoped(db, ActivityLog, tid).delete()
+    deleted["projects"] = tenant_scoped(db, Project, tid).delete()
 
     db.commit()
     return {"ok": True, "deleted": deleted}

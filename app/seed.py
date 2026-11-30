@@ -22,7 +22,11 @@ from app.models.role_assignment import RoleAssignment
 from app.models.user import User
 from app.services.auth import hash_password
 
-# The 12 RACI roles from RACI Matrix v2.3
+# The RACI registry (RACI Matrix v2.3): the 12 core roles + the three
+# lifecycle gate leads the templates gate-keep through (services/lifecycle.py
+# gate_roles: 'Data/ML Lead' for AI phases, 'Content Lead' for marketing,
+# 'Operations Lead' for operations). Without them in the registry those
+# gates degrade to claim-by-anyone.
 RACI_ROLES = [
     ("Product Owner", "Owns the product vision, priorities, and backlog. Accountable for requirements, entry type, and UAT sign-off."),
     ("Product Manager", "Plans delivery, documents requirements, prepares release notes. Accountable for UAT gate and PIV."),
@@ -36,6 +40,9 @@ RACI_ROLES = [
     ("DevOps Engineer", "Maintains build pipelines, monitors systems, executes deployments."),
     ("CX Engineer", "Monitors support tickets post-release. Accountable for post-implementation support."),
     ("PMO", "Validates business value and approves post-implementation verification."),
+    ("Data/ML Lead", "Owns dataset readiness and model design. Accountable for data, model, and evaluation gates."),
+    ("Content Lead", "Owns content production for marketing campaigns. Accountable for the Content Production gate."),
+    ("Operations Lead", "Owns execution for operations work. Accountable for the Execute gate."),
 ]
 
 DEFAULT_PASSWORD = "Pmo@2026"
@@ -43,17 +50,41 @@ DEFAULT_PASSWORD = "Pmo@2026"
 DEFAULT_PLANS = [
     {"name": "Free", "description": "Perfect for small teams getting started with project management. Includes core PMO features with basic limits.",
      "max_users": 3, "max_projects": 1, "max_clients": 2, "max_releases": 2, "max_backlog_items": 50,
+     "max_ai_calls": 100, "max_storage_bytes": 100 * 1024 * 1024, "max_portals": 1,
      "price_monthly": 0, "price_yearly": 0, "is_active": True, "sort_order": 1},
     {"name": "Team", "description": "For growing teams that need more projects, collaborators, and advanced planning tools. Includes roadmap timeline and release management.",
      "max_users": 25, "max_projects": 10, "max_clients": 15, "max_releases": 20, "max_backlog_items": 500,
+     "max_ai_calls": 1000, "max_storage_bytes": 5 * 1024 * 1024 * 1024, "max_portals": 5,
      "price_monthly": 12, "price_yearly": 120, "is_active": True, "sort_order": 2},
     {"name": "Business", "description": "For established organizations managing multiple clients and complex project portfolios. Includes infrastructure module, KPIs, and approval workflows.",
      "max_users": 100, "max_projects": 999999, "max_clients": 999999, "max_releases": 999999, "max_backlog_items": 999999,
+     "max_ai_calls": 10000, "max_storage_bytes": 20 * 1024 * 1024 * 1024, "max_portals": 25,
      "price_monthly": 25, "price_yearly": 250, "is_active": True, "sort_order": 3},
     {"name": "Enterprise", "description": "Unlimited everything for large enterprises. Includes dedicated support, SSO, audit logs, and custom integrations. Contact sales for volume pricing.",
      "max_users": 999999, "max_projects": 999999, "max_clients": 999999, "max_releases": 999999, "max_backlog_items": 999999,
+     "max_ai_calls": 100000, "max_storage_bytes": 50 * 1024 * 1024 * 1024, "max_portals": 999999,
      "price_monthly": 99, "price_yearly": 990, "is_active": True, "sort_order": 4},
 ]
+
+
+def seed_raci_roles_for_tenant(db, tenant_id: int) -> int:
+    """Seed the standard RACI registry for ONE tenant (idempotent).
+
+    Roles are a per-tenant registry: skips names already present for that
+    tenant, inserts the rest, and does NOT commit — the caller owns the
+    transaction. Every new tenant starts with the full registry instead of
+    inheriting the first tenant's roles (or an empty one).
+    """
+    added = 0
+    existing = {
+        r.name for r in db.query(Role).filter(Role.tenant_id == tenant_id).all()
+    }
+    for name, desc in RACI_ROLES:
+        if name in existing:
+            continue
+        db.add(Role(name=name, description=desc, tenant_id=tenant_id))
+        added += 1
+    return added
 
 
 def seed():
@@ -120,8 +151,9 @@ def seed():
     db.commit()
 
     # ── Subscription Plans ──────────────────────────────────────────────
-    from app.models.plan import Plan
     import json as _json
+
+    from app.models.plan import Plan
     plans_data = DEFAULT_PLANS
     for pd in plans_data:
         existing = db.query(Plan).filter(Plan.name == pd["name"]).first()
@@ -139,17 +171,23 @@ def seed():
             "max_clients": enterprise_plan.max_clients,
             "max_releases": enterprise_plan.max_releases,
             "max_backlog_items": enterprise_plan.max_backlog_items,
+            "max_ai_calls": enterprise_plan.max_ai_calls,
+            "max_storage_bytes": enterprise_plan.max_storage_bytes,
+            "max_portals": enterprise_plan.max_portals,
         })
     db.commit()
     print(f"✅ Created {len(plans_data)} subscription plans (Free, Team, Business, Enterprise)")
     print(f"✅ Assigned 'Enterprise' plan to tenant '{tenant.name}'")
 
     # ── RACI Roles ──────────────────────────────────────────────────────
-    for name, desc in RACI_ROLES:
-        existing = db.query(Role).filter(Role.name == name).first()
-        if not existing:
-            db.add(Role(name=name, description=desc, tenant_id=tenant.id))
-    db.commit()
+    # Per-tenant registry: seed the 12 standard roles for THIS tenant, and
+    # backfill every other existing tenant that lacks them (idempotent).
+    added = seed_raci_roles_for_tenant(db, tenant.id)
+    if added:
+        db.commit()
+    for other in db.query(Tenant).filter(Tenant.id != tenant.id).all():
+        if seed_raci_roles_for_tenant(db, other.id):
+            db.commit()
     print(f"✅ RACI roles: {db.query(Role).count()} in database")
 
     # ── Clients ─────────────────────────────────────────────────────────
@@ -201,7 +239,7 @@ def seed():
 
     # Assign Rana as PM + gate-keeper roles on PNU Cloud
     for role_name in ["Product Manager", "Product Owner", "Tech Lead", "QA Lead", "DevOps Lead"]:
-        role = db.query(Role).filter(Role.name == role_name).first()
+        role = db.query(Role).filter(Role.name == role_name, Role.tenant_id == tenant.id).first()
         if role:
             exists = db.query(RoleAssignment).filter(
                 RoleAssignment.user_id == rana.id,
@@ -341,8 +379,9 @@ def seed():
         db.commit()
 
         # Approval chain: Planning→In Progress (approved), In Progress→Testing (pending)
-        from app.models.approval import ApprovalRequest, ApprovalStep
         from sqlalchemy.sql import func
+
+        from app.models.approval import ApprovalRequest, ApprovalStep
 
         ap1 = ApprovalRequest(
             project_id=pnu.id,
@@ -400,7 +439,7 @@ def seed():
         print("✅ Created project: CloudGate Platform")
 
     # Assign Rana as PM on CloudGate
-    pm_role = db.query(Role).filter(Role.name == "Product Manager").first()
+    pm_role = db.query(Role).filter(Role.name == "Product Manager", Role.tenant_id == tenant.id).first()
     if pm_role:
         exists = db.query(RoleAssignment).filter(
             RoleAssignment.user_id == rana.id,
@@ -553,7 +592,7 @@ def seed():
         print("✅ Created 3 user tasks")
 
     # ── Infrastructure ──────────────────────────────────────────────────
-    from app.models.infrastructure import InfraEnvironment, InfraSecret, InfraAsset, InfraService, InfraDatabase
+    from app.models.infrastructure import InfraAsset, InfraDatabase, InfraEnvironment, InfraSecret, InfraService
     if db.query(InfraEnvironment).filter(InfraEnvironment.project_id == pnu.id).count() == 0:
         dev_env = InfraEnvironment(project_id=pnu.id, name="Development", env_type="development",
                                    url="https://dev.pnu-cloud.opex.com.sa", status="Active",
@@ -642,8 +681,8 @@ def seed():
     print("PMO System — Seed Complete")
     print("=" * 60)
     print(f"  Tenant:      {tenant.name} (slug: {tenant.slug})")
-    print(f"  Super admin: admin@pmosystem.app")
-    print(f"  Tenant admin: rana@opex.com.sa")
+    print("  Super admin: admin@pmosystem.app")
+    print("  Tenant admin: rana@opex.com.sa")
     print(f"  Password:    {DEFAULT_PASSWORD} (change after first login!)")
     print(f"  Clients:     {db.query(Client).count()}")
     print(f"  Projects:    {db.query(Project).count()}")

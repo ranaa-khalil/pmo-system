@@ -106,11 +106,38 @@ def can_create_user(user: User, db: Session) -> bool:
     return user.system_role in ("account_manager", "project_manager")
 
 
+def users_share_tenant(user: User, target_user: User, db: Session) -> bool:
+    """True if target_user belongs to user's active tenant.
+
+    Overlap = target's active tenant IS the user's active tenant, OR the
+    target holds a membership row in it (multi-tenant users). Users with no
+    active tenant share nothing. This is the tenant scoping for user-level
+    grants (delete) — without it a PM in tenant A could act on any user in
+    tenant B by id.
+    """
+    if not user.active_tenant_id:
+        return False
+    if target_user.active_tenant_id == user.active_tenant_id:
+        return True
+    shared = db.query(TenantMembership).filter(
+        TenantMembership.user_id == target_user.id,
+        TenantMembership.tenant_id == user.active_tenant_id,
+    ).first()
+    return shared is not None
+
+
 def can_delete_user(user: User, target_user: User, db: Session) -> bool:
-    """Super admin can delete anyone. Tenant admin/owner can delete non-super_admins in their tenant."""
+    """Super admin can delete anyone. Every other role can only delete users
+    that belong to the actor's own tenant (users_share_tenant): tenant
+    admin/owner non-super_admins in their tenant, AM any tenant member,
+    PM tenant members only."""
     if user.system_role == "super_admin":
         return True
     if target_user.system_role == "super_admin":
+        return False
+    # Tenant scoping: the AM/PM grants below are dangerous globally — gate
+    # them on a shared tenant with the target.
+    if not users_share_tenant(user, target_user, db):
         return False
     if is_tenant_admin(user, db):
         return True

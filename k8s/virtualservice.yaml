@@ -8,9 +8,9 @@ metadata:
     app.kubernetes.io/part-of: pmo-system
 spec:
   hosts:
-    - pmo-system.obelion.ai
+    - pmo.obelion.ai
   gateways:
-    - istio-ingress/cloudgate-gateway
+    - istio-ingress-external/cloudgate-external-gateway
   http:
     - name: pmo-system
       route:

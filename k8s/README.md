@@ -28,7 +28,7 @@ kubectl -n pmo-system port-forward service/pmo-system 8000:80
 Then open <http://localhost:8000>.
 
 The Istio VirtualService exposes the application as
-`pmo-system.obelion.ai` through `istio-ingress/cloudgate-gateway`. The shared
+`pmo.obelion.ai` through `istio-ingress-external/cloudgate-external-gateway`. The shared
 gateway must allow that hostname on its HTTP and HTTPS servers.
 
 ## Run database migrations

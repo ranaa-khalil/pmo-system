@@ -113,6 +113,8 @@ spec:
                   key: pmo-secret-key
             - name: PMO_ENV
               value: production
+            - name: PMO_APP_URL
+              value: https://pmo.obelion.ai
             - name: PMO_DEBUG
               value: "false"
           ports:

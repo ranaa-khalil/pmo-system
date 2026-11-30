@@ -86,7 +86,7 @@ spec:
               memory: 64Mi
       containers:
         - name: app
-          image: paulahakeem/pmo-system:sha-39035e7
+          image: paulahakeem/pmo-system:sha-56179c2
           imagePullPolicy: IfNotPresent
           env:
             - name: POSTGRES_USER

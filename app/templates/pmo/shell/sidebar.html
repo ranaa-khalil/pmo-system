@@ -1,100 +1,188 @@
-    <!-- Sidebar — clean white, Apple-style -->
-    <aside class="w-[240px] bg-white border-r border-black/[0.06] flex flex-col flex-shrink-0">
-        <!-- Logo -->
-        <div class="h-16 flex items-center px-5 border-b border-black/[0.06]">
-            <div class="flex items-center gap-2.5">
-                <template x-if="tenantBranding && tenantBranding.logo_url">
-                    <img :src="tenantBranding.logo_url" class="h-7" :alt="tenantBranding.app_name || 'Logo'"
-                         @error="if (!$el.dataset.fb) { $el.dataset.fb = '1'; $el.src = '/static/logos/Obelion logo H.svg'; }"/>
-                </template>
-                <template x-if="!tenantBranding || !tenantBranding.logo_url">
-                    <img src="/static/logos/Obelion logo H.svg" class="h-7" alt="Obelion"/>
-                </template>
+    <!-- Sidebar — ONE sidebar for everyone (screen 02: bg-side, Work · Govern ·
+         Organisation groups + collapsible Projects + footer). Sticky, h-dvh,
+         collapses via ⌘\ (persisted); mobile drawer via the topbar menu button. -->
+    <aside class="sticky top-0 hidden h-dvh shrink-0 border-r border-line bg-side transition-[width] duration-200 ease-out lg:block w-60"
+           :style="mobileSidebarOpen
+               ? 'display:flex; position:fixed; inset:0 auto 0 0; z-index:40; width:15rem; max-width:85vw; box-shadow:var(--shadow-pop)'
+               : (sidebarCollapsed ? 'width:0; overflow:hidden; border-right-width:0' : '')"
+           aria-label="Sidebar">
+        <nav aria-label="Main" class="flex h-full flex-col">
+            <!-- Logo + collapse -->
+            <div class="flex h-12 shrink-0 items-center gap-1 pl-3 pr-1.5">
+                <a aria-label="PMO home" class="flex-1 rounded-md" href="/" @click.prevent="navigate('today'); mobileSidebarOpen = false">
+                    <span class="inline-flex shrink-0" style="height: 28px; width: 131px;">
+                        <template x-if="tenantBranding && tenantBranding.logo_url">
+                            <img :src="tenantBranding.logo_url" class="block h-full w-auto" :alt="tenantBranding.app_name || 'Logo'"
+                                 @error="if (!$el.dataset.fb) { $el.dataset.fb = '1'; $el.src = '/static/logos/Obelion logo H.svg'; }"/>
+                        </template>
+                        <template x-if="!tenantBranding || !tenantBranding.logo_url">
+                            <img src="/static/logos/Obelion logo H.svg" class="block h-full w-auto" alt="Obelion"/>
+                        </template>
+                    </span>
+                </a>
+                <button type="button" aria-label="Collapse sidebar (⌘\)" title="Collapse sidebar (⌘\)"
+                        class="press relative inline-flex size-7 shrink-0 items-center justify-center rounded-md text-muted after:absolute after:-inset-1 after:content-[''] hover:bg-hover hover:text-text disabled:opacity-40"
+                        @click="toggleSidebarCollapsed()">
+                    <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect width="18" height="18" x="3" y="3" rx="2"></rect><path d="M9 3v18"></path><path d="m16 15-3-3 3-3"></path></svg>
+                </button>
             </div>
-        </div>
 
-        <!-- Navigation -->
-        <nav class="flex-1 px-3 py-4 space-y-0.5 overflow-y-auto">
-            <!-- Super admin nav -->
-            <template x-if="isSuperAdmin">
-                <div>
-                    <div class="px-3 pb-2 text-[10px] font-semibold text-ink-400 uppercase tracking-wider">Admin</div>
-                    <template x-for="item in navItems.filter(i => i.group === 'admin')" :key="item.id">
-                        <a href="#"
-                           @click.prevent="navigate(item.id)"
-                           :class="route === item.id ? 'nav-active' : 'text-ink-600 hover:bg-ink-100 hover:text-ink-900'"
-                           class="group flex items-center gap-3 px-3 py-2.5 rounded-[10px] text-[13px] font-medium transition-all duration-150">
-                            <span x-html="item.icon" class="w-[18px] h-[18px] flex-shrink-0"></span>
-                            <span x-text="item.label"></span>
-                        </a>
-                    </template>
-                </div>
-            </template>
-            <!-- Regular user nav — ONE root element inside x-if (Alpine renders
-                 only the first element child of an x-if template; sibling
-                 elements after it are silently dropped). Sections gate with
-                 x-show, never nested template>template. -->
-            <template x-if="!isSuperAdmin">
-                <div>
-                    <!-- Workspace section — Work view -->
-                    <div x-show="!consultantView">
-                        <div class="px-3 pb-2 text-[10px] font-semibold text-ink-400 uppercase tracking-wider">Workspace</div>
-                        <template x-for="item in navItems.filter(i => i.group === 'workspace')" :key="item.id">
-                            <a href="#"
-                               @click.prevent="navigate(item.id)"
-                               :class="route === item.id ? 'nav-active' : 'text-ink-600 hover:bg-ink-100 hover:text-ink-900'"
-                               class="group flex items-center gap-3 px-3 py-2.5 rounded-[10px] text-[13px] font-medium transition-all duration-150">
-                                <span x-html="item.icon" class="w-[18px] h-[18px] flex-shrink-0"></span>
-                                <span x-text="item.label"></span>
-                                <template x-if="item.badge !== undefined">
-                                    <span class="ml-auto text-[10px] font-semibold px-1.5 py-0.5 rounded-md"
-                                          :class="route === item.id ? 'bg-brand-100 text-brand-700' : 'bg-ink-100 text-ink-500'"
-                                          x-text="item.badge"></span>
+            <div class="flex flex-1 flex-col gap-0.5 overflow-y-auto pb-2 px-2">
+                <!-- Super admin nav -->
+                <template x-if="isSuperAdmin">
+                    <div>
+                        <div class="px-2.5 pb-1 pt-4 text-[11px] font-medium uppercase tracking-wide text-faint">Admin</div>
+                        <template x-for="item in navItems.filter(i => i.group === 'admin')" :key="item.id">
+                            <a href="#" @click.prevent="navigate(item.id); mobileSidebarOpen = false"
+                               :class="route === item.id ? 'bg-active font-medium text-text' : 'text-muted hover:bg-hover hover:text-text'"
+                               class="press group relative flex min-h-[30px] items-center gap-2.5 rounded-md text-sm px-2.5">
+                                <span x-html="item.icon" class="flex w-4 shrink-0 justify-center"></span>
+                                <span class="min-w-0 flex-1 truncate" x-text="item.label"></span>
+                            </a>
+                        </template>
+                    </div>
+                </template>
+                <!-- Regular user nav — ONE root element inside x-if (Alpine renders
+                     only the first element child of an x-if template). -->
+                <template x-if="!isSuperAdmin">
+                    <div>
+                        <!-- Work (no group label per screen 02) -->
+                        <template x-for="item in navItems.filter(i => i.group === 'work')" :key="item.id">
+                            <a href="#" @click.prevent="navigate(item.id); mobileSidebarOpen = false"
+                               :class="route === item.id ? 'bg-active font-medium text-text' : 'text-muted hover:bg-hover hover:text-text'"
+                               class="press group relative flex min-h-[30px] items-center gap-2.5 rounded-md text-sm px-2.5">
+                                <span x-html="item.icon" class="flex w-4 shrink-0 justify-center"></span>
+                                <span class="min-w-0 flex-1 truncate" x-text="item.label"></span>
+                                <template x-if="item.id === 'today'">
+                                    <span x-show="homeNeedsCount > 0"
+                                          title="Waiting on you across all projects: approvals, blockers and overdue work"
+                                          class="rounded-full bg-tone-red-bg px-1.5 text-[11px] font-semibold tabular-nums text-tone-red"
+                                          x-text="homeNeedsCount"></span>
+                                </template>
+                                <template x-if="item.id === 'tasks'">
+                                    <span x-show="tasks.length > 0" title="Open tasks"
+                                          class="text-[11px] tabular-nums text-faint" x-text="tasks.length"></span>
                                 </template>
                             </a>
                         </template>
-                    </div>
-                    <!-- Consultant section — Consultant view -->
-                    <div x-show="consultantView">
-                        <template x-for="item in navItems.filter(i => i.group === 'consultant')" :key="item.id">
-                            <a href="#"
-                               @click.prevent="navigate(item.id)"
-                               :class="route === item.id ? 'nav-active' : 'text-ink-600 hover:bg-ink-100 hover:text-ink-900'"
-                               class="group flex items-center gap-3 px-3 py-2.5 rounded-[10px] text-[13px] font-medium transition-all duration-150">
-                                <span x-html="item.icon" class="w-[18px] h-[18px] flex-shrink-0"></span>
-                                <span x-text="item.label"></span>
+                        <!-- Govern -->
+                        <div class="px-2.5 pb-1 pt-4 text-[11px] font-medium uppercase tracking-wide text-faint">Govern</div>
+                        <template x-for="item in navItems.filter(i => i.group === 'govern')" :key="item.id">
+                            <a href="#" @click.prevent="navigate(item.id); mobileSidebarOpen = false"
+                               :class="route === item.id ? 'bg-active font-medium text-text' : 'text-muted hover:bg-hover hover:text-text'"
+                               class="press group relative flex min-h-[30px] items-center gap-2.5 rounded-md text-sm px-2.5">
+                                <span x-html="item.icon" class="flex w-4 shrink-0 justify-center"></span>
+                                <span class="min-w-0 flex-1 truncate" x-text="item.label"></span>
                             </a>
                         </template>
-                    </div>
-                    <!-- Planning — both views -->
-                    <div>
-                        <div class="px-3 pt-5 pb-2 text-[10px] font-semibold text-ink-400 uppercase tracking-wider">Planning</div>
-                        <template x-for="item in navItems.filter(i => i.group === 'planning')" :key="item.id">
-                            <a href="#"
-                               @click.prevent="navigate(item.id)"
-                               :class="route === item.id ? 'nav-active' : 'text-ink-600 hover:bg-ink-100 hover:text-ink-900'"
-                               class="group flex items-center gap-3 px-3 py-2.5 rounded-[10px] text-[13px] font-medium transition-all duration-150">
-                                <span x-html="item.icon" class="w-[18px] h-[18px] flex-shrink-0"></span>
-                                <span x-text="item.label"></span>
+                        <!-- Organisation -->
+                        <div class="px-2.5 pb-1 pt-4 text-[11px] font-medium uppercase tracking-wide text-faint">Organisation</div>
+                        <template x-for="item in navItems.filter(i => i.group === 'organisation')" :key="item.id">
+                            <a href="#" @click.prevent="navigate(item.id); mobileSidebarOpen = false"
+                               :class="route === item.id ? 'bg-active font-medium text-text' : 'text-muted hover:bg-hover hover:text-text'"
+                               class="press group relative flex min-h-[30px] items-center gap-2.5 rounded-md text-sm px-2.5">
+                                <span x-html="item.icon" class="flex w-4 shrink-0 justify-center"></span>
+                                <span class="min-w-0 flex-1 truncate" x-text="item.label"></span>
                             </a>
                         </template>
+                        <!-- Projects — collapsible section (screen 02) -->
+                        <div class="group flex items-center pb-1 pl-2.5 pr-1 pt-4">
+                            <button type="button" :aria-expanded="sidebarProjectsOpen"
+                                    class="flex flex-1 items-center gap-1 text-left text-[11px] font-medium uppercase tracking-wide text-faint hover:text-muted"
+                                    @click="sidebarProjectsOpen = !sidebarProjectsOpen">
+                                Projects
+                                <svg xmlns="http://www.w3.org/2000/svg" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"
+                                     class="transition-transform duration-200" :class="sidebarProjectsOpen ? 'rotate-90' : ''"><path d="m9 18 6-6-6-6"></path></svg>
+                            </button>
+                            <button type="button" aria-label="New project" title="New project"
+                                    class="press relative inline-flex size-6 shrink-0 items-center justify-center rounded-md text-muted after:absolute after:-inset-1 after:content-[''] hover:bg-hover hover:text-text disabled:opacity-40 opacity-70 group-hover:opacity-100"
+                                    @click="openProjectModal()">
+                                <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14"></path><path d="M12 5v14"></path></svg>
+                            </button>
+                        </div>
+                        <div class="grid transition-[grid-template-rows] duration-200 ease-out" :class="sidebarProjectsOpen ? 'grid-rows-[1fr]' : 'grid-rows-[0fr]'">
+                            <div class="flex flex-col gap-0.5 overflow-hidden">
+                                <template x-for="p in projects" :key="p.id">
+                                    <a href="#" @click.prevent="openProjectRef(p.id, p.name); mobileSidebarOpen = false"
+                                       class="press group relative flex min-h-[30px] items-center gap-2.5 rounded-md text-sm px-2.5 text-muted hover:bg-hover hover:text-text">
+                                        <span class="flex w-4 shrink-0 justify-center">
+                                            <span aria-hidden="true"
+                                                  class="inline-flex shrink-0 items-center justify-center font-semibold"
+                                                  :class="'bg-tone-' + projectTone(p) + '-bg text-tone-' + projectTone(p)"
+                                                  style="width: 18px; height: 18px; font-size: 10px; border-radius: 4px;"
+                                                  x-text="p.name.charAt(0)"></span>
+                                        </span>
+                                        <span class="min-w-0 flex-1 truncate" x-text="p.name"></span>
+                                    </a>
+                                </template>
+                            </div>
+                        </div>
                     </div>
-                </div>
-            </template>
-        </nav>
-
-        <!-- User section -->
-        <div class="p-3 border-t border-black/[0.06]">
-            <div class="flex items-center gap-3 px-2 py-2.5 rounded-[10px] hover:bg-ink-100 transition-colors cursor-pointer" @click="logout()">
-                <div class="relative">
-                    <div class="w-9 h-9 rounded-full bg-gradient-to-br from-brand-400 to-brand-600 flex items-center justify-center text-white text-sm font-semibold" x-text="currentUser ? currentUser.full_name.charAt(0) : 'R'"></div>
-                    <div class="absolute -bottom-0.5 -right-0.5 w-3 h-3 bg-emerald-400 rounded-full border-2 border-white"></div>
-                </div>
-                <div class="flex-1 min-w-0">
-                    <div class="text-ink-900 text-[13px] font-medium truncate" x-text="currentUser ? currentUser.full_name : 'Loading...'"></div>
-                    <div class="text-ink-400 text-[11px]">Click to sign out</div>
-                </div>
-                <svg class="w-4 h-4 text-ink-400" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M17 16l4-4m0 0l-4-4m4 4H7m6 4v1a3 3 0 01-3 3H6a3 3 0 01-3-3V7a3 3 0 013-3h4a3 3 0 013 3v1"/></svg>
+                </template>
             </div>
-        </div>
+
+            <!-- Footer: Settings + user menu (screens 02/46) -->
+            <div class="shrink-0 border-t border-line p-2">
+                <a href="#" @click.prevent="navigate('settings'); mobileSidebarOpen = false"
+                   :class="route === 'settings' ? 'bg-active font-medium text-text' : 'text-muted hover:bg-hover hover:text-text'"
+                   class="press group relative flex min-h-[30px] items-center gap-2.5 rounded-md text-sm px-2.5">
+                    <span x-html="navItems.find(i => i.id === 'settings')?.icon" class="flex w-4 shrink-0 justify-center"></span>
+                    <span class="min-w-0 flex-1 truncate">Settings</span>
+                </a>
+                <div class="relative">
+                    <button type="button" :aria-expanded="userMenuOpen" aria-haspopup="menu"
+                            class="press mt-1 flex w-full items-center gap-2.5 rounded-md py-1.5 text-left hover:bg-hover px-2"
+                            @click="userMenuOpen = !userMenuOpen">
+                        <span aria-hidden="true"
+                              class="inline-flex shrink-0 items-center justify-center rounded-full font-semibold bg-tone-purple-bg text-tone-purple"
+                              style="width: 26px; height: 26px; font-size: 10px;"
+                              x-text="userInitials()"></span>
+                        <span class="min-w-0 flex-1">
+                            <span class="block truncate text-[13px] font-medium" x-text="currentUser ? (currentUser.full_name || currentUser.name) : 'Loading…'"></span>
+                            <span class="block truncate text-xs text-muted" x-text="currentUser ? (currentUser.role || currentUser.job_title || '') : ''"></span>
+                        </span>
+                    </button>
+                    <!-- User menu popover -->
+                    <div x-show="userMenuOpen" x-cloak @click.away="userMenuOpen = false" @keydown.escape.window="userMenuOpen = false"
+                         role="menu" aria-label="Account menu"
+                         class="anim-scale absolute bottom-full left-0 z-50 mb-1.5 w-full min-w-[220px] rounded-lg border border-line bg-bg p-1 shadow-pop">
+                        <button type="button" role="menuitem"
+                                class="flex w-full items-center gap-2.5 rounded-md px-2.5 py-2 text-left text-sm text-muted hover:bg-hover hover:text-text"
+                                @click="openProfileFromMenu()">
+                            <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2"></path><circle cx="12" cy="7" r="4"></circle></svg>
+                            Profile
+                        </button>
+                        <button type="button" role="menuitem"
+                                class="flex w-full items-center gap-2.5 rounded-md px-2.5 py-2 text-left text-sm text-muted hover:bg-hover hover:text-text"
+                                @click="userMenuOpen = false; navigate('settings')">
+                            <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z"></path><circle cx="12" cy="12" r="3"></circle></svg>
+                            Settings
+                        </button>
+                        <div class="my-1 border-t border-line" role="separator"></div>
+                        <div class="px-2.5 py-1.5 text-[11px] font-medium uppercase tracking-wide text-faint">Theme</div>
+                        <div class="flex gap-1 px-1.5 pb-1.5" role="group" aria-label="Theme">
+                            <button type="button" class="press flex-1 rounded-md border px-2 py-1.5 text-xs"
+                                    :class="themePref === 'light' ? 'border-accent bg-active font-medium text-text' : 'border-line text-muted hover:bg-hover hover:text-text'"
+                                    @click="setTheme('light')">Light</button>
+                            <button type="button" class="press flex-1 rounded-md border px-2 py-1.5 text-xs"
+                                    :class="themePref === 'dark' ? 'border-accent bg-active font-medium text-text' : 'border-line text-muted hover:bg-hover hover:text-text'"
+                                    @click="setTheme('dark')">Dark</button>
+                            <button type="button" class="press flex-1 rounded-md border px-2 py-1.5 text-xs"
+                                    :class="themePref === 'system' ? 'border-accent bg-active font-medium text-text' : 'border-line text-muted hover:bg-hover hover:text-text'"
+                                    @click="setTheme('system')">System</button>
+                        </div>
+                        <div class="my-1 border-t border-line" role="separator"></div>
+                        <button type="button" role="menuitem"
+                                class="flex w-full items-center gap-2.5 rounded-md px-2.5 py-2 text-left text-sm text-tone-red hover:bg-hover"
+                                @click="userMenuOpen = false; logout()">
+                            <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"></path><path d="m16 17 5-5-5-5"></path><path d="M21 12H9"></path></svg>
+                            Sign out
+                        </button>
+                    </div>
+                </div>
+                <span class="sr-only" x-text="'Current theme: ' + (themePref || 'system')"></span>
+            </div>
+        </nav>
     </aside>
+    <!-- Mobile sidebar backdrop -->
+    <div x-show="mobileSidebarOpen" x-cloak class="fixed inset-0 z-30 bg-overlay lg:hidden" @click="mobileSidebarOpen = false" aria-hidden="true"></div>

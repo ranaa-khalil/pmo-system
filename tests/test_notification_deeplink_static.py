@@ -35,7 +35,7 @@ def test_notification_rows_call_the_deep_link_handler():
     assert '@click="markNotifRead(n)"' not in src, "the row handler must be the deep-link one"
     row = re.search(r'<template x-for="n in notifications".*?</template>', src, re.S)
     assert row, "notification row loop missing"
-    assert "cursor-pointer" in row.group(0) and "hover:bg-ink-50" in row.group(0)
+    assert "cursor-pointer" in row.group(0) and "hover:bg-hover" in row.group(0)
 
 
 def test_link_rows_carry_a_visible_affordance():

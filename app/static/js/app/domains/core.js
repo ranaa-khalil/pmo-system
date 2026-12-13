@@ -445,6 +445,46 @@ navigate(route) {
     if (route === 'projects' || route === 'project-detail') { this.loadItemTypes(); }
     if (route === 'settings') { this.loadTenant(); this.loadMembers(); this.loadIntegrations(); this.loadTenantLimits(); this.loadAutomation(); this.loadLifecycle(); this.loadOfficerStatus(); }
     if (route === 'admin-dashboard' || route === 'admin-tenants' || route === 'admin-plans') { this.loadAdminInsights(); this.loadAdminPlans(); }
+    // URL routing (screens 02/03/05): every nav paints a shareable path.
+    // The legacy '#/p/{id}/{tab}' project deep-link machinery stays.
+    const path = this.pathForRoute(route);
+    if (path && window.location.pathname !== path) {
+        try { window.history.pushState({ route }, '', path); } catch { /* ignore */ }
+    }
+},
+
+// ===== URL routing (redesign Phase 2, screens 02/03/05) =====
+// Real paths instead of a single SPA state: /tasks, /work, /decisions, ...
+// The project hash deep-links (#/p/{id}/{tab}) stay for existing shares.
+ROUTE_PATHS: {
+    today: '/home', tasks: '/tasks', work: '/work', roadmap: '/roadmap',
+    decisions: '/decisions', projects: '/projects', clients: '/clients',
+    settings: '/settings', docs: '/docs', dashboard: '/dashboard',
+    'admin-dashboard': '/admin', 'admin-tenants': '/admin/tenants', 'admin-plans': '/admin/plans',
+},
+pathForRoute(route) {
+    return this.ROUTE_PATHS[route] || null;
+},
+routeFromPath(path) {
+    const clean = (path || '/').replace(/\/+$/, '') || '/';
+    for (const [route, p] of Object.entries(this.ROUTE_PATHS)) {
+        if (p === clean) return route;
+    }
+    return null;
+},
+initFromURL() {
+    const path = window.location.pathname;
+    // /projects/{id} → the existing project hash deep-link (screen 05):
+    // rewrite to /projects/#/p/{id} and let the proven machinery open it.
+    const pm = path.match(/^\/projects\/(\d+)/);
+    if (pm) {
+        try { window.history.replaceState({}, '', '/projects/#/p/' + pm[1]); } catch { /* ignore */ }
+        return;
+    }
+    const route = this.routeFromPath(path);
+    if (route && route !== this.route && route !== 'project-detail') {
+        this.navigate(route);
+    }
 },
 
 async loadAllRoadmaps() {
@@ -464,8 +504,26 @@ initPaletteShortcuts() {
         if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') {
             e.preventDefault();
             this.togglePalette();
+        } else if ((e.metaKey || e.ctrlKey) && e.key === '\\') {
+            // Screens 02/46: ⌘\ collapses the sidebar (persisted).
+            e.preventDefault();
+            this.toggleSidebarCollapsed();
+        } else if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'j') {
+            // Screens 02/31: ⌘J opens Copilot — the topbar button's label.
+            e.preventDefault();
+            this.toggleCopilot();
         } else if (e.key === 'Escape' && this.paletteOpen) {
             this.closePalette();
+        } else if (e.key === 'Escape' && this.shortcutsOpen) {
+            this.shortcutsOpen = false;
+        } else if (e.key === '?' && !this.paletteOpen && !this.shortcutsOpen) {
+            // Screens 02/33: "?" opens the shortcuts sheet — not while typing.
+            const t = e.target;
+            const tag = t && (t.tagName || '').toLowerCase();
+            if (tag === 'input' || tag === 'textarea' || tag === 'select' || (t && t.isContentEditable)) return;
+            if (this.paletteOpen || this.copilotOpen || this.notifPanelOpen) return;
+            e.preventDefault();
+            this.shortcutsOpen = true;
         }
     });
 },
@@ -476,6 +534,8 @@ openPalette() {
     this.paletteOpen = true;
     // Tasks may not be loaded yet — fetch in the background
     if (this.tasks.length === 0 && this.isLoggedIn) this.loadTasks();
+    // Work items too (screens 03/05: the palette is the workspace search)
+    if ((this.workItems || []).length === 0 && this.isLoggedIn) this.loadWork();
     this.$nextTick(() => {
         const el = document.getElementById('palette-input');
         if (el) el.focus();
@@ -501,26 +561,42 @@ get paletteResults() {
         if (!q || a.label.toLowerCase().includes(q) || a.sub.toLowerCase().includes(q)) results.push(a);
     }
     const views = [
-        { type: 'view', label: 'Today', route: 'today', icon: '📅', sub: 'View' },
-        { type: 'view', label: 'Work', route: 'work', icon: '🗂️', sub: 'View' },
+        { type: 'view', label: 'Home', route: 'today', icon: '📅', sub: 'View' },
+        { type: 'view', label: 'Tasks', route: 'tasks', icon: '✅', sub: 'View' },
+        { type: 'view', label: 'Work board', route: 'work', icon: '🗂️', sub: 'View' },
         { type: 'view', label: 'Roadmap', route: 'roadmap', icon: '🛣️', sub: 'View' },
+        { type: 'view', label: 'Decisions', route: 'decisions', icon: '⚖️', sub: 'View' },
         { type: 'view', label: 'Dashboard', route: 'dashboard', icon: '📊', sub: 'View' },
         { type: 'view', label: 'Clients', route: 'clients', icon: '🏢', sub: 'View' },
-        { type: 'view', label: 'Projects', route: 'projects', icon: '📁', sub: 'View' },
-        { type: 'view', label: 'My Tasks', route: 'tasks', icon: '✅', sub: 'View' },
+        { type: 'view', label: 'All projects', route: 'projects', icon: '📁', sub: 'View' },
+        { type: 'view', label: 'Documentation', route: 'docs', icon: '📚', sub: 'View' },
         { type: 'view', label: 'Settings', route: 'settings', icon: '⚙️', sub: 'View' },
     ];
     for (const v of views) {
         if (!q || v.label.toLowerCase().includes(q)) results.push(v);
     }
     for (const p of this.projects) {
-        if (!q || p.name.toLowerCase().includes(q)) results.push({ type: 'project', label: p.name, icon: '📁', sub: 'Project' });
+        if (!q || p.name.toLowerCase().includes(q)) results.push({ type: 'project', label: p.name, project: p, icon: '📁', sub: 'Project' });
     }
     for (const c of this.clients) {
         if (!q || c.name.toLowerCase().includes(q)) results.push({ type: 'client', label: c.name, icon: '🏢', sub: 'Client' });
     }
     for (const t of this.tasks) {
         if (!q || (t.title || '').toLowerCase().includes(q)) results.push({ type: 'task', label: t.title, task: t, icon: '✅', sub: 'Task' });
+    }
+    // Screens 03/05: the palette is the workspace search — backlog items,
+    // decisions, people and releases are searchable too.
+    for (const b of (this.workItems || [])) {
+        if (!q || (b.title || '').toLowerCase().includes(q)) results.push({ type: 'item', label: b.title, item: b, icon: '🗂️', sub: 'Item' });
+    }
+    for (const d of (this.decisions || [])) {
+        if (!q || (d.title || '').toLowerCase().includes(q)) results.push({ type: 'decision', label: d.title, decision: d, icon: '⚖️', sub: 'Decision' });
+    }
+    for (const m of (this.members || [])) {
+        if (!q || (m.full_name || m.name || '').toLowerCase().includes(q)) results.push({ type: 'person', label: m.full_name || m.name, member: m, icon: '👤', sub: 'Person' });
+    }
+    for (const r of ((this.selectedProject || {}).releases || [])) {
+        if (!q || (r.name || '').toLowerCase().includes(q)) results.push({ type: 'release', label: r.name, release: r, icon: '🚀', sub: 'Release' });
     }
     return results.slice(0, 12);
 },
@@ -540,9 +616,22 @@ paletteHandleKey(e) {
 paletteGo(result) {
     this.closePalette();
     if (result.type === 'view') { this.navigate(result.route); }
-    else if (result.type === 'project') { this.navigate('projects'); }
+    else if (result.type === 'project') {
+        // Deep-link straight into the project (screens 02/03 project rows)
+        if (result.project) { this.openProjectRef(result.project.id, result.project.name); }
+        else { this.navigate('projects'); }
+    }
     else if (result.type === 'client') { this.navigate('clients'); }
     else if (result.type === 'task') { this.navigate('tasks'); this.openTaskModal(result.task); }
+    else if (result.type === 'item') { this.openWorkItem(result.item); }
+    else if (result.type === 'decision') { this.openDecision(result.decision); }
+    else if (result.type === 'person') {
+        // People live in Settings → Users today; the directory page comes
+        // with the Organisation restyle. No dead link.
+        this.settingsTab = 'users';
+        this.navigate('settings');
+    }
+    else if (result.type === 'release') { this.openRelease(result.release); }
     // Rethink MVP #4: AI commands — ask is a launcher (pre-filled input, no
     // surprise LLM call); capabilities reuse the existing starters.
     else if (result.type === 'ai_ask') { this.aiAskCurrentView(); }
@@ -718,6 +807,7 @@ copyShareLink(link) {
 // applies .dark before first paint; this section owns switches afterwards.
 themePref: (() => { try { return localStorage.getItem('obelion-pmo:theme') || 'system'; } catch { return 'system'; } })(),
 themeMqBound: false,
+uiDark: false,
 
 resolvedTheme() {
     const pref = this.themePref || 'system';
@@ -731,6 +821,16 @@ applyTheme() {
     const dark = this.resolvedTheme() === 'dark';
     document.documentElement.classList.toggle('dark', dark);
     document.documentElement.classList.toggle('light', !dark);
+    // Reactive mirror so the topbar sun/moon button re-renders.
+    this.uiDark = dark;
+},
+// Topbar theme button (screen 02): a plain light↔dark toggle — 'system' stays
+// available via the user menu / settings switch, not the top bar.
+toggleThemeLightDark() {
+    this.setTheme(this.resolvedTheme() === 'dark' ? 'light' : 'dark');
+},
+themeDark() {
+    return this.resolvedTheme() === 'dark';
 },
 setTheme(pref) {
     if (!['light', 'dark', 'system'].includes(pref)) return;

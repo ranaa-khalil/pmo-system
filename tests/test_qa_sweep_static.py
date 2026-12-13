@@ -27,7 +27,8 @@ Frontend (Alpine store + template):
 - F7  the copilot drawer's outer element is a plain x-show (no x-transition
       on the same element — the leave sequence can stick).
 - F8  one source of truth for the sidebar: the dead visibleNavItems getter is
-      gone; sidebar.html's !consultantView gate survives.
+      gone and the two nav modes are gone — ONE sidebar for everyone
+      (redesign, screens 02/46).
 - F9  the advance toast announces the completed move, not the next step.
 - F10 the house palette: no to-teal-600 (emerald→violet gradient instead).
 """
@@ -257,10 +258,16 @@ def test_f7_copilot_outer_is_a_plain_x_show():
 
 
 def test_f8_dead_visibleNavItems_getter_is_gone():
-    """sidebar.html's !consultantView gate is the surviving truth."""
+    """The redesign's ONE sidebar (MIGRATION-MAP shell) is the surviving truth."""
     assert "get visibleNavItems" not in _read(PLANNING_JS)
+    planning = _read(PLANNING_JS)
+    # The two navigation modes (Work view / Consultant view) are gone —
+    # one sidebar for everyone (screens 02/46).
+    assert "consultantView" not in planning
     sidebar = _read(SIDEBAR)
-    assert 'x-show="!consultantView"' in sidebar
+    assert 'x-show="!consultantView"' not in sidebar
+    assert "sidebarCollapsed" in sidebar, "the sidebar must be collapsible (⌘\\)"
+    assert "bg-side" in sidebar, "the sidebar must sit on the bg-side surface"
 
 
 # ── F9 — the advance toast confirms the move ─────────────────────────────

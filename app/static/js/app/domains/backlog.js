@@ -461,6 +461,18 @@ async init() {
             // Poll notifications every 30 seconds
             setInterval(() => this.loadNotifications(), 30000);
         }
+        // URL routing (screens 02/03/05): a shared path like /tasks or
+        // /decisions boots straight into that view. Project hash deep-links
+        // (#/p/{id}/{tab}) keep working via the projectRouteEffect.
+        this.initFromURL();
+        // Keyboard hub (⌘K / ⌘J / ⌘\ / ?) — bound on restore too (login()
+        // binds it, but a restored session never went through login()).
+        this.initPaletteShortcuts();
+        this.initTheme();
+        if (!this._popstateBound) {
+            this._popstateBound = true;
+            window.addEventListener('popstate', () => this.initFromURL());
+        }
     }
     // Sliding session: refresh the token before the 8h expiry (at 6h mark),
     // then keep it fresh every 30 minutes of activity.

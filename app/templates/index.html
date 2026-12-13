@@ -22,7 +22,7 @@
          the drawer rendered w-full uncapped (read as full-screen) and new
          board classes were missing. Pinned by test_css_version_parity. -->
     <link rel="preload" href="/static/fonts/InterVariable.woff2" as="font" type="font/woff2" crossorigin>
-    <link rel="stylesheet" href="/static/css/tailwind.compiled.css?v=20261213a">
+    <link rel="stylesheet" href="/static/css/tailwind.compiled.css?v=20261213c">
     <script nonce="{{ csp_nonce }}" src="/static/chart.umd.min.js"></script>
     <script nonce="{{ csp_nonce }}" src="/static/marked.min.js"></script>
     <!-- App CSS — modular (theme → components → views, original cascade order) -->
@@ -42,7 +42,7 @@
          cached copy (no Cache-Control on /static), breaking load-order fixes. -->
     <script nonce="{{ csp_nonce }}" src="/static/js/app/pmo-app.js?v={{ csp_nonce }}" type="module"></script>
 </head>
-<body class="h-full bg-ink-50 font-sans text-ink-700"
+<body class="h-full bg-bg font-sans text-text"
       @quick-add-task.window="quickAddTask($event.detail.title)"
       @open-full-task-modal.window="openTaskModal()">
 
@@ -57,7 +57,7 @@
     {% include 'pmo/shell/sidebar.html' %}
 
     <!-- ==================== MAIN CONTENT ==================== -->
-    <div class="flex-1 flex flex-col overflow-hidden mesh-bg">
+    <div class="flex-1 flex flex-col overflow-hidden">
         {% include 'pmo/shell/topbar.html' %}
 
         <!-- Page content -->

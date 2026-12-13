@@ -166,10 +166,10 @@ def test_decisions_navigation_loads_the_panel():
 
 
 def test_decisions_nav_item_is_registered():
-    """The workspace nav chip + pageTitle mapping live in planning.js."""
+    """The govern nav chip + pageTitle mapping live in planning.js."""
     planning = _read(PLANNING)
     assert re.search(
-        r"\{ id: 'decisions', label: 'Decisions', group: 'workspace', icon: '<svg",
+        r"\{ id: 'decisions', label: 'Decisions', group: 'govern', icon: '<svg",
         planning,
     ), "the Decisions nav item is missing from planning.js navItems"
     assert "decisions: 'Decisions'" in planning

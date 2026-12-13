@@ -28,7 +28,7 @@ from app.services import grounding
 
 REPO = Path(__file__).resolve().parents[1]
 PROJECT_DETAIL = REPO / "app/templates/pmo/views/project_detail.html"
-TODAY_HTML = REPO / "app/templates/pmo/views/today.html"
+TODAY_HTML = REPO / "app/templates/pmo/views/home.html"
 APPROVAL_MODALS = REPO / "app/templates/components/approval_modals.html"
 COPILOT_DRAWER = REPO / "app/templates/pmo/shell/copilot_drawer.html"
 COPILOT_JS = REPO / "app/static/js/app/domains/copilot.js"
@@ -430,7 +430,7 @@ class TestLauncherStatics:
         today = TODAY_HTML.read_text()
         assert "today?.drift_radar?.records" in today
         assert "openDriftRelease(row)" in today
-        assert "Suggested move" in today
+        assert "row.suggested_move" in today  # suggested move surfaces as the record note
         detail = PROJECT_DETAIL.read_text()
         assert "releaseDrift(rel.id)" in detail
         assert "Critical path" in detail
@@ -447,7 +447,7 @@ class TestLauncherStatics:
         app_js = APP_JS.read_text()
         js_versions = set(__import__("re").findall(
             r"from '\./[a-z_/]+\.js\?v=([a-z0-9]+)'", app_js))
-        assert js_versions == {"20261213e"}, f"the JS graph must pin 20261213e, found {js_versions}"
+        assert js_versions == {"20261213g"}, f"the JS graph must pin 20261213g, found {js_versions}"
         index = INDEX_HTML.read_text()
         link = __import__("re").search(r"tailwind\.compiled\.css\?v=([a-z0-9]+)", index)
-        assert link and link.group(1) == "20261213e"
+        assert link and link.group(1) == "20261213g"

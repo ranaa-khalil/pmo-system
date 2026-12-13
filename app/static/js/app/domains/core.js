@@ -414,6 +414,12 @@ logout() {
 },
 
 navigate(route) {
+    if (route === 'team') {
+        // Team page (screen 12) lands with the Organisation restyle; people
+        // live in Settings → Users today. Same mapping as the palette.
+        this.settingsTab = 'users';
+        route = 'settings';
+    }
     if (this.route === 'dashboard' && route !== 'dashboard') { this.destroyCharts(); }
     this.route = route;
     if (route === 'roadmap') {
@@ -460,6 +466,7 @@ ROUTE_PATHS: {
     today: '/home', tasks: '/tasks', work: '/work', roadmap: '/roadmap',
     decisions: '/decisions', projects: '/projects', clients: '/clients',
     settings: '/settings', docs: '/docs', dashboard: '/dashboard',
+    reports: '/reports',
     'admin-dashboard': '/admin', 'admin-tenants': '/admin/tenants', 'admin-plans': '/admin/plans',
 },
 pathForRoute(route) {
@@ -536,6 +543,9 @@ openPalette() {
     if (this.tasks.length === 0 && this.isLoggedIn) this.loadTasks();
     // Work items too (screens 03/05: the palette is the workspace search)
     if ((this.workItems || []).length === 0 && this.isLoggedIn) this.loadWork();
+    // Insights (screen 32: Gates/Blocked/Late/KPIs) need the today + dashboards
+    if (!this.today && this.isLoggedIn) this.loadToday();
+    if (!this.dashStats && this.isLoggedIn) this.loadDashboard();
     this.$nextTick(() => {
         const el = document.getElementById('palette-input');
         if (el) el.focus();
@@ -566,10 +576,10 @@ get paletteResults() {
         { type: 'view', label: 'Work board', route: 'work', icon: '🗂️', sub: 'View' },
         { type: 'view', label: 'Roadmap', route: 'roadmap', icon: '🛣️', sub: 'View' },
         { type: 'view', label: 'Decisions', route: 'decisions', icon: '⚖️', sub: 'View' },
-        { type: 'view', label: 'Dashboard', route: 'dashboard', icon: '📊', sub: 'View' },
-        { type: 'view', label: 'Clients', route: 'clients', icon: '🏢', sub: 'View' },
+        { type: 'view', label: 'Reports', route: 'reports', icon: '📈', sub: 'View' },
         { type: 'view', label: 'All projects', route: 'projects', icon: '📁', sub: 'View' },
-        { type: 'view', label: 'Documentation', route: 'docs', icon: '📚', sub: 'View' },
+        { type: 'view', label: 'Clients', route: 'clients', icon: '🏢', sub: 'View' },
+        { type: 'view', label: 'Team', route: 'team', icon: '👥', sub: 'View' },
         { type: 'view', label: 'Settings', route: 'settings', icon: '⚙️', sub: 'View' },
     ];
     for (const v of views) {
@@ -577,6 +587,21 @@ get paletteResults() {
     }
     for (const p of this.projects) {
         if (!q || p.name.toLowerCase().includes(q)) results.push({ type: 'project', label: p.name, project: p, icon: '📁', sub: 'Project' });
+    }
+    // Screen 32 insights: Gates / Blocked / Late / KPIs over the live data.
+    const gates = ((this.today || {}).needs_you || []).filter(r => r.kind === 'approval').length;
+    const blockedRow = ((this.today || {}).needs_you || []).find(r => r.kind === 'blocked');
+    const lateRow = (((this.today || {}).drift_radar || {}).records || [])[0];
+    const kpis = ((this.dashStats || {}).kpi_progress || []);
+    if (!q || 'gates'.includes(q) || 'wait'.includes(q)) results.push({ type: 'insight_gates', label: `Gates ${gates} wait on you`, sub: 'Insight' });
+    if (blockedRow && (!q || (blockedRow.title || '').toLowerCase().includes(q) || 'blocked'.includes(q))) {
+        results.push({ type: 'insight_blocked', label: `Blocked ${blockedRow.title}`, item: blockedRow, sub: 'Insight' });
+    }
+    if (lateRow && (!q || (lateRow.title || '').toLowerCase().includes(q) || 'late'.includes(q))) {
+        results.push({ type: 'insight_late', label: `Late ${lateRow.drift_days || 0} days: ${lateRow.title}`, release: lateRow, sub: 'Insight' });
+    }
+    if (kpis.length && (!q || 'kpis'.includes(q))) {
+        results.push({ type: 'insight_kpis', label: `KPIs ${kpis.length} off target: ${kpis[0].name}`, kpi: kpis[0], sub: 'Insight' });
     }
     for (const c of this.clients) {
         if (!q || c.name.toLowerCase().includes(q)) results.push({ type: 'client', label: c.name, icon: '🏢', sub: 'Client' });
@@ -598,7 +623,7 @@ get paletteResults() {
     for (const r of ((this.selectedProject || {}).releases || [])) {
         if (!q || (r.name || '').toLowerCase().includes(q)) results.push({ type: 'release', label: r.name, release: r, icon: '🚀', sub: 'Release' });
     }
-    return results.slice(0, 12);
+    return results.slice(0, 16);
 },
 paletteHandleKey(e) {
     if (e.key === 'ArrowDown') {
@@ -615,7 +640,17 @@ paletteHandleKey(e) {
 },
 paletteGo(result) {
     this.closePalette();
-    if (result.type === 'view') { this.navigate(result.route); }
+    if (result.type === 'view' && result.route === 'team') {
+        // Team page (screen 12) lands with the Organisation restyle; people
+        // live in Settings → Users today. No dead link.
+        this.settingsTab = 'users';
+        this.navigate('settings');
+    }
+    else if (result.type === 'view') { this.navigate(result.route); }
+    else if (result.type === 'insight_gates') { this.navigate('today'); }
+    else if (result.type === 'insight_blocked' && result.item) { this.openWorkItem(result.item); }
+    else if (result.type === 'insight_late' && result.release) { this.openDriftRelease(result.release); }
+    else if (result.type === 'insight_kpis' && result.kpi) { this.openProjectRef(result.kpi.project_id, result.kpi.project_name); }
     else if (result.type === 'project') {
         // Deep-link straight into the project (screens 02/03 project rows)
         if (result.project) { this.openProjectRef(result.project.id, result.project.name); }

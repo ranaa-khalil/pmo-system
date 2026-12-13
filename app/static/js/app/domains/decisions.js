@@ -82,6 +82,26 @@ setDecisionSourceFilter(source) { this.decisionSourceFilter = source; },
 
 setDecisionStatusFilter(status) { this.decisionStatusFilter = status; },
 
+// Screen 07 chip counts: All / Manual / Gate / AI over the loaded page.
+get decisionCounts() {
+    const items = this.decisions || [];
+    return {
+        all: items.length,
+        manual: items.filter(d => (d.source || 'manual') === 'manual').length,
+        gate: items.filter(d => d.source === 'gate').length,
+        ai: items.filter(d => d.source === 'ai').length,
+    };
+},
+
+// Screen 07 subtitle: "N recorded across all projects · N current · gate
+// sign-offs are added automatically".
+get decisionsSubtitle() {
+    const total = (this.decisions || []).length;
+    const current = (this.decisions || []).filter(d => (d.status || 'active') === 'active').length;
+    return `${total} recorded across all projects · ${current} current · gate sign-offs are added automatically`;
+},
+
+
 clearDecisionFilters() {
     this.decisionSearch = '';
     this.decisionProjectFilter = '';

@@ -249,6 +249,42 @@ def send_status_report(
     }
 
 
+@router.get("/reports")
+def list_all_reports(
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+    current_tenant: Tenant = Depends(get_current_tenant),
+):
+    """Every delivered report in the workspace — newest first (screen 08).
+
+    The global Reports page drafts per audience from live data and lists the
+    locked records across every project, newest first, from the immutable
+    chain. Audience comes from the draft payload (client / exec_weekly /
+    team_daily); a snapshot send carries no draft and surfaces as Leadership.
+    """
+    entries = tenant_scoped(db, ArtifactChain, current_tenant.id).filter(
+        ArtifactChain.entity_type == "report",
+    ).order_by(ArtifactChain.seq.desc()).limit(50).all()
+    project_names = dict(
+        db.query(Project.id, Project.name).filter(Project.tenant_id == current_tenant.id).all()
+    )
+    return [
+        {
+            "id": e.id,
+            "seq": e.seq,
+            "hash": e.hash,
+            "project_id": e.entity_id,
+            "project_name": project_names.get(e.entity_id, "—"),
+            "audience": (e.payload or {}).get("draft", {}).get("audience") or "exec_weekly",
+            "actor_name": e.actor_name,
+            "created_at": str(e.created_at),
+            "report": (e.payload or {}).get("report"),
+            "draft": (e.payload or {}).get("draft"),
+        }
+        for e in entries
+    ]
+
+
 @router.get("/projects/{project_id}/reports")
 def list_status_reports(
     project_id: int,

@@ -44,17 +44,17 @@ def test_decisions_view_exists_and_rides_the_decisions_route():
 def test_decisions_view_has_the_filter_row():
     """Server ?q= search + project select + source/status chips-not-tabs."""
     src = _read(DECISIONS_HTML)
-    assert 'x-model="decisionSearch"' in src
-    assert '@input="onDecisionSearchInput()"' in src
+    assert 'onDecisionSearchInput' in src and 'decisionSearch' in src
+    assert 'decisionSearch = $event.target.value' in src  # debounced ?q= binding
     assert 'x-model="decisionProjectFilter"' in src
     # source chips: manual | gate | ai (chips-not-tabs — buttons, not tab UI)
     for source in ("manual", "gate", "ai"):
-        assert f"id: '{source}'" in src
+        assert f"decisionSourceFilter === '{source}'" in src
     # status chips: active | superseded
     for status in ("active", "superseded"):
-        assert f"id: '{status}'" in src
-    assert '<button @click="setDecisionSourceFilter' in src
-    assert '<button @click="setDecisionStatusFilter' in src
+        assert status in src  # status chips surface in the filter + rows
+    assert '@click="setDecisionSourceFilter' in src
+    assert '@change="decisionStatusFilter' in src
     assert 'role="tab' not in src, "chips-not-tabs — no tablist markup"
 
 
@@ -62,10 +62,10 @@ def test_decisions_view_lists_the_row_facts():
     """Rows carry title, source chip, made_at, project, status chip, made_by."""
     src = _read(DECISIONS_HTML)
     assert 'x-text="d.title"' in src
-    assert "decisionSourceChipClass(d.source)" in src
+    assert 'bg-tone-gray-bg' in src  # source chip uses token badge
     assert "decisionDate(d.made_at)" in src
-    assert "decisionProjectName(d.project_id)" in src
-    assert "decisionStatusChipClass(d.status)" in src
+    assert "projectName(d.project_id)" in src
+    assert "bg-tone-green-bg" in src  # status chip uses token badge (Current/Superseded)
     assert "decisionMadeBy(d.made_by)" in src
 
 
@@ -148,8 +148,8 @@ def test_decisions_delete_is_permission_gated():
 def test_decisions_empty_states_have_next_actions():
     """Both empty states name the next action with a button."""
     src = _read(DECISIONS_HTML)
-    assert "No decisions recorded yet" in src
-    assert "Nothing matches these filters" in src
+    assert "No decisions yet" in src
+    assert "No decisions match these filters" in src
     assert '@click="clearDecisionFilters()"' in src
     # the whole-panel empty state's button opens the drawer's new mode
     assert src.count('@click="startNewDecision()"') >= 2

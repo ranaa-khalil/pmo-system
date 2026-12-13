@@ -1,257 +1,190 @@
-            <!-- ============ TASKS VIEW ============ -->
-            <div x-show="route === 'tasks'" class="view-enter space-y-5 max-w-7xl">
-                <!-- Header -->
-                <div class="flex items-center justify-between">
-                    <div>
-                        <h1 class="text-[28px] font-bold text-ink-900 tracking-tight">My Tasks</h1>
-                        <p class="text-[14px] text-ink-500 mt-1.5">Personal to-dos with due dates and project links.</p>
-                    </div>
-                    <div class="flex items-center gap-2">
-                        <!-- View switcher -->
-                        <div class="inline-flex items-center bg-ink-100/60 rounded-lg p-0.5 gap-0.5">
-                            <button @click="setTaskViewMode('list')" :class="taskViewMode === 'list' ? 'bg-white shadow-sm text-brand-600' : 'text-ink-500 hover:text-ink-700'" class="px-3 py-1.5 rounded-md text-[12px] font-medium transition-all">
-                                List
-                            </button>
-                            <button @click="setTaskViewMode('board')" :class="taskViewMode === 'board' ? 'bg-white shadow-sm text-brand-600' : 'text-ink-500 hover:text-ink-700'" class="px-3 py-1.5 rounded-md text-[12px] font-medium transition-all">
-                                Board
-                            </button>
-                            <button @click="setTaskViewMode('calendar')" :class="taskViewMode === 'calendar' ? 'bg-white shadow-sm text-brand-600' : 'text-ink-500 hover:text-ink-700'" class="px-3 py-1.5 rounded-md text-[12px] font-medium transition-all">
-                                Calendar
-                            </button>
-                        </div>
-                        <button @click="exportTasks()" class="inline-flex items-center gap-1.5 text-[12px] font-medium text-ink-600 hover:text-brand-600 px-3 py-2 rounded-lg border border-ink-200 hover:bg-ink-50 transition-colors">
-                            <svg class="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"/></svg>
-                            Export
-                        </button>
-                        <button @click="openTaskModal()" class="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-brand-600 text-white text-[13px] font-semibold hover:bg-brand-700 transition-colors shadow-sm">
-                            <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M12 4v16m8-8H4"/></svg>
-                            New Task
-                        </button>
-                    </div>
+<!-- ============ TASKS VIEW — screen 04 (My tasks, list view verbatim;
+     board + calendar sub-views kept, token-restyled) ============ -->
+<div x-show="route === 'tasks'" x-cloak>
+
+    <!-- Mobile + New task (screen 04 sm:hidden row) -->
+    <div class="-mb-4 flex flex-wrap gap-2 sm:hidden" x-show="route === 'tasks'">
+        <button type="button" class="press inline-flex select-none items-center justify-center gap-1.5 whitespace-nowrap rounded-md font-medium disabled:cursor-not-allowed h-8 px-3 text-[13px] bg-accent text-on-accent shadow-[inset_0_-1px_0_rgba(0,0,0,0.12)] hover:bg-accent-hover disabled:bg-hover disabled:text-faint disabled:shadow-none" @click="openTaskModal()">
+            <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14"></path><path d="M12 5v14"></path></svg>
+            New task</button>
+    </div>
+
+    <div class="anim-enter flex flex-col gap-8">
+        <!-- Header: h1 + subtitle + Mine/Team radiogroup (verbatim screen 04) -->
+        <div class="flex flex-col gap-3">
+            <div class="flex flex-wrap items-end gap-4">
+                <div class="min-w-0 flex-1">
+                    <h1 class="text-[30px] font-bold leading-tight tracking-[-0.02em] sm:text-[34px]">My tasks</h1>
+                    <p class="mt-1.5 text-[15px] text-muted" x-text="tasksSubtitle"></p>
                 </div>
-
-                <!-- Summary cards -->
-                <div class="grid grid-cols-2 md:grid-cols-5 gap-3" x-data="{}">
-                    <div class="surface rounded-xl border border-ink-200/60 p-4">
-                        <div class="text-[11px] font-medium text-ink-500 uppercase tracking-wide">Pending</div>
-                        <div class="text-[24px] font-bold text-ink-900 mt-1" x-text="taskSummary.pending ?? 0"></div>
-                    </div>
-                    <div class="surface rounded-xl border border-ink-200/60 p-4">
-                        <div class="text-[11px] font-medium text-ink-500 uppercase tracking-wide">In Progress</div>
-                        <div class="text-[24px] font-bold text-brand-600 mt-1" x-text="taskSummary.in_progress ?? 0"></div>
-                    </div>
-                    <!-- Due Today — clickable -->
-                    <button @click="setTodayFilter()" class="surface rounded-xl border p-4 text-left transition-all hover:shadow-md" :class="todayTaskCount > 0 ? 'border-indigo-200 ring-2 ring-indigo-200' : 'border-ink-200/60'">
-                        <div class="text-[11px] font-medium uppercase tracking-wide" :class="todayTaskCount > 0 ? 'text-indigo-600' : 'text-ink-500'">Due Today</div>
-                        <div class="text-[24px] font-bold mt-1" :class="todayTaskCount > 0 ? 'text-indigo-600' : 'text-ink-900'" x-text="todayTaskCount"></div>
-                    </button>
-                    <div class="surface rounded-xl border border-amber-200/60 p-4" :class="taskSummary.due_soon > 0 ? 'ring-2 ring-amber-200' : ''">
-                        <div class="text-[11px] font-medium text-amber-600 uppercase tracking-wide">Due Soon</div>
-                        <div class="text-[24px] font-bold text-amber-600 mt-1" x-text="taskSummary.due_soon ?? 0"></div>
-                    </div>
-                    <div class="surface rounded-xl border border-rose-200/60 p-4" :class="taskSummary.overdue > 0 ? 'ring-2 ring-rose-200' : ''">
-                        <div class="text-[11px] font-medium text-rose-600 uppercase tracking-wide">Overdue</div>
-                        <div class="text-[24px] font-bold text-rose-600 mt-1" x-text="taskSummary.overdue ?? 0"></div>
-                    </div>
-                </div>
-
-                <!-- Filter bar (List view) -->
-                <div x-show="taskViewMode === 'list'" class="flex items-center gap-2 flex-wrap">
-                    <!-- Status filters -->
-                    <button @click="taskFilter = 'all'" :class="taskFilter === 'all' ? 'bg-brand-600 text-white' : 'bg-white text-ink-600 border border-ink-200'" class="px-3 py-1.5 rounded-lg text-[12px] font-medium transition-colors">All</button>
-                    <button @click="setTodayFilter()" :class="taskDateFilter === todayISO() ? 'bg-indigo-600 text-white' : 'bg-white text-ink-600 border border-ink-200'" class="px-3 py-1.5 rounded-lg text-[12px] font-medium transition-colors inline-flex items-center gap-1">
-                        <svg class="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z"/></svg>
-                        Today
-                    </button>
-                    <button @click="taskFilter = 'pending'" :class="taskFilter === 'pending' ? 'bg-brand-600 text-white' : 'bg-white text-ink-600 border border-ink-200'" class="px-3 py-1.5 rounded-lg text-[12px] font-medium transition-colors">Pending</button>
-                    <button @click="taskFilter = 'in_progress'" :class="taskFilter === 'in_progress' ? 'bg-brand-600 text-white' : 'bg-white text-ink-600 border border-ink-200'" class="px-3 py-1.5 rounded-lg text-[12px] font-medium transition-colors">In Progress</button>
-                    <button @click="taskFilter = 'overdue'" :class="taskFilter === 'overdue' ? 'bg-rose-600 text-white' : 'bg-white text-ink-600 border border-ink-200'" class="px-3 py-1.5 rounded-lg text-[12px] font-medium transition-colors">Overdue</button>
-                    <button @click="taskFilter = 'completed'" :class="taskFilter === 'completed' ? 'bg-emerald-600 text-white' : 'bg-white text-ink-600 border border-ink-200'" class="px-3 py-1.5 rounded-lg text-[12px] font-medium transition-colors">Completed</button>
-                    <!-- Divider -->
-                    <div class="w-px h-6 bg-ink-200 mx-1"></div>
-                    <!-- Date picker -->
-                    <div class="inline-flex items-center gap-1.5 bg-white border border-ink-200 rounded-lg px-2.5 py-1.5">
-                        <svg class="w-3.5 h-3.5 text-ink-400" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z"/></svg>
-                        <input x-model="taskDateFilter" type="date" class="text-[12px] text-ink-600 border-0 outline-none bg-transparent p-0" style="min-width: 120px;">
-                    </div>
-                    <!-- Clear date button -->
-                    <button x-show="taskDateFilter" @click="taskDateFilter = null" class="px-2.5 py-1.5 rounded-lg text-[12px] font-medium text-ink-500 hover:text-ink-700 hover:bg-ink-100 transition-colors inline-flex items-center gap-1">
-                        <svg class="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/></svg>
-                        Clear date
-                    </button>
-                    <!-- Active filter indicator -->
-                    <span x-show="taskDateFilter" class="text-[11px] text-ink-400 ml-1">
-                        Showing tasks due: <span class="font-medium text-ink-600" x-text="formatDate(taskDateFilter)"></span>
-                    </span>
-                </div>
-
-                <!-- Task list (List view) -->
-                <div x-show="taskViewMode === 'list'" class="surface rounded-2xl border border-ink-200/60 overflow-hidden">
-                    <div x-show="tasksLoading" class="h-[200px] flex items-center justify-center">
-                        <svg class="animate-spin w-6 h-6 text-ink-300" fill="none" viewBox="0 0 24 24"><circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"/><path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z"/></svg>
-                    </div>
-                    <div x-show="!tasksLoading && filteredTasks.length === 0" class="h-[200px] flex flex-col items-center justify-center gap-2 text-ink-400">
-                        <svg class="w-10 h-10" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.5"><path stroke-linecap="round" stroke-linejoin="round" d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2m-6 9l2 2 4-4"/></svg>
-                        <span class="text-[14px]">No tasks here.</span>
-                        <button @click="openTaskModal()" class="text-[12px] font-semibold text-white bg-gradient-to-r from-indigo-500 to-violet-500 px-3.5 py-2 rounded-xl hover:opacity-90 transition-all mt-1">+ New Task</button>
-                    </div>
-                    <div x-show="!tasksLoading && filteredTasks.length > 0" class="divide-y divide-ink-100">
-                        <template x-for="task in filteredTasks" :key="task.id">
-                            <div class="flex items-start gap-3 px-5 py-3.5 hover:bg-ink-100/50 transition-colors group">
-                                <!-- Checkbox / status toggle -->
-                                <button @click="toggleTaskStatus(task)" class="mt-0.5 flex-shrink-0 w-5 h-5 rounded-md border-2 transition-all flex items-center justify-center"
-                                        :class="task.status === 'Completed' ? 'bg-emerald-500 border-emerald-500' : task.status === 'In Progress' ? 'border-brand-400 bg-brand-50' : 'border-ink-300 hover:border-brand-400'">
-                                    <svg x-show="task.status === 'Completed'" class="w-3 h-3 text-white" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="3"><path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7"/></svg>
-                                </button>
-
-                                <!-- Content -->
-                                <div class="flex-1 min-w-0">
-                                    <div class="flex items-center gap-2">
-                                        <span class="text-[14px] font-medium" :class="task.status === 'Completed' ? 'text-ink-400 line-through' : 'text-ink-800'" x-text="task.title"></span>
-                                        <!-- Priority badge -->
-                                        <span class="text-[9px] font-bold px-1.5 py-0.5 rounded uppercase tracking-wide"
-                                              :class="{
-                                                'bg-rose-100 text-rose-600': task.priority === 'Urgent',
-                                                'bg-amber-100 text-amber-600': task.priority === 'High',
-                                                'bg-amber-100 text-amber-600': task.priority === 'Medium',
-                                                'bg-ink-100 text-ink-500': task.priority === 'Low'
-                                              }" x-text="task.priority"></span>
-                                    </div>
-                                    <div class="flex items-center gap-3 mt-1 text-[11px] text-ink-400">
-                                        <!-- Due date -->
-                                        <span x-show="task.due_date" class="inline-flex items-center gap-1"
-                                              :class="isOverdue(task) ? 'text-rose-600 font-medium' : isDueSoon(task) ? 'text-amber-600 font-medium' : ''">
-                                            <svg class="w-3 h-3" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z"/></svg>
-                                            <span x-text="formatDate(task.due_date)"></span>
-                                            <span x-show="isOverdue(task)" class="text-rose-500">⚠ overdue</span>
-                                        </span>
-                                        <!-- Project link -->
-                                        <span x-show="task.project_name" class="inline-flex items-center gap-1">
-                                            <svg class="w-3 h-3" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M3 7v10a2 2 0 002 2h14a2 2 0 002-2V9a2 2 0 00-2-2H5a2 2 0 00-2-2z"/></svg>
-                                            <span x-text="task.project_name"></span>
-                                        </span>
-                                        <!-- Milestone link -->
-                                        <span x-show="task.milestone_title" class="inline-flex items-center gap-1">
-                                            <svg class="w-3 h-3" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M13 10V3L4 14h7v7l9-11h-7z"/></svg>
-                                            <span x-text="task.milestone_title"></span>
-                                        </span>
-                                        <!-- Tags -->
-                                        <template x-for="tag in (task.tags || [])" :key="tag.id">
-                                            <span class="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded-full border text-[10px] font-medium" :class="tagChipClass(tag.color)" x-text="'#' + tag.name"></span>
-                                        </template>
-                                        <!-- Status badge -->
-                                        <span x-show="task.status === 'In Progress'" class="inline-flex items-center gap-1 text-brand-500">
-                                            <svg class="w-3 h-3 animate-spin" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"/></svg>
-                                            In Progress
-                                        </span>
-                                    </div>
-                                </div>
-
-                                <!-- Actions -->
-                                <div class="flex items-center gap-1 opacity-100 md:opacity-0 md:group-hover:opacity-100 transition-opacity">
-                                    <button @click="openTaskModal(task)" class="p-1.5 rounded-lg hover:bg-ink-100 text-ink-400 hover:text-ink-600" title="Edit">
-                                        <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z"/></svg>
-                                    </button>
-                                    <button @click="deleteTask(task.id)" class="p-1.5 rounded-lg hover:bg-rose-50 text-ink-400 hover:text-rose-500" title="Delete">
-                                        <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"/></svg>
-                                    </button>
-                                </div>
-                            </div>
-                        </template>
-                    </div>
-                </div>
-
-                <!-- Board view (drag to change status) -->
-                <div x-show="taskViewMode === 'board' && !tasksLoading" class="grid grid-cols-1 md:grid-cols-3 gap-4">
-                    <template x-for="col in taskBoardColumns" :key="col.status">
-                        <div class="surface rounded-xl border border-ink-200/60 flex flex-col min-h-[320px]"
-                             @dragover.prevent
-                             @drop.prevent="onTaskDrop(draggingTask, col.status)">
-                            <div class="px-4 py-3 border-b border-ink-100 flex items-center justify-between">
-                                <span class="text-[12px] font-semibold uppercase tracking-wide"
-                                      :class="col.status === 'Pending' ? 'text-ink-500' : col.status === 'In Progress' ? 'text-brand-600' : 'text-emerald-600'"
-                                      x-text="col.label"></span>
-                                <span class="text-[11px] text-ink-400 px-2 py-0.5 rounded-full bg-ink-100" x-text="col.tasks.length"></span>
-                            </div>
-                            <div class="p-3 space-y-2 flex-1">
-                                <template x-for="task in col.tasks" :key="task.id">
-                                    <div class="rounded-lg border border-ink-200/60 bg-white p-3 cursor-grab hover:shadow-sm transition-shadow"
-                                         draggable="true"
-                                         @dragstart="draggingTask = task; $event.dataTransfer.setData('text/plain', String(task.id))"
-                                         @click="openTaskModal(task)">
-                                        <div class="flex items-start gap-2">
-                                            <span class="text-[13px] font-medium flex-1" :class="task.status === 'Completed' ? 'text-ink-400 line-through' : 'text-ink-800'" x-text="task.title"></span>
-                                            <span class="text-[9px] font-bold px-1.5 py-0.5 rounded uppercase tracking-wide flex-shrink-0"
-                                                  :class="{
-                                                    'bg-rose-100 text-rose-600': task.priority === 'Urgent',
-                                                    'bg-amber-100 text-amber-600': task.priority === 'High',
-                                                    'bg-amber-100 text-amber-600': task.priority === 'Medium',
-                                                    'bg-ink-100 text-ink-500': task.priority === 'Low'
-                                                  }" x-text="task.priority"></span>
-                                        </div>
-                                        <div class="flex items-center gap-2 mt-2 flex-wrap">
-                                            <span x-show="task.due_date" class="text-[10px] text-ink-400 inline-flex items-center gap-1" :class="isOverdue(task) ? 'text-rose-600 font-medium' : ''">
-                                                <span x-text="formatDate(task.due_date)"></span>
-                                            </span>
-                                            <span x-show="task.project_name" class="text-[10px] text-ink-400" x-text="task.project_name"></span>
-                                            <template x-for="tag in (task.tags || [])" :key="tag.id">
-                                                <span class="px-1.5 py-0.5 rounded-full border text-[9px] font-medium" :class="tagChipClass(tag.color)" x-text="'#' + tag.name"></span>
-                                            </template>
-                                        </div>
-                                    </div>
-                                </template>
-                                <div x-show="col.tasks.length === 0" class="h-24 flex items-center justify-center text-[12px] text-ink-300 border border-dashed border-ink-200 rounded-lg">
-                                    Drop tasks here
-                                </div>
-                            </div>
-                        </div>
-                    </template>
-                </div>
-
-                <!-- Calendar view (click a day to filter the list) -->
-                <div x-show="taskViewMode === 'calendar'" class="surface rounded-2xl border border-ink-200/60 overflow-hidden">
-                    <div class="px-5 py-3.5 border-b border-ink-100 flex items-center justify-between">
-                        <div class="flex items-center gap-1">
-                            <button @click="taskCalPrev()" class="p-1.5 rounded-lg hover:bg-ink-100 text-ink-500 transition-colors">
-                                <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M15 19l-7-7 7-7"/></svg>
-                            </button>
-                            <button @click="taskCalToday()" class="text-[12px] font-medium text-ink-600 hover:text-brand-600 px-2.5 py-1.5 rounded-lg hover:bg-ink-100 transition-colors">Today</button>
-                            <button @click="taskCalNext()" class="p-1.5 rounded-lg hover:bg-ink-100 text-ink-500 transition-colors">
-                                <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M9 5l7 7-7 7"/></svg>
-                            </button>
-                        </div>
-                        <h3 class="text-[16px] font-semibold text-ink-900" x-text="taskCalendarLabel"></h3>
-                        <div class="w-[120px]"></div>
-                    </div>
-                    <div class="grid grid-cols-7 border-b border-ink-100 bg-ink-50/50">
-                        <template x-for="d in ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat']" :key="d">
-                            <div class="px-2 py-2 text-[10px] font-semibold uppercase tracking-wide text-ink-400 text-center" x-text="d"></div>
-                        </template>
-                    </div>
-                    <div class="grid grid-cols-7">
-                        <template x-for="(week, wi) in taskCalendarWeeks" :key="'w' + wi + '-' + week[0].iso">
-                            <template x-for="day in week" :key="day.iso">
-                                <div class="min-h-[88px] border-b border-r border-ink-100 p-1.5 transition-colors"
-                                     :class="[
-                                        day.inMonth ? 'bg-white' : 'bg-ink-50/40',
-                                        day.isToday ? 'bg-indigo-50/50' : '',
-                                        day.tasks.length ? 'cursor-pointer hover:bg-ink-100/50' : ''
-                                     ]"
-                                     @click="onCalDayClick(day)">
-                                    <div class="text-[11px] font-medium w-6 h-6 flex items-center justify-center rounded-full mx-auto"
-                                         :class="day.isToday ? 'bg-brand-600 text-white' : day.inMonth ? 'text-ink-600' : 'text-ink-300'"
-                                         x-text="day.day"></div>
-                                    <div class="mt-1 space-y-0.5">
-                                        <template x-for="t in day.tasks.slice(0, 2)" :key="t.id">
-                                            <div class="text-[10px] truncate px-1 py-0.5 rounded"
-                                                 :class="t.status === 'Completed' ? 'bg-emerald-50 text-emerald-600 line-through' : isOverdue(t) ? 'bg-rose-50 text-rose-600' : 'bg-indigo-50 text-indigo-700'"
-                                                 x-text="t.title"></div>
-                                        </template>
-                                        <div x-show="day.tasks.length > 2" class="text-[9px] text-ink-400 px-1" x-text="'+' + (day.tasks.length - 2) + ' more'"></div>
-                                    </div>
-                                </div>
-                            </template>
-                        </template>
+                <div class="flex flex-wrap gap-2">
+                    <div role="radiogroup" aria-label="Whose tasks" class="inline-flex rounded-md bg-hover p-0.5">
+                        <button type="button" role="radio" aria-checked="true" :aria-checked="taskWhose === 'mine'" class="press flex h-7 items-center gap-1.5 rounded px-2.5 text-[13px]" :class="taskWhose === 'mine' ? 'bg-bg font-medium text-text shadow-card' : 'text-muted hover:text-text'" @click="taskWhose = 'mine'">Mine</button>
+                        <button type="button" role="radio" aria-checked="false" :aria-checked="taskWhose === 'team'" class="press flex h-7 items-center gap-1.5 rounded px-2.5 text-[13px]" :class="taskWhose === 'team' ? 'bg-bg font-medium text-text shadow-card' : 'text-muted hover:text-text'" @click="taskWhose = 'team'">Team</button>
                     </div>
                 </div>
             </div>
+        </div>
+
+        <!-- Filter bar: view radiogroup + status chips (verbatim screen 04) -->
+        <div class="flex flex-col gap-3">
+            <div class="flex flex-wrap items-center gap-x-4 gap-y-2">
+                <div role="radiogroup" aria-label="View" class="inline-flex rounded-md bg-hover p-0.5">
+                    <button type="button" role="radio" aria-checked="true" :aria-checked="taskViewMode === 'list'" class="press flex h-7 items-center gap-1.5 rounded px-2.5 text-[13px]" :class="taskViewMode === 'list' ? 'bg-bg font-medium text-text shadow-card' : 'text-muted hover:text-text'" @click="setTaskViewMode('list')">
+                        <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 5h.01"></path><path d="M3 12h.01"></path><path d="M3 19h.01"></path><path d="M8 5h13"></path><path d="M8 12h13"></path><path d="M8 19h13"></path></svg>
+                        List</button>
+                    <button type="button" role="radio" aria-checked="false" :aria-checked="taskViewMode === 'board'" class="press flex h-7 items-center gap-1.5 rounded px-2.5 text-[13px]" :class="taskViewMode === 'board' ? 'bg-bg font-medium text-text shadow-card' : 'text-muted hover:text-text'" @click="setTaskViewMode('board')">
+                        <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect width="18" height="18" x="3" y="3" rx="2"></rect><path d="M9 3v18"></path><path d="M15 3v18"></path></svg>
+                        Board</button>
+                    <button type="button" role="radio" aria-checked="false" :aria-checked="taskViewMode === 'calendar'" class="press flex h-7 items-center gap-1.5 rounded px-2.5 text-[13px]" :class="taskViewMode === 'calendar' ? 'bg-bg font-medium text-text shadow-card' : 'text-muted hover:text-text'" @click="setTaskViewMode('calendar')">
+                        <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 2v3"></path><path d="M16 2v3"></path><rect x="3" y="3" width="18" height="18" rx="2"></rect><path d="M3 9h18"></path><path d="M8 13h.01"></path><path d="M12 13h.01"></path><path d="M16 13h.01"></path><path d="M8 17h.01"></path><path d="M12 17h.01"></path><path d="M16 17h.01"></path></svg>
+                        Calendar</button>
+                </div>
+                <span class="flex-1"></span>
+                <div class="no-scrollbar flex gap-1.5 overflow-x-auto">
+                    <button type="button" aria-pressed="true" :aria-pressed="taskFilter === 'all'" class="press h-7 shrink-0 rounded-full border px-2.5 text-[13px]" :class="taskFilter === 'all' ? 'border-text bg-text text-bg' : 'border-line text-muted hover:bg-hover hover:text-text'" @click="taskFilter = 'all'" x-text="'Open ' + taskOpenCount"></button>
+                    <button type="button" aria-pressed="false" :aria-pressed="taskFilter === 'today'" class="press h-7 shrink-0 rounded-full border px-2.5 text-[13px]" :class="taskFilter === 'today' ? 'border-text bg-text text-bg' : 'border-line text-muted hover:bg-hover hover:text-text'" @click="taskFilter = 'today'" x-text="'Due today ' + todayTaskCount"></button>
+                    <button type="button" aria-pressed="false" :aria-pressed="taskFilter === 'week'" class="press h-7 shrink-0 rounded-full border px-2.5 text-[13px]" :class="taskFilter === 'week' ? 'border-text bg-text text-bg' : 'border-line text-muted hover:bg-hover hover:text-text'" @click="taskFilter = 'week'" x-text="'Due this week ' + taskWeekCount"></button>
+                    <button type="button" aria-pressed="false" :aria-pressed="taskFilter === 'overdue'" class="press h-7 shrink-0 rounded-full border px-2.5 text-[13px]" :class="taskFilter === 'overdue' ? 'border-text bg-text text-bg' : 'border-line text-muted hover:bg-hover hover:text-text'" @click="taskFilter = 'overdue'" x-text="'Overdue ' + taskOverdueCount"></button>
+                    <button type="button" aria-pressed="false" :aria-pressed="taskFilter === 'in_progress'" class="press h-7 shrink-0 rounded-full border px-2.5 text-[13px]" :class="taskFilter === 'in_progress' ? 'border-text bg-text text-bg' : 'border-line text-muted hover:bg-hover hover:text-text'" @click="taskFilter = 'in_progress'" x-text="'In progress ' + taskInProgressCount"></button>
+                    <button type="button" aria-pressed="false" :aria-pressed="taskFilter === 'completed'" class="press h-7 shrink-0 rounded-full border px-2.5 text-[13px]" :class="taskFilter === 'completed' ? 'border-text bg-text text-bg' : 'border-line text-muted hover:bg-hover hover:text-text'" @click="taskFilter = 'completed'" x-text="'Done ' + taskDoneCount"></button>
+                </div>
+            </div>
+
+            <!-- Meta row: showing count + Export + the explicit date filter -->
+            <div class="flex flex-wrap items-center gap-2 text-[13px] text-muted" x-show="taskViewMode === 'list'">
+                <span class="tabular-nums" x-text="'Showing ' + filteredTasks.length + ' of ' + tasks.length"></span>
+                <span class="text-faint">·</span>
+                <span x-text="taskFilter === 'all' ? 'Open' : taskFilter === 'today' ? 'Due today' : taskFilter === 'week' ? 'Due this week' : taskFilter === 'overdue' ? 'Overdue' : taskFilter === 'in_progress' ? 'In progress' : 'Done'"></span>
+                <span class="flex-1"></span>
+                <input x-model="taskDateFilter" type="date" aria-label="Due date" class="h-7 rounded-md border border-line bg-bg px-2 text-[13px] text-muted transition-[border-color,box-shadow] duration-150 hover:border-faint focus:border-accent focus:outline-none">
+                <button x-show="taskDateFilter" type="button" @click="taskDateFilter = null" class="press inline-flex select-none items-center justify-center gap-1.5 whitespace-nowrap rounded-md font-medium disabled:cursor-not-allowed h-7 px-2.5 text-xs disabled:opacity-50 text-muted hover:bg-hover hover:text-text">Clear</button>
+                <button type="button" class="press inline-flex select-none items-center justify-center gap-1.5 whitespace-nowrap rounded-md font-medium disabled:cursor-not-allowed h-7 px-2.5 text-xs disabled:opacity-50 text-muted hover:bg-hover hover:text-text" @click="exportTasks()">
+                    <svg xmlns="http://www.w3.org/2000/svg" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 15V3"></path><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path><path d="m7 10 5 5 5-5"></path></svg>
+                    Export</button>
+            </div>
+        </div>
+
+        <!-- LIST VIEW (verbatim screen 04 rows) -->
+        <div class="anim-enter" x-show="taskViewMode === 'list'">
+            <div x-show="tasksLoading" class="rounded-lg border border-line p-5">
+                <div class="space-y-2.5"><div class="h-3 bg-tone-gray-bg rounded w-3/4 animate-pulse"></div><div class="h-3 bg-tone-gray-bg rounded w-1/2 animate-pulse"></div></div>
+            </div>
+            <ul class="stagger flex flex-col" x-show="!tasksLoading && filteredTasks.length">
+                <template x-for="task in filteredTasks" :key="task.id">
+                    <li class="group flex flex-wrap items-center gap-x-3 gap-y-1 border-b border-line py-2.5">
+                        <button type="button" role="checkbox" :aria-checked="task.status === 'Completed'" :aria-label="'Mark “' + task.title + '” done'" class="press inline-flex size-[18px] shrink-0 items-center justify-center rounded-[5px] border transition-colors" :class="task.status === 'Completed' ? 'border-accent bg-accent text-on-accent' : 'border-faint hover:border-muted'" @click="toggleTaskStatus(task)">
+                            <svg x-show="task.status === 'Completed'" xmlns="http://www.w3.org/2000/svg" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"></path></svg>
+                        </button>
+                        <button type="button" class="min-w-[200px] flex-1 text-left text-sm font-medium transition-colors hover:underline" @click="openTaskModal(task)" x-text="task.title"></button>
+                        <span class="inline-flex items-center gap-1.5 text-[13px] text-muted" :title="task.priority + ' priority'" :aria-label="task.priority + ' priority'">
+                            <span aria-hidden="true" class="inline-flex h-3 items-end gap-[2px]">
+                                <span class="w-[3px] rounded-[1px]" :style="'height: 5.25px'" :class="taskPriorityFill(task.priority) >= 1 ? 'bg-muted' : 'bg-tone-gray-bg'"></span>
+                                <span class="w-[3px] rounded-[1px]" :style="'height: 7.5px'" :class="taskPriorityFill(task.priority) >= 2 ? 'bg-muted' : 'bg-tone-gray-bg'"></span>
+                                <span class="w-[3px] rounded-[1px]" :style="'height: 9.75px'" :class="taskPriorityFill(task.priority) >= 3 ? 'bg-muted' : 'bg-tone-gray-bg'"></span>
+                                <span class="w-[3px] rounded-[1px]" :style="'height: 12px'" :class="taskPriorityFill(task.priority) >= 4 ? 'bg-muted' : 'bg-tone-gray-bg'"></span>
+                            </span>
+                            <span x-text="task.priority"></span>
+                        </span>
+                        <a class="w-40 cursor-pointer truncate text-[13px] text-muted hover:text-text" @click.prevent="openProjectRef(task.project_id, task.project_name)" x-text="task.project_name"></a>
+                        <select :aria-label="'Status for ' + task.title" class="inline-select h-7 w-28 max-w-full cursor-pointer rounded border border-transparent bg-transparent px-1.5 text-[13px] text-text transition-colors hover:bg-hover focus:border-line focus:bg-bg focus:outline-none" @change="setTaskStatus(task, $event.target.value)">
+                            <option :selected="task.status === 'Pending'">Pending</option>
+                            <option :selected="task.status === 'In Progress'">In progress</option>
+                            <option :selected="task.status === 'Completed'">Done</option>
+                        </select>
+                        <span class="w-32 text-right text-[13px]">
+                            <template x-if="task.due_date">
+                                <span class="tabular-nums" :class="taskDaysLate(task) ? 'text-tone-red' : ''">
+                                    <span x-text="taskDueShort(task)"></span><span class="ml-1 text-xs text-muted" x-show="taskDaysLate(task)" x-text="'· ' + taskDaysLate(task) + ' days late'"></span>
+                                </span>
+                            </template>
+                        </span>
+                    </li>
+                </template>
+            </ul>
+            <div x-show="!tasksLoading && filteredTasks.length === 0" class="flex flex-col items-center gap-2 rounded-lg border border-dashed border-line p-10 text-center">
+                <p class="text-sm font-medium">No tasks here.</p>
+                <p class="text-[13px] text-muted">Capture one from Home, or add it directly.</p>
+                <button type="button" class="press inline-flex select-none items-center justify-center gap-1.5 whitespace-nowrap rounded-md font-medium disabled:cursor-not-allowed h-8 px-3 text-[13px] bg-accent text-on-accent shadow-[inset_0_-1px_0_rgba(0,0,0,0.12)] hover:bg-accent-hover disabled:bg-hover disabled:text-faint disabled:shadow-none" @click="openTaskModal()">New task</button>
+            </div>
+        </div>
+
+        <!-- BOARD VIEW (drag to change status — kept, token-restyled) -->
+        <div x-show="taskViewMode === 'board' && !tasksLoading" class="anim-enter grid grid-cols-1 gap-4 md:grid-cols-3">
+            <template x-for="col in taskBoardColumns" :key="col.status">
+                <div class="flex min-h-[320px] flex-col rounded-lg border border-line bg-bg"
+                     @dragover.prevent
+                     @drop.prevent="onTaskDrop(draggingTask, col.status)">
+                    <div class="flex items-center justify-between border-b border-line px-4 py-3">
+                        <span class="text-[12px] font-semibold uppercase tracking-wide"
+                              :class="col.status === 'Pending' ? 'text-muted' : col.status === 'In Progress' ? 'text-accent' : 'text-tone-green'"
+                              x-text="col.label"></span>
+                        <span class="rounded-full bg-tone-gray-bg px-2 py-0.5 text-[11px] text-muted" x-text="col.tasks.length"></span>
+                    </div>
+                    <div class="flex-1 space-y-2 p-3">
+                        <template x-for="task in col.tasks" :key="task.id">
+                            <div class="lift cursor-grab rounded-lg border border-line bg-bg p-3" draggable="true"
+                                 @dragstart="draggingTask = task; $event.dataTransfer.setData('text/plain', String(task.id))"
+                                 @click="openTaskModal(task)">
+                                <div class="flex items-start gap-2">
+                                    <span class="flex-1 text-[13px] font-medium" :class="task.status === 'Completed' ? 'text-faint line-through' : ''" x-text="task.title"></span>
+                                    <span class="shrink-0 text-[9px] font-bold uppercase tracking-wide" x-text="task.priority"></span>
+                                </div>
+                                <div class="mt-2 flex flex-wrap items-center gap-2">
+                                    <span x-show="task.due_date" class="text-[10px] text-muted" :class="isOverdue(task) ? 'text-tone-red font-medium' : ''" x-text="taskDueShort(task)"></span>
+                                    <span x-show="task.project_name" class="text-[10px] text-muted" x-text="task.project_name"></span>
+                                    <template x-for="tag in (task.tags || [])" :key="tag.id">
+                                        <span class="rounded-full border px-1.5 py-0.5 text-[9px] font-medium" :class="tagChipClass(tag.color)" x-text="'#' + tag.name"></span>
+                                    </template>
+                                </div>
+                            </div>
+                        </template>
+                        <div x-show="col.tasks.length === 0" class="flex h-24 items-center justify-center rounded-lg border border-dashed border-line text-[12px] text-faint">Drop tasks here</div>
+                    </div>
+                </div>
+            </template>
+        </div>
+
+        <!-- CALENDAR VIEW (click a day to filter the list — kept, token-restyled) -->
+        <div x-show="taskViewMode === 'calendar'" class="anim-enter overflow-hidden rounded-lg border border-line bg-bg">
+            <div class="flex items-center justify-between border-b border-line px-5 py-3.5">
+                <div class="flex items-center gap-1">
+                    <button @click="taskCalPrev()" class="rounded p-1.5 text-muted transition-colors hover:bg-hover" aria-label="Previous month">
+                        <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 18-6-6 6-6"></path></svg>
+                    </button>
+                    <button @click="taskCalToday()" class="rounded px-2.5 py-1.5 text-[13px] font-medium text-muted transition-colors hover:bg-hover hover:text-text">Today</button>
+                    <button @click="taskCalNext()" class="rounded p-1.5 text-muted transition-colors hover:bg-hover" aria-label="Next month">
+                        <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 18 6-6-6-6"></path></svg>
+                    </button>
+                </div>
+                <h3 class="text-[16px] font-semibold" x-text="taskCalendarLabel"></h3>
+                <div class="w-[120px]"></div>
+            </div>
+            <div class="grid grid-cols-7 border-b border-line bg-tone-gray-bg">
+                <template x-for="d in ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat']" :key="d">
+                    <div class="px-2 py-2 text-center text-[10px] font-semibold uppercase tracking-wide text-muted" x-text="d"></div>
+                </template>
+            </div>
+            <div class="grid grid-cols-7">
+                <template x-for="(week, wi) in taskCalendarWeeks" :key="'w' + wi + '-' + week[0].iso">
+                    <template x-for="day in week" :key="day.iso">
+                        <div class="min-h-[88px] border-b border-r border-line p-1.5 transition-colors"
+                             :class="[day.inMonth ? '' : 'opacity-50', day.isToday ? 'bg-callout' : '', day.tasks.length ? 'cursor-pointer hover:bg-hover' : '']"
+                             @click="onCalDayClick(day)">
+                            <div class="mx-auto flex h-6 w-6 items-center justify-center rounded-full text-[11px] font-medium"
+                                 :class="day.isToday ? 'bg-accent text-on-accent' : ''" x-text="day.day"></div>
+                            <div class="mt-1 space-y-0.5">
+                                <template x-for="t in day.tasks.slice(0, 2)" :key="t.id">
+                                    <div class="truncate rounded px-1 py-0.5 text-[10px]"
+                                         :class="t.status === 'Completed' ? 'bg-tone-green-bg text-tone-green line-through' : isOverdue(t) ? 'bg-tone-red-bg text-tone-red' : 'bg-callout'"
+                                         x-text="t.title"></div>
+                                </template>
+                                <div x-show="day.tasks.length > 2" class="px-1 text-[9px] text-muted" x-text="'+' + (day.tasks.length - 2) + ' more'"></div>
+                            </div>
+                        </div>
+                    </template>
+                </template>
+            </div>
+        </div>
+    </div>
+</div>

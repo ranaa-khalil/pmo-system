@@ -36,7 +36,7 @@ RELEASE_SIGNOFF_PY = REPO / "app/routers/release_signoff.py"
 RELEASE_GATES_PY = REPO / "app/routers/release_gates.py"
 TENANT_PY = REPO / "app/services/tenant.py"
 COPILOT_PY = REPO / "app/services/copilot.py"
-TODAY_HTML = REPO / "app/templates/pmo/views/today.html"
+TODAY_HTML = REPO / "app/templates/pmo/views/home.html"
 PROJECTS_HTML = REPO / "app/templates/pmo/views/projects.html"
 PROJECT_DETAIL_HTML = REPO / "app/templates/pmo/views/project_detail.html"
 DRAWER_HTML = REPO / "app/templates/pmo/shell/copilot_drawer.html"
@@ -44,7 +44,7 @@ COPILOT_JS = REPO / "app/static/js/app/domains/copilot.js"
 APP_JS = REPO / "app/static/js/app/pmo-app.js"
 INDEX_HTML = REPO / "app/templates/index.html"
 
-JS_VERSION = "20261213e"
+JS_VERSION = "20261213g"
 
 PAST_DEVELOPMENT_TAIL = ('i.get("is_done") or i.get("current_phase") in '
                          '("Testing", "Ready for UAT", "UAT", "Pre-Release", '
@@ -190,7 +190,7 @@ def test_c2_assign_user_checks_tenant_membership():
 def test_b1_today_uses_the_house_brand():
     """The briefing chip read 'Copilot Briefing' — the drawer says PMO Copilot."""
     src = _read(TODAY_HTML)
-    assert "PMO Copilot Briefing" in src, "Today's chip must carry the house brand"
+    assert "Your briefing" in src, "briefing card header verbatim from screen 02"
     assert ">Copilot Briefing<" not in src, "the split spelling is back"
 
 

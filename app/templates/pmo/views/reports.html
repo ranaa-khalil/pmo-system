@@ -1,0 +1,97 @@
+<!-- R1: Reports — screen 08 (Draft Desk promoted: draft per audience from live
+     data, locked when sent). New module: reports.js + GET /reports. -->
+<div x-show="route === 'reports'" x-cloak class="anim-enter flex flex-col gap-8" x-init="loadReports()">
+
+    <!-- Header (verbatim screen 08) -->
+    <div class="flex flex-col gap-3">
+        <div class="flex flex-wrap items-end gap-4">
+            <div class="min-w-0 flex-1">
+                <h1 class="text-[30px] font-bold leading-tight tracking-[-0.02em] sm:text-[34px]">Reports</h1>
+                <p class="mt-1.5 text-[15px] text-muted">Stakeholder updates drafted from live data. Edit until you send; then they're locked as a record.</p>
+            </div>
+        </div>
+    </div>
+
+    <!-- Draft bar: project select + audience radiogroup + Draft it -->
+    <section class="flex flex-wrap items-center gap-2 rounded-lg border border-line p-3">
+        <svg xmlns="http://www.w3.org/2000/svg" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="ml-1 text-tone-purple" aria-hidden="true"><path d="M11.017 2.814a1 1 0 0 1 1.966 0l1.051 5.558a2 2 0 0 0 1.594 1.594l5.558 1.051a1 1 0 0 1 0 1.966l-5.558 1.051a2 2 0 0 0-1.594 1.594l-1.051 5.558a1 1 0 0 1-1.966 0l-1.051-5.558a2 2 0 0 0-1.594-1.594l-5.558-1.051a1 1 0 0 1 0-1.966l5.558-1.051a2 2 0 0 0 1.594-1.594z"></path><path d="M20 2v4"></path><path d="M22 4h-4"></path><circle cx="4" cy="20" r="2"></circle></svg>
+        <span class="text-sm font-medium">Draft an update for</span>
+        <select x-model="reportsProjectId" aria-label="Project" class="h-8 w-48 cursor-pointer rounded-md border border-line bg-bg px-2.5 pr-7 text-sm text-text placeholder:text-faint transition-[border-color,box-shadow] duration-150 hover:border-faint focus:border-accent focus:shadow-[0_0_0_3px_color-mix(in_srgb,var(--accent)_14%,transparent)] focus:outline-none disabled:opacity-60">
+            <template x-for="p in projects" :key="p.id">
+                <option :value="p.id" x-text="p.name" :selected="String(p.id) === String(reportsProjectId)"></option>
+            </template>
+        </select>
+        <div role="radiogroup" aria-label="Audience" class="inline-flex rounded-md bg-hover p-0.5">
+            <template x-for="a in REPORT_AUDIENCES" :key="a.key">
+                <button type="button" role="radio" :aria-checked="reportsAudience === a.key" class="press flex h-7 items-center gap-1.5 rounded px-2.5 text-[13px]" :class="reportsAudience === a.key ? 'bg-bg font-medium text-text shadow-card' : 'text-muted hover:text-text'" @click="reportsAudience = a.key" x-text="a.label"></button>
+            </template>
+        </div>
+        <span class="flex-1"></span>
+        <button type="button" class="press inline-flex select-none items-center justify-center gap-1.5 whitespace-nowrap rounded-md font-medium disabled:cursor-not-allowed h-8 px-3 text-[13px] bg-accent text-on-accent shadow-[inset_0_-1px_0_rgba(0,0,0,0.12)] hover:bg-accent-hover disabled:bg-hover disabled:text-faint disabled:shadow-none" :disabled="reportsBusy || !reportsProjectId" @click="draftReportsUpdate()" x-text="reportsBusy ? 'Drafting…' : 'Draft it'"></button>
+    </section>
+
+    <div class="grid grid-cols-1 gap-6 lg:grid-cols-[280px_minmax(0,1fr)]">
+        <!-- Locked records, newest first (screen 08 left column) -->
+        <ul class="flex flex-col gap-1">
+            <template x-for="r in reportsList" :key="'rep-' + r.id">
+                <li>
+                    <button type="button" class="press flex w-full flex-col gap-1 rounded-lg px-3 py-2.5 text-left" :class="reportsSelected && reportsSelected.id === r.id ? 'bg-active' : ''" @click="viewReportsEntry(r)">
+                        <span class="line-clamp-2 text-[13px] font-medium" x-text="reportsTitle(r)"></span>
+                        <span class="flex items-center gap-2 text-xs text-muted">
+                            <span class="inline-flex h-5 items-center gap-1 whitespace-nowrap rounded px-1.5 text-[11px] font-medium bg-tone-green-bg text-tone-green">Sent</span>
+                            <span x-text="reportsAudienceLabelKey(r) + ' · ' + reportsShortDate(r)"></span>
+                        </span>
+                    </button>
+                </li>
+            </template>
+            <li x-show="!reportsLoading && reportsList.length === 0" class="px-3 py-2.5 text-[13px] text-muted">No reports sent yet — draft one above.</li>
+        </ul>
+
+        <!-- Detail: the selected locked record, or the editable draft -->
+        <section class="anim-enter flex flex-col gap-4" x-show="reportsSelected || reportsDraft">
+            <template x-if="reportsSelected">
+                <div class="flex flex-col gap-4">
+                    <div class="flex flex-wrap items-center gap-x-3 gap-y-1 border-b border-line pb-2.5">
+                        <h2 class="text-lg font-semibold" x-text="reportsTitle(reportsSelected)"></h2>
+                        <span class="text-[13px] text-muted" x-text="reportsAudienceLabel + ' · ' + (reportsSelected.project_name || '')"></span>
+                        <span class="flex-1"></span>
+                        <div class="flex items-center gap-2">
+                            <button type="button" class="press inline-flex select-none items-center justify-center gap-1.5 whitespace-nowrap rounded-md font-medium disabled:cursor-not-allowed h-7 px-2.5 text-xs disabled:opacity-50 text-muted hover:bg-hover hover:text-text" @click="copyReportsDraft()">
+                                <svg xmlns="http://www.w3.org/2000/svg" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect width="14" height="14" x="8" y="8" rx="2" ry="2"></rect><path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2"></path></svg>
+                                Copy</button>
+                        </div>
+                    </div>
+                    <p class="flex items-center gap-1.5 text-[13px] text-muted">
+                        <svg xmlns="http://www.w3.org/2000/svg" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect width="18" height="11" x="3" y="11" rx="2" ry="2"></rect><path d="M7 11V7a5 5 0 0 1 10 0v4"></path></svg>
+                        <span x-text="'Sent ' + reportsLongDate(reportsSelected) + ' · locked'"></span>
+                    </p>
+                    <div class="whitespace-pre-wrap rounded-lg bg-callout px-5 py-4 text-sm leading-relaxed" x-text="reportsBody"></div>
+                    <div class="flex items-center gap-2 text-xs text-muted">
+                        <span aria-hidden="true" :title="reportsSelected.actor_name || 'System'" class="inline-flex shrink-0 items-center justify-center rounded-full font-semibold" style="width: 20px; height: 20px; font-size: 9px;" :class="initialTone(reportsSelected.actor_name || 'System')" x-text="initials(reportsSelected.actor_name || 'System')"></span>
+                        <span x-text="'Drafted by ' + (reportsSelected.actor_name || 'System') + ' from live data on ' + reportsLongDate(reportsSelected)"></span>
+                    </div>
+                </div>
+            </template>
+            <template x-if="!reportsSelected && reportsDraft">
+                <div class="flex flex-col gap-4">
+                    <div class="flex flex-wrap items-center gap-x-3 gap-y-1 border-b border-line pb-2.5">
+                        <h2 class="text-lg font-semibold">Draft — edit until you send</h2>
+                        <span class="text-[13px] text-muted" x-show="reportsDegraded">Deterministic snapshot (Copilot unavailable)</span>
+                        <span class="flex-1"></span>
+                        <div class="flex items-center gap-2">
+                            <button type="button" class="press inline-flex select-none items-center justify-center gap-1.5 whitespace-nowrap rounded-md font-medium disabled:cursor-not-allowed h-7 px-2.5 text-xs disabled:opacity-50 text-muted hover:bg-hover hover:text-text" @click="copyReportsDraft()">
+                                <svg xmlns="http://www.w3.org/2000/svg" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect width="14" height="14" x="8" y="8" rx="2" ry="2"></rect><path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2"></path></svg>
+                                Copy</button>
+                            <button type="button" class="press inline-flex select-none items-center justify-center gap-1.5 whitespace-nowrap rounded-md font-medium disabled:cursor-not-allowed h-8 px-3 text-[13px] bg-accent text-on-accent shadow-[inset_0_-1px_0_rgba(0,0,0,0.12)] hover:bg-accent-hover disabled:bg-hover disabled:text-faint disabled:shadow-none" :disabled="reportsSending" @click="sendReportsDraft()" x-text="reportsSending ? 'Sending…' : 'Send'"></button>
+                        </div>
+                    </div>
+                    <textarea x-model="reportsDraft" rows="14" class="w-full rounded-lg border border-line bg-bg px-4 py-3 text-sm leading-relaxed text-text placeholder:text-faint transition-[border-color,box-shadow] duration-150 hover:border-faint focus:border-accent focus:shadow-[0_0_0_3px_color-mix(in_srgb,var(--accent)_14%,transparent)] focus:outline-none" aria-label="Draft body"></textarea>
+                </div>
+            </template>
+        </section>
+        <section class="flex flex-col items-start gap-2 rounded-lg border border-dashed border-line p-6" x-show="!reportsSelected && !reportsDraft && !reportsLoading">
+            <p class="text-sm font-medium">Nothing selected</p>
+            <p class="text-[13px] text-muted">Draft an update above — it lands here to edit and send, and locked records stay in the list.</p>
+        </section>
+    </div>
+</div>

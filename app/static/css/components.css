@@ -93,6 +93,8 @@ summary:focus-visible {
 
     /* Input — clean focus (legacy vocabulary; the redesign input shows the
        focus through the border only) */
+    .inline-select { appearance: none; -webkit-appearance: none; }
+    .inline-select:focus { outline: none; }
     .input-premium { transition: all 0.15s ease; border: 1px solid var(--line); background: var(--bg); color: var(--text); }
     .input-premium:focus { box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 12%, transparent); border-color: var(--accent); outline: none; background: var(--bg); }
     .input-premium::placeholder { color: var(--faint); }

@@ -40,7 +40,21 @@ get filteredTasks() {
     else if (this.taskFilter === 'pending') result = this.tasks.filter(t => t.status === 'Pending');
     else if (this.taskFilter === 'in_progress') result = this.tasks.filter(t => t.status === 'In Progress');
     else if (this.taskFilter === 'completed') result = this.tasks.filter(t => t.status === 'Completed');
+    else if (this.taskFilter === 'today') {
+        const today = this.todayISO();
+        result = this.tasks.filter(t => t.due_date && t.due_date.slice(0, 10) === today && t.status !== 'Completed' && t.status !== 'Cancelled');
+    }
+    else if (this.taskFilter === 'week') {
+        const end = new Date(); end.setDate(end.getDate() + 7);
+        result = this.tasks.filter(t => t.due_date && new Date(t.due_date) >= new Date(new Date().toDateString()) && new Date(t.due_date) <= end && t.status !== 'Completed' && t.status !== 'Cancelled');
+    }
     else result = this.tasks;
+    // Whose tasks (screen 04 radiogroup): Mine falls back to everything when
+    // the workspace doesn't assign tasks to users yet.
+    if (this.taskWhose === 'mine' && this.currentUser) {
+        const mine = result.filter(t => !t.user_id || t.user_id === this.currentUser.id);
+        if (mine.length) result = mine;
+    }
     // Apply date filter on top if set
     if (this.taskDateFilter) {
         result = result.filter(t => t.due_date && t.due_date.slice(0, 10) === this.taskDateFilter);
@@ -61,6 +75,28 @@ setTodayFilter() {
 get todayTaskCount() {
     const today = this.todayISO();
     return this.tasks.filter(t => t.due_date && t.due_date.slice(0, 10) === today && t.status !== 'Completed' && t.status !== 'Cancelled').length;
+},
+// Screen 04 chips + subtitle counts.
+get taskOpenCount() {
+    return this.tasks.filter(t => t.status !== 'Completed' && t.status !== 'Cancelled').length;
+},
+get taskWeekCount() {
+    const end = new Date(); end.setDate(end.getDate() + 7);
+    return this.tasks.filter(t => t.due_date && new Date(t.due_date) >= new Date(new Date().toDateString()) && new Date(t.due_date) <= end && t.status !== 'Completed' && t.status !== 'Cancelled').length;
+},
+get taskOverdueCount() {
+    return this.tasks.filter(t => t.status !== 'Completed' && t.status !== 'Cancelled' && t.due_date && new Date(t.due_date) < new Date(new Date().toDateString())).length;
+},
+get taskInProgressCount() {
+    return this.tasks.filter(t => t.status === 'In Progress').length;
+},
+get taskDoneCount() {
+    return this.tasks.filter(t => t.status === 'Completed').length;
+},
+get tasksSubtitle() {
+    const open = this.taskOpenCount, over = this.taskOverdueCount, today = this.todayTaskCount, week = this.taskWeekCount;
+    const todayTxt = today ? `${today} due today` : 'nothing due today';
+    return `${open} open${over ? ` · ${over} overdue` : ''} · ${todayTxt} · ${week} this week`;
 },
 async loadTasks() {
     this.tasksLoading = true;
@@ -129,6 +165,32 @@ async saveTask() {
         await this.loadTasks();
     } catch (e) { alert('Error saving task: ' + (e.message || e)); }
 },
+// Screen 04 inline status select (Pending / In progress / Done).
+async setTaskStatus(task, status) {
+    if (!status || status === task.status) return;
+    try {
+        await this.api('PUT', `/tasks/${task.id}`, { status });
+        task.status = status;
+        this.refreshTaskSummary();
+    } catch (e) { console.error('setTaskStatus', e); }
+},
+// Priority bars (screen 04): Urgent=4, High=3, Medium=2, Low=1.
+taskPriorityFill(priority) {
+    return ({ urgent: 4, high: 3, medium: 2, low: 1 }[String(priority || '').toLowerCase()] ?? 2);
+},
+// Due date helpers (screen 04): '24 Nov' + '· N days late'.
+taskDueShort(task) {
+    if (!task.due_date) return '';
+    const d = new Date(task.due_date);
+    return isNaN(d) ? '' : d.toLocaleDateString('en-US', { day: 'numeric', month: 'short' });
+},
+taskDaysLate(task) {
+    if (!task.due_date || task.status === 'Completed' || task.status === 'Cancelled') return 0;
+    const d = new Date(task.due_date);
+    if (isNaN(d)) return 0;
+    const days = Math.floor((new Date(new Date().toDateString()) - new Date(d.toDateString())) / 86400000);
+    return days > 0 ? days : 0;
+},
 async toggleTaskStatus(task) {
     const newStatus = task.status === 'Completed' ? 'Pending' : (task.status === 'Pending' ? 'In Progress' : 'Completed');
     try {
@@ -196,6 +258,7 @@ formatDate(d) {
 
 // ===== View mode (List | Board | Calendar) =====
 taskViewMode: 'list',  // 'list' | 'board' | 'calendar'
+    taskWhose: 'mine',  // 'mine' | 'team' (screen 04 radiogroup)
 draggingTask: null,  // board drag source
 setTaskViewMode(mode) {
     this.taskViewMode = mode;

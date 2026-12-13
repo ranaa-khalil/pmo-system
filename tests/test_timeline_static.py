@@ -37,7 +37,7 @@ PLANNING_JS = REPO / "app/static/js/app/domains/planning.js"
 APP_JS = REPO / "app/static/js/app/pmo-app.js"
 INDEX_HTML = REPO / "app/templates/index.html"
 
-JS_VERSION = "20261213e"
+JS_VERSION = "20261213g"
 
 
 def _read(path: Path) -> str:
@@ -185,7 +185,7 @@ def test_t4_work_gantt_renders_the_release_lines():
     src = _read(WORK_HTML)
     assert "ganttReleaseLines()" in src, "release targets render on the gantt"
     assert ">Releases</span>" in src, "a labeled release lane sits under the day header"
-    assert "border-violet-400" in src, "target lines are visually distinct from bars"
+    assert "border-accent" in src, "target lines are visually distinct from bars"
 
 
 def test_t4_work_gantt_renders_baseline_vs_actual():

@@ -63,6 +63,7 @@ async def dashboard(request: Request):
 @router.get("/work", response_class=HTMLResponse)
 @router.get("/roadmap", response_class=HTMLResponse)
 @router.get("/decisions", response_class=HTMLResponse)
+@router.get("/reports", response_class=HTMLResponse)
 @router.get("/projects", response_class=HTMLResponse)
 @router.get("/projects/{project_id}", response_class=HTMLResponse)
 @router.get("/projects/{project_id}/{tab}", response_class=HTMLResponse)

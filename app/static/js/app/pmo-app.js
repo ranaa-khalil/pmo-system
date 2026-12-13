@@ -5,20 +5,20 @@
 // from the original monolithic pmoApp(). We merge them with property
 // descriptors so Alpine getters (computed properties) stay reactive, and
 // every method keeps `this` bound to the merged store.
-import { core } from './domains/core.js?v=20261213c';
-import { tasks } from './domains/tasks.js?v=20261213c';
-import { backlog } from './domains/backlog.js?v=20261213c';
-import { planning } from './domains/planning.js?v=20261213c';
-import { projects } from './domains/projects.js?v=20261213c';
-import { decisions } from './domains/decisions.js?v=20261213c';
-import { engagements } from './domains/engagements.js?v=20261213c';
-import { ai } from './domains/ai.js?v=20261213c';
-import { copilot } from './domains/copilot.js?v=20261213c';
-import { workflows } from './domains/workflows.js?v=20261213c';
-import { tenants } from './domains/tenants.js?v=20261213c';
-import { portal } from './domains/portal.js?v=20261213c';
-import { fab } from './fab.js?v=20261213c';
-import { captureBox } from './capture_box.js?v=20261213c';
+import { core } from './domains/core.js?v=20261213e';
+import { tasks } from './domains/tasks.js?v=20261213e';
+import { backlog } from './domains/backlog.js?v=20261213e';
+import { planning } from './domains/planning.js?v=20261213e';
+import { projects } from './domains/projects.js?v=20261213e';
+import { decisions } from './domains/decisions.js?v=20261213e';
+import { engagements } from './domains/engagements.js?v=20261213e';
+import { ai } from './domains/ai.js?v=20261213e';
+import { copilot } from './domains/copilot.js?v=20261213e';
+import { workflows } from './domains/workflows.js?v=20261213e';
+import { tenants } from './domains/tenants.js?v=20261213e';
+import { portal } from './domains/portal.js?v=20261213e';
+import { fab } from './fab.js?v=20261213e';
+import { captureBox } from './capture_box.js?v=20261213e';
 
 const DOMAINS = [core, tasks, backlog, planning, projects, decisions, engagements, ai, copilot, workflows, tenants, portal];
 

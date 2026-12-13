@@ -792,6 +792,9 @@ sidebarProjectsOpen: true,
 userMenuOpen: false,
 mobileSidebarOpen: false,
 shortcutsOpen: false,
+// Home (screen 02): needs-you tab filter + briefing collapse state.
+homeTab: 'all',
+homeBriefingOpen: true,
 
 toggleSidebarCollapsed() {
     this.sidebarCollapsed = !this.sidebarCollapsed;
@@ -809,6 +812,56 @@ projectTone(p) {
 userInitials() {
     const n = (this.currentUser && (this.currentUser.full_name || this.currentUser.name)) || '';
     return n.split(/\s+/).filter(Boolean).map(w => w[0]).slice(0, 2).join('').toUpperCase() || '?';
+},
+
+// Home (screen 02): date line, time-of-day greeting, needs-you counts,
+// milestone date helpers and activity-initial chips.
+homeDate() {
+    const d = new Date();
+    return `${d.toLocaleDateString('en-US', { weekday: 'long' })} ${d.getDate()} ${d.toLocaleDateString('en-US', { month: 'long' })}`;
+},
+homeGreeting() {
+    const h = new Date().getHours();
+    return h < 12 ? 'Good morning' : h < 18 ? 'Good afternoon' : 'Good evening';
+},
+get firstName() {
+    const n = (this.currentUser && (this.currentUser.full_name || this.currentUser.name)) || '';
+    return n.split(/\s+/).filter(Boolean)[0] || '';
+},
+get homeNeedsCounts() {
+    const rows = (this.today && this.today.needs_you) || [];
+    return {
+        approval: rows.filter(r => r.kind === 'approval').length,
+        blocked: rows.filter(r => r.kind === 'blocked').length,
+        overdue: rows.filter(r => r.kind === 'overdue').length,
+    };
+},
+get homeSubtitle() {
+    const total = (this.today && this.today.total_needs_you) || (this.today && this.today.needs_you && this.today.needs_you.length) || 0;
+    if (!total) return 'Nothing needs you right now.';
+    const c = this.homeNeedsCounts;
+    return `${total} things need you: ${c.approval} approval${c.approval === 1 ? '' : 's'}, ${c.blocked} blocked, ${c.overdue} overdue.`;
+},
+milestoneDateParts(d) {
+    const date = d ? new Date(d) : null;
+    if (!date || isNaN(date)) return { mon: '—', day: '—' };
+    return { mon: date.toLocaleDateString('en-US', { month: 'short' }), day: String(date.getDate()) };
+},
+milestoneWhen(d) {
+    const date = d ? new Date(d) : null;
+    if (!date || isNaN(date)) return '';
+    const days = Math.round((date - new Date()) / 86400000);
+    if (days === 0) return 'today';
+    return days > 0 ? `in ${days} days` : `${Math.abs(days)} days ago`;
+},
+initials(name) {
+    const n = name || '';
+    return n.split(/\s+/).filter(Boolean).map(w => w[0]).slice(0, 2).join('').toUpperCase() || '?';
+},
+initialTone(name) {
+    const n = (name || '').length;
+    const tones = ['purple', 'blue', 'orange', 'green', 'yellow', 'gray'];
+    return `bg-tone-${tones[n % tones.length]}-bg text-tone-${tones[n % tones.length]}`;
 },
 
 // Home's red pill (screen 02): the count waiting on the user. Phase 2 wires

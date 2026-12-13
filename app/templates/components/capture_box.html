@@ -4,7 +4,7 @@
 <!-- dedupe) → Confirm/Dismiss. Behavior: static/js/app/capture_box.js.      -->
 <!-- Context: box_id (unique per include), show_fallback (set when the form  -->
 <!-- fallback is already visible right beside this box).                     -->
-<div x-data="captureBox('{{ box_id | default('capture') }}')" class="surface rounded-xl border border-ink-200/60 p-3">
+<div x-data="captureBox('{{ box_id | default('capture') }}')" class="flex flex-col gap-2 rounded-lg border border-line p-2.5 transition-colors focus-within:border-faint">
 
     <!-- One-line input + → (the 2-step create: sentence → amber Confirm) -->
     <form @submit.prevent="submit()" class="flex items-center gap-2">

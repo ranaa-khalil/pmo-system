@@ -109,11 +109,11 @@ async deleteForm(id) {
 
 formStatusColor(status) {
     return {
-        'Draft': 'bg-ink-100 text-ink-600',
-        'Submitted': 'bg-blue-50 text-blue-700',
-        'Approved': 'bg-emerald-50 text-emerald-700',
-        'Rejected': 'bg-rose-50 text-rose-700',
-    }[status] || 'bg-ink-100 text-ink-600';
+        'Draft': 'bg-callout text-muted',
+        'Submitted': 'bg-tone-blue-bg text-tone-blue',
+        'Approved': 'bg-tone-green-bg text-tone-green',
+        'Rejected': 'bg-tone-red-bg text-tone-red',
+    }[status] || 'bg-callout text-muted';
 },
 
 
@@ -356,11 +356,11 @@ async deleteApproval(id) {
 
 approvalStatusColor(status) {
     return {
-        'Pending': 'bg-amber-50 text-amber-700',
-        'Approved': 'bg-emerald-50 text-emerald-700',
-        'Rejected': 'bg-rose-50 text-rose-700',
-        'Skipped': 'bg-ink-100 text-ink-400',
-    }[status] || 'bg-ink-100 text-ink-600';
+        'Pending': 'bg-tone-yellow-bg text-tone-yellow',
+        'Approved': 'bg-tone-green-bg text-tone-green',
+        'Rejected': 'bg-tone-red-bg text-tone-red',
+        'Skipped': 'bg-callout text-faint',
+    }[status] || 'bg-callout text-muted';
 },
 
 
@@ -378,50 +378,50 @@ risksInCell(severity, probability) {
 riskCellColor(severity, probability) {
     // Standard bands on the 5×5 scale: low ≤4, moderate ≤9, high ≤14, extreme ≥15
     const score = this.riskLevel(severity, probability);
-    if (score <= 0) return 'bg-ink-50';
-    if (score <= 4) return 'bg-emerald-50 border-emerald-100';
-    if (score <= 9) return 'bg-amber-50 border-amber-100';
-    if (score <= 14) return 'bg-orange-50 border-orange-100';
-    return 'bg-rose-50 border-rose-100';
+    if (score <= 0) return 'bg-callout';
+    if (score <= 4) return 'bg-tone-green-bg border-line';
+    if (score <= 9) return 'bg-tone-yellow-bg border-line';
+    if (score <= 14) return 'bg-tone-orange-bg border-line';
+    return 'bg-tone-red-bg border-line';
 },
 
 riskScoreColor(risk) {
     const score = typeof risk.score === 'number' ? risk.score : this.riskLevel(risk.severity, risk.probability);
-    if (score <= 4) return 'bg-emerald-100 text-emerald-700';
-    if (score <= 9) return 'bg-amber-100 text-amber-700';
-    if (score <= 14) return 'bg-orange-100 text-orange-700';
-    return 'bg-rose-100 text-rose-700';
+    if (score <= 4) return 'bg-tone-green-bg text-tone-green';
+    if (score <= 9) return 'bg-tone-yellow-bg text-tone-yellow';
+    if (score <= 14) return 'bg-tone-orange-bg text-tone-orange';
+    return 'bg-tone-red-bg text-tone-red';
 },
 
 riskStatusColor(status) {
     return {
-        'Open': 'bg-rose-50 text-rose-700',
-        'Mitigating': 'bg-amber-50 text-amber-700',
-        'Closed': 'bg-emerald-50 text-emerald-700',
-    }[status] || 'bg-ink-100 text-ink-600';
+        'Open': 'bg-tone-red-bg text-tone-red',
+        'Mitigating': 'bg-tone-yellow-bg text-tone-yellow',
+        'Closed': 'bg-tone-green-bg text-tone-green',
+    }[status] || 'bg-callout text-muted';
 },
 
 raidKindColor(kind) {
     return {
-        'Risk': 'bg-rose-50 text-rose-600',
-        'Assumption': 'bg-amber-50 text-amber-600',
-        'Issue': 'bg-violet-50 text-violet-600',
-        'Dependency': 'bg-blue-50 text-blue-600',
-    }[kind] || 'bg-ink-100 text-ink-500';
+        'Risk': 'bg-tone-red-bg text-tone-red',
+        'Assumption': 'bg-tone-yellow-bg text-tone-yellow',
+        'Issue': 'bg-tone-purple-bg text-accent',
+        'Dependency': 'bg-tone-blue-bg text-tone-blue',
+    }[kind] || 'bg-callout text-muted';
 },
 
 raidStatusColor(status) {
     return {
-        'Open': 'bg-rose-50 text-rose-700',
-        'Mitigating': 'bg-amber-50 text-amber-700',
-        'Validated': 'bg-emerald-50 text-emerald-700',
-        'Invalidated': 'bg-rose-50 text-rose-700',
-        'In Progress': 'bg-amber-50 text-amber-700',
-        'Resolved': 'bg-emerald-50 text-emerald-700',
-        'Satisfied': 'bg-emerald-50 text-emerald-700',
-        'Blocked': 'bg-rose-50 text-rose-700',
-        'Closed': 'bg-emerald-50 text-emerald-700',
-    }[status] || 'bg-ink-100 text-ink-600';
+        'Open': 'bg-tone-red-bg text-tone-red',
+        'Mitigating': 'bg-tone-yellow-bg text-tone-yellow',
+        'Validated': 'bg-tone-green-bg text-tone-green',
+        'Invalidated': 'bg-tone-red-bg text-tone-red',
+        'In Progress': 'bg-tone-yellow-bg text-tone-yellow',
+        'Resolved': 'bg-tone-green-bg text-tone-green',
+        'Satisfied': 'bg-tone-green-bg text-tone-green',
+        'Blocked': 'bg-tone-red-bg text-tone-red',
+        'Closed': 'bg-tone-green-bg text-tone-green',
+    }[status] || 'bg-callout text-muted';
 },
 
 openCreateRaid() {
@@ -929,15 +929,15 @@ getReleasePhaseIndex(status) {
 
 releaseStatusColor(status) {
     return {
-        'Planning': 'bg-ink-100 text-ink-600',
-        'In Progress': 'bg-blue-50 text-blue-700',
-        'Testing': 'bg-amber-50 text-amber-700',
-        'UAT': 'bg-violet-50 text-violet-700',
-        'Pre-Release': 'bg-orange-50 text-orange-700',
-        'Released': 'bg-emerald-50 text-emerald-700',
-        'Post-Release': 'bg-teal-50 text-teal-700',
-        'Cancelled': 'bg-rose-50 text-rose-700',
-    }[status] || 'bg-ink-100 text-ink-600';
+        'Planning': 'bg-callout text-muted',
+        'In Progress': 'bg-tone-blue-bg text-tone-blue',
+        'Testing': 'bg-tone-yellow-bg text-tone-yellow',
+        'UAT': 'bg-tone-purple-bg text-accent',
+        'Pre-Release': 'bg-tone-orange-bg text-tone-orange',
+        'Released': 'bg-tone-green-bg text-tone-green',
+        'Post-Release': 'bg-tone-blue-bg text-tone-blue',
+        'Cancelled': 'bg-tone-red-bg text-tone-red',
+    }[status] || 'bg-callout text-muted';
 },
 
 };

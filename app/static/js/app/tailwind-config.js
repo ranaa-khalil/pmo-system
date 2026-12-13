@@ -12,17 +12,17 @@ if (typeof tailwind !== 'undefined') {
                             /* Fallback chain: tenant branding → violet. Without the
                                fallback, an unbranded tenant renders bg-brand-600 as
                                transparent and white labels become invisible. */
-                            50: 'color-mix(in srgb, var(--brand-color, #7c3aed) 5%, white)',
-                            100: 'color-mix(in srgb, var(--brand-color, #7c3aed) 10%, white)',
-                            200: 'color-mix(in srgb, var(--brand-color, #7c3aed) 20%, white)',
-                            300: 'color-mix(in srgb, var(--brand-color, #7c3aed) 35%, white)',
-                            400: 'color-mix(in srgb, var(--brand-color, #7c3aed) 55%, white)',
-                            500: 'color-mix(in srgb, var(--brand-color, #7c3aed) 70%, white)',
-                            600: 'var(--brand-color, #7c3aed)',
-                            700: 'color-mix(in srgb, var(--brand-color, #7c3aed) 85%, black)',
-                            800: 'color-mix(in srgb, var(--brand-color, #7c3aed) 65%, black)',
-                            900: 'color-mix(in srgb, var(--brand-color, #7c3aed) 45%, black)',
-                            950: 'color-mix(in srgb, var(--brand-color, #7c3aed) 25%, black)',
+                            50: 'color-mix(in srgb, var(--brand-color, var(--accent)) 5%, var(--bg))',
+                            100: 'color-mix(in srgb, var(--brand-color, var(--accent)) 10%, var(--bg))',
+                            200: 'color-mix(in srgb, var(--brand-color, var(--accent)) 20%, var(--bg))',
+                            300: 'color-mix(in srgb, var(--brand-color, var(--accent)) 35%, var(--bg))',
+                            400: 'color-mix(in srgb, var(--brand-color, var(--accent)) 55%, var(--bg))',
+                            500: 'color-mix(in srgb, var(--brand-color, var(--accent)) 70%, var(--bg))',
+                            600: 'var(--brand-color, var(--accent))',
+                            700: 'color-mix(in srgb, var(--brand-color, var(--accent)) 85%, var(--text))',
+                            800: 'color-mix(in srgb, var(--brand-color, var(--accent)) 65%, var(--text))',
+                            900: 'color-mix(in srgb, var(--brand-color, var(--accent)) 45%, var(--text))',
+                            950: 'color-mix(in srgb, var(--brand-color, var(--accent)) 25%, var(--text))',
                         },
                         ink: {
                             50: '#fbfbfd', 100: '#f5f5f7', 200: '#e8e8ed',
@@ -38,7 +38,7 @@ if (typeof tailwind !== 'undefined') {
                         'card-hover': '0 8px 30px -6px rgba(0,0,0,0.08), 0 0 0 1px rgba(0,0,0,0.04)',
                         'lift': '0 20px 60px -12px rgba(0,0,0,0.10), 0 2px 8px -2px rgba(0,0,0,0.04)',
                         'modal': '0 24px 80px -8px rgba(0,0,0,0.12), 0 2px 8px -2px rgba(0,0,0,0.06), 0 0 0 1px rgba(0,0,0,0.04)',
-                        'glow': '0 4px 20px -4px rgba(139,92,246,0.15)',
+                        'glow': '0 4px 20px -4px rgba(35,131,226,0.15)',
                     },
                     borderRadius: {
                         '2xl': '1rem', '3xl': '1.25rem', '4xl': '1.75rem',

@@ -115,17 +115,17 @@ clearDecisionFilters() {
 // avatarColor, itemTypeColor).
 decisionSourceChipClass(source) {
     const map = {
-        manual: 'bg-ink-100 text-ink-600',
-        gate: 'bg-emerald-50 text-emerald-700',
-        ai: 'bg-violet-50 text-violet-700',
+        manual: 'bg-callout text-muted',
+        gate: 'bg-tone-green-bg text-tone-green',
+        ai: 'bg-tone-purple-bg text-accent',
     };
     return map[source] || map.manual;
 },
 
 decisionStatusChipClass(status) {
     const map = {
-        active: 'bg-emerald-50 text-emerald-600',
-        superseded: 'bg-amber-50 text-amber-700',
+        active: 'bg-tone-green-bg text-tone-green',
+        superseded: 'bg-tone-yellow-bg text-tone-yellow',
     };
     return map[status] || map.active;
 },

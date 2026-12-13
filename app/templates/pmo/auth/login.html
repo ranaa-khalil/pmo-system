@@ -1,7 +1,7 @@
 <!-- ==================== LOGIN SCREEN — Clean Apple-style ==================== -->
 <div x-show="!isLoggedIn" x-cloak class="fixed inset-0 z-50 flex">
     <!-- Left: Showcase panel -->
-    <div class="hidden lg:flex lg:w-[45%] relative flex-col justify-between p-12 bg-ink-100">
+    <div class="hidden lg:flex lg:w-[45%] relative flex-col justify-between p-12 bg-callout">
         <!-- Logo -->
         <div class="relative flex items-center gap-3">
             <template x-if="tenantBranding && tenantBranding.logo_url">
@@ -15,36 +15,36 @@
 
         <!-- Hero text -->
         <div class="relative max-w-md">
-            <h1 class="text-ink-900 text-[40px] font-bold leading-[1.1] tracking-tight">
+            <h1 class="text-text text-[40px] font-bold leading-[1.1] tracking-tight">
                 <span x-text="tenantBranding && tenantBranding.app_name ? tenantBranding.app_name : 'Project'"></span><br>
                 <span class="brand-text" x-text="tenantBranding && tenantBranding.app_name ? '' : 'Management'"></span><span x-text="tenantBranding && tenantBranding.app_name ? '' : 'Office'"></span>
             </h1>
-            <p class="text-ink-500 text-[16px] mt-5 leading-relaxed font-normal">
+            <p class="text-muted text-[16px] mt-5 leading-relaxed font-normal">
                 V-cycle release management, traceability chains, hierarchical RBAC, and real-time project health — all in one workspace.
             </p>
             <div class="flex flex-wrap gap-4 mt-7">
-                <div class="flex items-center gap-2 text-[13px] text-ink-600">
+                <div class="flex items-center gap-2 text-[13px] text-muted">
                     <div class="w-5 h-5 rounded-lg bg-brand-100 flex items-center justify-center">
                         <svg class="w-3 h-3 text-brand-600" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="3"><path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7"/></svg>
                     </div>
                     V-Cycle Tracking
                 </div>
-                <div class="flex items-center gap-2 text-[13px] text-ink-600">
-                    <div class="w-5 h-5 rounded-lg bg-emerald-100 flex items-center justify-center">
-                        <svg class="w-3 h-3 text-emerald-600" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="3"><path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7"/></svg>
+                <div class="flex items-center gap-2 text-[13px] text-muted">
+                    <div class="w-5 h-5 rounded-lg bg-tone-green-bg flex items-center justify-center">
+                        <svg class="w-3 h-3 text-tone-green" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="3"><path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7"/></svg>
                     </div>
                     Gantt Timeline
                 </div>
-                <div class="flex items-center gap-2 text-[13px] text-ink-600">
-                    <div class="w-5 h-5 rounded-lg bg-amber-100 flex items-center justify-center">
-                        <svg class="w-3 h-3 text-amber-600" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="3"><path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7"/></svg>
+                <div class="flex items-center gap-2 text-[13px] text-muted">
+                    <div class="w-5 h-5 rounded-lg bg-tone-yellow-bg flex items-center justify-center">
+                        <svg class="w-3 h-3 text-tone-yellow" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="3"><path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7"/></svg>
                     </div>
                     RBAC Hierarchy
                 </div>
             </div>
         </div>
 
-        <div class="relative text-ink-400 text-[11px] font-medium tracking-wide">© 2026 Obelion · Project Management Office</div>
+        <div class="relative text-faint text-[11px] font-medium tracking-wide">© 2026 Obelion · Project Management Office</div>
     </div>
 
     <!-- Right: Login form -->
@@ -61,12 +61,12 @@
                         <svg class="w-7 h-7 text-white" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.5"><path stroke-linecap="round" stroke-linejoin="round" d="M3 7v10a2 2 0 002 2h14a2 2 0 002-2V9a2 2 0 00-2-2H5a2 2 0 00-2-2z"/></svg>
                     </div>
                 </template>
-                <h1 class="text-[20px] font-bold text-ink-900 tracking-tight" x-text="tenantBranding && tenantBranding.app_name ? tenantBranding.app_name : 'PMO System'"></h1>
+                <h1 class="text-[20px] font-bold text-text tracking-tight" x-text="tenantBranding && tenantBranding.app_name ? tenantBranding.app_name : 'PMO System'"></h1>
             </div>
 
             <div class="surface rounded-3xl shadow-modal p-8 modal-enter border border-black/[0.06]">
-                <h2 class="text-[24px] font-bold text-ink-900 tracking-tight mb-1">Welcome back</h2>
-                <p class="text-[14px] text-ink-500 mb-7 font-normal">Sign in to your workspace to continue.</p>
+                <h2 class="text-[24px] font-bold text-text tracking-tight mb-1">Welcome back</h2>
+                <p class="text-[14px] text-muted mb-7 font-normal">Sign in to your workspace to continue.</p>
 
                 <!-- Reset token banner (from email link) -->
                 <div x-show="hasResetTokenFromUrl" x-cloak x-transition
@@ -79,19 +79,19 @@
 
                 <form @submit.prevent="login()" class="space-y-4">
                     <div>
-                        <label class="block text-[12px] font-medium text-ink-700 mb-1.5">Email</label>
+                        <label class="block text-[12px] font-medium text-text mb-1.5">Email</label>
                         <input x-model="loginForm.email" type="email" required
-                               class="input-premium w-full text-[14px] rounded-xl px-4 py-3 placeholder-ink-300 transition-all"
+                               class="input-premium w-full text-[14px] rounded-xl px-4 py-3 placeholder:text-faint transition-all"
                                placeholder="you@company.com">
                     </div>
                     <div>
-                        <label class="block text-[12px] font-medium text-ink-700 mb-1.5">Password</label>
+                        <label class="block text-[12px] font-medium text-text mb-1.5">Password</label>
                         <div class="relative">
                             <input x-model="loginForm.password" :type="showPassword ? 'text' : 'password'" required
-                                   class="input-premium w-full text-[14px] border rounded-xl px-4 py-3 pr-11 placeholder-ink-300 transition-all"
+                                   class="input-premium w-full text-[14px] border rounded-xl px-4 py-3 pr-11 placeholder:text-faint transition-all"
                                    placeholder="••••••••">
                             <button type="button" @click="showPassword = !showPassword"
-                                    class="absolute right-3 top-1/2 -translate-y-1/2 text-ink-400 hover:text-ink-700 transition-colors"
+                                    class="absolute right-3 top-1/2 -translate-y-1/2 text-faint hover:text-text transition-colors"
                                     :title="showPassword ? 'Hide password' : 'Show password'">
                                 <!-- Eye icon (show) -->
                                 <svg x-show="!showPassword" class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
@@ -106,7 +106,7 @@
                         </div>
                     </div>
                     <template x-if="loginError">
-                        <div class="text-[12px] text-rose-600 bg-rose-50 border border-rose-100 px-3 py-2.5 rounded-xl flex items-center gap-2" x-text="loginError"></div>
+                        <div class="text-[12px] text-tone-red bg-tone-red-bg border border-line px-3 py-2.5 rounded-xl flex items-center gap-2" x-text="loginError"></div>
                     </template>
                     <button type="submit" :disabled="loginLoading"
                             class="btn-primary w-full text-[14px] font-medium text-white px-4 py-3 rounded-xl transition-all disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center gap-2">

@@ -202,15 +202,15 @@ notifIcon(type) {
 
 notifColor(type) {
     const colors = {
-        approval_request: 'bg-blue-50 text-blue-600',
-        approval_approved: 'bg-emerald-50 text-emerald-600',
-        approval_rejected: 'bg-rose-50 text-rose-600',
-        task_due: 'bg-amber-50 text-amber-600',
-        task_overdue: 'bg-rose-50 text-rose-600',
-        release_advanced: 'bg-violet-50 text-violet-600',
-        item_sent_back: 'bg-orange-50 text-orange-600',
+        approval_request: 'bg-tone-blue-bg text-tone-blue',
+        approval_approved: 'bg-tone-green-bg text-tone-green',
+        approval_rejected: 'bg-tone-red-bg text-tone-red',
+        task_due: 'bg-tone-yellow-bg text-tone-yellow',
+        task_overdue: 'bg-tone-red-bg text-tone-red',
+        release_advanced: 'bg-tone-purple-bg text-accent',
+        item_sent_back: 'bg-tone-orange-bg text-tone-orange',
     };
-    return colors[type] || 'bg-ink-100 text-ink-600';
+    return colors[type] || 'bg-callout text-muted';
 },
 
 formatTimeAgo(dateStr) {
@@ -236,12 +236,12 @@ activityIcon(action) {
 
 activityColor(action) {
     const colors = {
-        created: 'text-emerald-500', updated: 'text-blue-500',
-        deleted: 'text-rose-500', advanced: 'text-violet-500',
-        approved: 'text-emerald-500', rejected: 'text-rose-500',
-        assigned: 'text-amber-500', sent_back: 'text-orange-500',
+        created: 'text-tone-green', updated: 'text-tone-blue',
+        deleted: 'text-tone-red', advanced: 'text-accent',
+        approved: 'text-tone-green', rejected: 'text-tone-red',
+        assigned: 'text-tone-yellow', sent_back: 'text-tone-orange',
     };
-    return colors[action] || 'text-ink-400';
+    return colors[action] || 'text-faint';
 },
 
 async loadProjectHealth(projectId) {
@@ -253,17 +253,17 @@ async loadProjectHealth(projectId) {
 },
 
 healthColor(score) {
-    if (score >= 80) return 'text-emerald-600 bg-emerald-50';
-    if (score >= 60) return 'text-amber-600 bg-amber-50';
-    if (score >= 40) return 'text-orange-600 bg-orange-50';
-    return 'text-rose-600 bg-rose-50';
+    if (score >= 80) return 'text-tone-green bg-tone-green-bg';
+    if (score >= 60) return 'text-tone-yellow bg-tone-yellow-bg';
+    if (score >= 40) return 'text-tone-orange bg-tone-orange-bg';
+    return 'text-tone-red bg-tone-red-bg';
 },
 
 healthBarColor(score) {
-    if (score >= 80) return 'bg-emerald-500';
-    if (score >= 60) return 'bg-amber-500';
-    if (score >= 40) return 'bg-orange-500';
-    return 'bg-rose-500';
+    if (score >= 80) return 'bg-fill-green';
+    if (score >= 60) return 'bg-fill-orange';
+    if (score >= 40) return 'bg-fill-orange';
+    return 'bg-fill-red';
 },
 
 exportBacklog(projectId) {

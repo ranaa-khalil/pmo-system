@@ -365,7 +365,7 @@ BASE = Path(__file__).resolve().parent.parent
 DRAWER = BASE / "app/templates/pmo/shell/copilot_drawer.html"
 COPILOT_JS = BASE / "app/static/js/app/domains/copilot.js"
 CORE_JS = BASE / "app/static/js/app/domains/core.js"
-TODAY_HTML = BASE / "app/templates/pmo/views/today.html"
+TODAY_HTML = BASE / "app/templates/pmo/views/home.html"
 PLANNING_JS = BASE / "app/static/js/app/domains/planning.js"
 
 
@@ -463,7 +463,7 @@ class TestSingleAskSurface:
         """The Today card keeps the deterministic shell + gains the ONE
         narrative call; loadTodayNarrative fires wherever the card renders."""
         today = self._read(TODAY_HTML)
-        assert "PMO Copilot Briefing" in today  # house brand pin holds
+        assert "Your briefing" in today  # redesign truth (screen 02 header)
         assert "todayNarrative" in today
         planning = self._read(PLANNING_JS)
         assert "loadTodayNarrative" in planning

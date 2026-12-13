@@ -284,10 +284,11 @@ def test_f9_advance_toast_announces_the_completed_move():
 
 
 def test_f10_no_teal_in_the_house_palette():
-    """The stake-desk Approve gradient ends violet (emerald stays semantic)."""
+    """Redesign truth: no teal anywhere; the Approve button is the accent token."""
     src = _read(PROJECT_DETAIL)
     assert "to-teal-600" not in src
-    assert "from-emerald-500 to-violet-600" in src
+    assert "bg-gradient" not in src
+    assert "bg-accent" in src
 
 
 # ── cache-bust consistency ───────────────────────────────────────────────

@@ -152,11 +152,11 @@ async deleteStakeholder(id) {
 
 raciColor(type) {
     return {
-        'R': 'bg-blue-100 text-blue-700',
-        'A': 'bg-emerald-100 text-emerald-700',
-        'C': 'bg-amber-100 text-amber-700',
-        'I': 'bg-ink-100 text-ink-500',
-    }[type] || 'bg-ink-100 text-ink-500';
+        'R': 'bg-tone-blue-bg text-tone-blue',
+        'A': 'bg-tone-green-bg text-tone-green',
+        'C': 'bg-tone-yellow-bg text-tone-yellow',
+        'I': 'bg-callout text-muted',
+    }[type] || 'bg-callout text-muted';
 },
 
 

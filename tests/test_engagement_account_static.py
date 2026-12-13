@@ -86,9 +86,9 @@ def test_engagement_status_chip_map_is_the_lifecycle():
     chip = re.search(r"engagementStatusChipClass\(status\) \{.*?\n\},", js, re.S)
     assert chip, "engagementStatusChipClass missing from engagements.js"
     body = chip.group(0)
-    assert "active: 'bg-emerald-50" in body
-    assert "paused: 'bg-amber-50" in body
-    assert "closed: 'bg-ink-100" in body
+    assert "active: 'bg-tone-green-bg" in body
+    assert "paused: 'bg-tone-yellow-bg" in body
+    assert "closed: 'bg-callout" in body
 
 
 def test_contract_value_renders_verbatim():
@@ -115,9 +115,9 @@ def test_health_chips_render_why_strings_non_empty_and_amber_for_warnings():
         assert f"engagementHealth[proj.id].why?.{key} || []).filter(c => c)" in src, \
             f"the {key} why chips must render non-empty strings only"
     # amber for warnings — the B2 conditions (pending gates / overdue / below target)
-    assert "engagementHealth[proj.id].pending_approvals > 0 ? 'bg-amber-50" in src
-    assert "engagementHealth[proj.id].overdue_tasks > 0 ? 'bg-amber-50" in src
-    assert "engagementHealth[proj.id].kpis_below_target > 0 ? 'bg-amber-50" in src
+    assert "engagementHealth[proj.id].pending_approvals > 0 ? 'bg-tone-yellow-bg" in src
+    assert "engagementHealth[proj.id].overdue_tasks > 0 ? 'bg-tone-yellow-bg" in src
+    assert "engagementHealth[proj.id].kpis_below_target > 0 ? 'bg-tone-yellow-bg" in src
     # gate aging renders next to the approval chips
     assert "engagementHealth[proj.id].gate_aging > 0" in src
 

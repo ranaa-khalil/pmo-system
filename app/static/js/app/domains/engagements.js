@@ -65,18 +65,18 @@ async loadEngagementProjectHealth(projectId) {
 // active = emerald, paused = amber, closed = ink.
 engagementStatusChipClass(status) {
     const map = {
-        active: 'bg-emerald-50 text-emerald-600',
-        paused: 'bg-amber-50 text-amber-600',
-        closed: 'bg-ink-100 text-ink-500',
+        active: 'bg-tone-green-bg text-tone-green',
+        paused: 'bg-tone-yellow-bg text-tone-yellow',
+        closed: 'bg-callout text-muted',
     };
     return map[status] || map.closed;
 },
 
 engagementStatusDotClass(status) {
     const map = {
-        active: 'bg-emerald-400',
-        paused: 'bg-amber-400',
-        closed: 'bg-ink-300',
+        active: 'bg-fill-green',
+        paused: 'bg-fill-orange',
+        closed: 'bg-tone-gray-bg',
     };
     return map[status] || map.closed;
 },

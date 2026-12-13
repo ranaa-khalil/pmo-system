@@ -318,15 +318,14 @@ get backlogByEpic() {
 
 // Avatar colors based on name
 avatarColor(name) {
-    // Identity family only: indigo→violet shades + rose/amber accents —
-    // no blue/cyan/teal (the house palette bans them as identity colors).
+    // Handoff tone pairs (bg-tone-X-bg + text-tone-X), dark-aware.
     const colors = [
-        'bg-gradient-to-br from-violet-400 to-purple-500',
-        'bg-gradient-to-br from-indigo-400 to-violet-500',
-        'bg-gradient-to-br from-rose-400 to-rose-500',
-        'bg-gradient-to-br from-amber-400 to-amber-500',
-        'bg-gradient-to-br from-fuchsia-400 to-violet-500',
-        'bg-gradient-to-br from-violet-300 to-indigo-400',
+        'bg-tone-purple-bg text-tone-purple',
+        'bg-tone-blue-bg text-tone-blue',
+        'bg-tone-red-bg text-tone-red',
+        'bg-tone-yellow-bg text-tone-yellow',
+        'bg-tone-pink-bg text-tone-pink',
+        'bg-tone-green-bg text-tone-green',
     ];
     const hash = name.charCodeAt(0) % colors.length;
     return colors[hash];
@@ -1459,16 +1458,16 @@ canAdvanceItem(phase) {
 phaseDotColor(phase) {
     // Cosmetic lane dot — Software lanes keep today's colors, every other
     // phase the neutral dot (colors never gate behavior).
-    return { Development: 'bg-brand-500', Testing: 'bg-amber-400', 'Ready for UAT': 'bg-emerald-400', 'Off-rail': 'bg-ink-300' }[phase] || 'bg-violet-300';
+    return { Development: 'bg-fill-blue', Testing: 'bg-fill-orange', 'Ready for UAT': 'bg-fill-green', 'Off-rail': 'bg-tone-gray-bg' }[phase] || 'bg-tone-purple-bg';
 },
 
 priorityColor(priority) {
     return {
-        'Critical': 'bg-rose-50 text-rose-700',
-        'High': 'bg-amber-50 text-amber-700',
-        'Medium': 'bg-violet-50 text-violet-700',
-        'Low': 'bg-ink-100 text-ink-600',
-    }[priority] || 'bg-ink-100 text-ink-600';
+        'Critical': 'bg-tone-red-bg text-tone-red',
+        'High': 'bg-tone-yellow-bg text-tone-yellow',
+        'Medium': 'bg-tone-purple-bg text-accent',
+        'Low': 'bg-callout text-muted',
+    }[priority] || 'bg-callout text-muted';
 },
 
 };

@@ -328,7 +328,7 @@
                                 </template>
                                 <!-- Actual bar (Timeline P2): baseline-vs-actual, machine-stamped -->
                                 <template x-if="ganttActualBar(it)">
-                                    <div class="absolute h-2 top-8 rounded-sm bg-ink-600 pointer-events-none"
+                                    <div class="absolute h-2 top-8 rounded-sm bg-faint pointer-events-none"
                                          :style="'left: ' + ganttActualBar(it).left + 'px; width: ' + ganttActualBar(it).width + 'px'"
                                          :title="'Actual: ' + it.actual_start_date + ' → ' + (it.actual_end_date || 'open')"></div>
                                 </template>
@@ -350,7 +350,7 @@
                     <span class="text-[10px] text-muted">Scheduled</span>
                 </div>
                 <div class="flex items-center gap-1.5">
-                    <div class="w-4 h-2 rounded-sm bg-ink-600"></div>
+                    <div class="w-4 h-2 rounded-sm bg-faint"></div>
                     <span class="text-[10px] text-muted">Actual</span>
                 </div>
                 <div class="flex items-center gap-1.5">
@@ -374,7 +374,7 @@
                     <template x-for="it in section.items" :key="it.id">
                         <button @click="openWorkItem(it)"
                                 class="w-full text-left surface rounded-xl border px-4 py-3 flex items-center gap-3 transition-all hover:bg-hover"
-                                :class="it.blocked ? 'border-amber-200' : it.overdue ? 'border-line' : 'border-line'"
+                                :class="it.blocked ? 'border-line' : it.overdue ? 'border-line' : 'border-line'"
                                 style="border-left-width: 3px;"
                                 :style="it.blocked ? 'border-left-color: #f59e0b' : it.overdue ? 'border-left-color: #f43f5e' : 'border-left-color: #d4d4d8'">
                             <span class="text-[11px] font-mono text-faint shrink-0" x-text="'#' + it.id"></span>

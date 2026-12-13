@@ -265,9 +265,10 @@ def list_all_reports(
     entries = tenant_scoped(db, ArtifactChain, current_tenant.id).filter(
         ArtifactChain.entity_type == "report",
     ).order_by(ArtifactChain.seq.desc()).limit(50).all()
-    project_names = dict(
-        db.query(Project.id, Project.name).filter(Project.tenant_id == current_tenant.id).all()
-    )
+    project_names = {
+        p.id: p.name
+        for p in tenant_scoped(db, Project, current_tenant.id).with_entities(Project.id, Project.name).all()
+    }
     return [
         {
             "id": e.id,

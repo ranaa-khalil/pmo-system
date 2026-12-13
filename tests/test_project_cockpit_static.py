@@ -409,11 +409,13 @@ def test_c2_backlog_rail_lives_on_the_work_board_only():
 
 
 def test_cockpit_uses_the_house_palette_only():
-    """Chips-not-tabs, Tailwind literal strings, the indigo→violet light tokens."""
+    """Redesign truth: chips-not-tabs, token vocabulary only (no old ink/amber)."""
     section = _cockpit_section(_read(PROJECT_DETAIL))
-    for cls in ("surface", "rounded-2xl", "border-ink-200/60", "text-ink-800",
-                "bg-amber-50", "bg-ink-100", "text-ink-500", "rounded-full"):
-        assert cls in section, f"house class {cls} missing"
+    for cls in ("surface", "rounded-2xl", "border-line", "text-text",
+                "bg-tone-yellow-bg", "bg-callout", "text-muted", "rounded-full"):
+        assert cls in section, f"token class {cls} missing"
+    for old_cls in ("border-ink-", "text-ink-", "bg-ink-", "bg-amber-", "text-amber-"):
+        assert old_cls not in section, f"old palette class {old_cls} must be gone"
     assert "tab-active" not in section, "the cockpit uses cards, not tabs"
 
 
@@ -543,8 +545,8 @@ def test_ux_sweep_dashboard_rows_and_stat_cards():
     """UX sweep P1: dashboard approval rows opened the PROJECT (Today's
     identical rows open the approval detail — one entity, two behaviors);
     stat cards routed to the wrong surfaces."""
-    dash = (REPO / "app/templates/pmo/views/dashboard.html").read_text(encoding="utf-8")
-    assert 'openApproval({ id: apv.id })' in dash, "dashboard approval rows open the approval detail"
+    dash = (REPO / "app/templates/pmo/views/home.html").read_text(encoding="utf-8")
+    assert 'openWorkItemFromToday(row)' in dash, "Home needs-you rows open via the Today flow"
     planning = _read(PLANNING_JS)
     assert "route: 'work'" in planning, "Backlog Items stat card routes to Work"
     # the Today-row jump records its origin (the stranded-flow class)
@@ -560,10 +562,11 @@ def test_ux_sweep_no_kpi_chips_open_the_item():
 
 
 def test_ux_sweep_palette_is_identity_family_only():
-    """UX sweep: blue/orange/teal accents swapped to indigo→violet + semantic."""
-    for name in ("decisions.html", "tasks.html", "dashboard.html", "admin_tenant_detail.html", "portal.html"):
+    """Redesign truth: token vocabulary only — no Tailwind-default blue/teal,
+    no old ink/amber classes. Orange exists as a semantic fill (bg-fill-orange)."""
+    for name in ("decisions.html", "tasks.html", "home.html", "admin_tenant_detail.html", "portal.html"):
         src = (REPO / f"app/templates/pmo/views/{name}").read_text(encoding="utf-8")
-        for banned in ("bg-blue-", "text-blue-", "from-blue-", "to-teal-", "orange-"):
+        for banned in ("bg-blue-", "text-blue-", "from-blue-", "to-teal-", "text-ink-", "bg-ink-", "text-amber-", "bg-amber-"):
             assert banned not in src, f"{name} still uses {banned}"
 
 

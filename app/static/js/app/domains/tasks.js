@@ -391,26 +391,26 @@ async loadTagPool() {
 },
 tagChipClass(color) {
     const map = {
-        indigo: 'bg-indigo-50 text-indigo-700 border-indigo-200',
-        violet: 'bg-violet-50 text-violet-700 border-violet-200',
-        blue: 'bg-blue-50 text-blue-700 border-blue-200',
-        emerald: 'bg-emerald-50 text-emerald-700 border-emerald-200',
-        amber: 'bg-amber-50 text-amber-700 border-amber-200',
-        rose: 'bg-rose-50 text-rose-700 border-rose-200',
-        slate: 'bg-slate-100 text-slate-600 border-slate-200',
+        indigo: 'bg-tone-blue-bg text-accent border-line',
+        violet: 'bg-tone-purple-bg text-accent border-line',
+        blue: 'bg-tone-blue-bg text-tone-blue border-line',
+        emerald: 'bg-tone-green-bg text-tone-green border-line',
+        amber: 'bg-tone-yellow-bg text-tone-yellow border-line',
+        rose: 'bg-tone-red-bg text-tone-red border-line',
+        slate: 'bg-tone-gray-bg text-tone-gray border-line',
     };
     return map[color] || map.indigo;
 },
 tagDotClass(color) {
-    const map = {
-        indigo: 'bg-indigo-400',
-        violet: 'bg-violet-400',
-        blue: 'bg-blue-400',
-        emerald: 'bg-emerald-400',
-        amber: 'bg-amber-400',
-        rose: 'bg-rose-400',
-        slate: 'bg-slate-400',
-    };
+        const map = {
+            indigo: 'bg-fill-blue',
+            violet: 'bg-fill-purple',
+            blue: 'bg-fill-blue',
+            emerald: 'bg-fill-green',
+            amber: 'bg-fill-orange',
+            rose: 'bg-fill-red',
+            slate: 'bg-tone-gray-bg',
+        };
     return map[color] || map.indigo;
 },
 async attachTagToTask(tag) {

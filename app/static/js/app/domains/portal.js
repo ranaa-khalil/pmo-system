@@ -133,10 +133,10 @@ portalLogout() {
 },
 
 portalStatusColor(status) {
-    if (status === 'Active') return 'bg-emerald-50 text-emerald-600';
-    if (status === 'On Hold') return 'bg-amber-50 text-amber-600';
-    if (status === 'Released') return 'bg-emerald-50 text-emerald-600';
-    return 'bg-ink-100 text-ink-500';
+    if (status === 'Active') return 'bg-tone-green-bg text-tone-green';
+    if (status === 'On Hold') return 'bg-tone-yellow-bg text-tone-yellow';
+    if (status === 'Released') return 'bg-tone-green-bg text-tone-green';
+    return 'bg-callout text-muted';
 },
 
 portalPhasePct(release) {

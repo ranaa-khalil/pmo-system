@@ -92,8 +92,8 @@ def test_why_chips_use_the_small_chip_palette():
     src = _read(PROJECT_DETAIL)
     bar = _verdict_bar(src)
     assert "text-[11px]" in bar
-    assert "bg-amber-50 text-amber-700" in bar, "warning chips must be amber"
-    assert "bg-ink-100 text-ink-500" in bar, "neutral chips must be ink"
+    assert "bg-tone-yellow-bg text-tone-yellow" in bar, "warning chips use the yellow tone"
+    assert "bg-callout text-muted" in bar, "neutral chips use the token vocabulary"
     assert bar.count("rounded-full") >= 4
     assert "projectVerdictChips" in bar, "the bar renders the getter's chips"
 

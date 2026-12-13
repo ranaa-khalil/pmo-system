@@ -324,7 +324,7 @@ def test_infra_subtabs_are_filter_chips():
     for label in ("Overview", "Assets", "Secrets", "Environments", "Services", "Databases"):
         assert f"label: '{label}'" in src, f"chip {label} missing"
     # the one segmented-control style (the Work view's mode chips)
-    assert "bg-gradient-to-r from-indigo-500 to-violet-500 text-white shadow-sm" in src
+    assert "bg-accent text-white shadow-sm" in src
     # the old tab-active sub-tab bar is gone
     assert "infraSubTab='overview' ? 'tab-active" not in src
     # the panels keep their state machine
@@ -364,7 +364,7 @@ def test_the_integrated_capture_paths_still_stand():
     drawer, the FAB) — untouched files, verified from the project page's side."""
     for rel, needle in (
         ("app/templates/pmo/views/work.html", "components/capture_box.html"),
-        ("app/templates/pmo/views/today.html", "components/capture_box.html"),
+        ("app/templates/pmo/views/home.html", "components/capture_box.html"),
         ("app/templates/pmo/modals/fab.html", "components/capture_box.html"),
         ("app/templates/components/item_drawer.html", "components/capture_box.html"),
     ):

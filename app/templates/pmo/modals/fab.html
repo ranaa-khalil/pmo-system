@@ -17,9 +17,9 @@ x-init="init()">
          x-transition:leave="transition ease-in duration-150"
          x-transition:leave-start="opacity-100 scale-100"
          x-transition:leave-end="opacity-0 scale-90"
-         class="absolute bottom-16 right-0 w-72 surface rounded-2xl shadow-modal border border-ink-200/60 p-3"
+         class="absolute bottom-16 right-0 w-72 surface rounded-2xl shadow-modal border border-line p-3"
          @click.away="showPopup = false">
-        <div class="text-[11px] font-bold text-ink-400 uppercase tracking-wider mb-2 px-1">Capture</div>
+        <div class="text-[11px] font-bold text-faint uppercase tracking-wider mb-2 px-1">Capture</div>
         <!-- The shared capture box (Slice 3b): one line → the ONE intake call → -->
         <!-- amber Confirm. Drag + persisted position + copilot zone untouched. -->
         {% with box_id = 'fab-capture' %}{% include 'components/capture_box.html' %}{% endwith %}

@@ -149,13 +149,13 @@ async loadItemTypes() {
 },
 itemTypeColor(key) {
     const classes = {
-        blue: 'bg-blue-50 text-blue-600', rose: 'bg-rose-50 text-rose-600',
-        amber: 'bg-amber-50 text-amber-600', violet: 'bg-violet-50 text-violet-600',
-        ink: 'bg-ink-100 text-ink-500', emerald: 'bg-emerald-50 text-emerald-600',
-        indigo: 'bg-indigo-50 text-indigo-600',
+        blue: 'bg-tone-blue-bg text-tone-blue', rose: 'bg-tone-red-bg text-tone-red',
+        amber: 'bg-tone-yellow-bg text-tone-yellow', violet: 'bg-tone-purple-bg text-accent',
+        ink: 'bg-callout text-muted', emerald: 'bg-tone-green-bg text-tone-green',
+        indigo: 'bg-tone-blue-bg text-accent',
     };
     const t = (this.itemTypes || []).find(x => x.key === key);
-    return (t && classes[t.color]) || 'bg-ink-100 text-ink-500';
+    return (t && classes[t.color]) || 'bg-callout text-muted';
 },
 async saveItemType() {
     if (!this.itemTypeForm.key.trim() || !this.itemTypeForm.label.trim()) {
@@ -424,7 +424,7 @@ workStepperFill(idx) {
     const cur = phases.indexOf(this.workCurrentPhase());
     if (idx < cur) return 'bg-brand-500';
     if (idx === cur) return 'bg-white border-2 border-accent-600 shadow-sm';
-    return 'bg-ink-200';
+    return 'bg-callout';
 },
 workAdvanceLabel() {
     const phases = this.itemPhases || [];
@@ -967,10 +967,10 @@ get pageTitle() {
 get stats() {
     const ds = this.dashStats || {};
     return [
-        { label: 'Total Clients', value: ds.clients ?? this.clients.length, route: 'clients', icon: '<svg fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M17 20h5v-2a3 3 0 00-5.356-1.857M17 20H7m10 0v-2c0-.656-.126-1.283-.356-1.857M7 20H2v-2a3 3 0 015.356-1.857M7 20v-2c0-.656.126-1.283.356-1.857m0 0a5.002 5.002 0 019.288 0M15 7a3 3 0 11-6 0 3 3 0 016 0z"/></svg>', bg: 'bg-brand-50', color: 'text-brand-600', glow: 'bg-brand-300', trend: 'New', trendColor: 'text-emerald-600' },
-        { label: 'Active Projects', value: ds.projects ?? this.projects.length, route: 'projects', icon: '<svg fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M3 7v10a2 2 0 002 2h14a2 2 0 002-2V9a2 2 0 00-2-2H5a2 2 0 00-2-2z"/></svg>', bg: 'bg-emerald-50', color: 'text-emerald-600', glow: 'bg-emerald-300' },
-        { label: 'Backlog Items', value: ds.backlog_items ?? 0, route: 'work', icon: '<svg fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2m-6 9l2 2 4-4"/></svg>', bg: 'bg-amber-50', color: 'text-amber-600', glow: 'bg-amber-300' },
-        { label: 'Pending Approvals', value: ds.pending_approvals ?? 0, route: 'today', icon: '<svg fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M9 12l2 2 4-4m5.618-4.016A11.955 11.955 0 0112 2.944a11.955 11.955 0 01-8.618 3.04A12.02 12.02 0 003 9c0 5.591 3.824 10.29 9 11.622 5.176-1.332 9-6.03 9-11.622 0-1.042-.133-2.052-.382-3.016z"/></svg>', bg: 'bg-rose-50', color: 'text-rose-600', glow: 'bg-rose-300' },
+        { label: 'Total Clients', value: ds.clients ?? this.clients.length, route: 'clients', icon: '<svg fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M17 20h5v-2a3 3 0 00-5.356-1.857M17 20H7m10 0v-2c0-.656-.126-1.283-.356-1.857M7 20H2v-2a3 3 0 015.356-1.857M7 20v-2c0-.656.126-1.283.356-1.857m0 0a5.002 5.002 0 019.288 0M15 7a3 3 0 11-6 0 3 3 0 016 0z"/></svg>', bg: 'bg-brand-50', color: 'text-brand-600', glow: 'bg-brand-300', trend: 'New', trendColor: 'text-tone-green' },
+        { label: 'Active Projects', value: ds.projects ?? this.projects.length, route: 'projects', icon: '<svg fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M3 7v10a2 2 0 002 2h14a2 2 0 002-2V9a2 2 0 00-2-2H5a2 2 0 00-2-2z"/></svg>', bg: 'bg-tone-green-bg', color: 'text-tone-green', glow: 'bg-fill-green' },
+        { label: 'Backlog Items', value: ds.backlog_items ?? 0, route: 'work', icon: '<svg fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2m-6 9l2 2 4-4"/></svg>', bg: 'bg-tone-yellow-bg', color: 'text-tone-yellow', glow: 'bg-fill-orange' },
+        { label: 'Pending Approvals', value: ds.pending_approvals ?? 0, route: 'today', icon: '<svg fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M9 12l2 2 4-4m5.618-4.016A11.955 11.955 0 0112 2.944a11.955 11.955 0 01-8.618 3.04A12.02 12.02 0 003 9c0 5.591 3.824 10.29 9 11.622 5.176-1.332 9-6.03 9-11.622 0-1.042-.133-2.052-.382-3.016z"/></svg>', bg: 'bg-tone-red-bg', color: 'text-tone-red', glow: 'bg-fill-red' },
     ];
 },
 
@@ -1757,11 +1757,11 @@ async deleteKPI(id) {
 
 milestoneStatusColor(status) {
     return {
-        'On Track': 'bg-emerald-50 text-emerald-700',
-        'At Risk': 'bg-amber-50 text-amber-700',
-        'Delayed': 'bg-rose-50 text-rose-700',
-        'Completed': 'bg-ink-100 text-ink-600',
-    }[status] || 'bg-ink-100 text-ink-600';
+        'On Track': 'bg-tone-green-bg text-tone-green',
+        'At Risk': 'bg-tone-yellow-bg text-tone-yellow',
+        'Delayed': 'bg-tone-red-bg text-tone-red',
+        'Completed': 'bg-callout text-muted',
+    }[status] || 'bg-callout text-muted';
 },
 
 async loadTime() {

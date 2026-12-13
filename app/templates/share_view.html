@@ -8,46 +8,46 @@
     <script nonce="{{ csp_nonce }}" src="/static/js/app/tailwind-config.js"></script>
     <style>[x-cloak]{display:none!important}</style>
 </head>
-<body class="bg-ink-50 min-h-screen">
+<body class="bg-callout min-h-screen">
     <div class="max-w-4xl mx-auto px-4 py-10">
         <!-- Header -->
         <div class="flex items-center justify-between mb-6">
             <div>
                 <div class="flex items-center gap-2 text-[13px]">
-                    <span class="text-ink-400 font-medium">PMO System</span>
-                    <span class="text-ink-300">›</span>
-                    <span class="text-ink-700 font-semibold">Shared view</span>
+                    <span class="text-faint font-medium">PMO System</span>
+                    <span class="text-faint">›</span>
+                    <span class="text-text font-semibold">Shared view</span>
                 </div>
-                <h1 class="text-[22px] font-bold text-ink-900 tracking-tight mt-1" id="title">Shared view</h1>
+                <h1 class="text-[22px] font-bold text-text tracking-tight mt-1" id="title">Shared view</h1>
             </div>
-            <span id="generated" class="text-[11px] text-ink-400"></span>
+            <span id="generated" class="text-[11px] text-faint"></span>
         </div>
 
         <!-- Error state -->
-        <div id="error" class="hidden bg-rose-50 border border-rose-200 rounded-2xl p-6 text-center">
-            <p class="text-[15px] font-semibold text-rose-700" id="error-title">Link not available</p>
-            <p class="text-[13px] text-rose-500 mt-1" id="error-body"></p>
+        <div id="error" class="hidden bg-tone-red-bg border border-line rounded-2xl p-6 text-center">
+            <p class="text-[15px] font-semibold text-tone-red" id="error-title">Link not available</p>
+            <p class="text-[13px] text-tone-red mt-1" id="error-body"></p>
         </div>
 
         <!-- Loading -->
-        <div id="loading" class="bg-white border border-ink-200/60 rounded-2xl p-10 text-center">
-            <p class="text-[13px] text-ink-400">Loading shared view…</p>
+        <div id="loading" class="bg-white border border-line rounded-2xl p-10 text-center">
+            <p class="text-[13px] text-faint">Loading shared view…</p>
         </div>
 
         <!-- Password form -->
-        <div id="pw-card" class="hidden bg-white border border-ink-200/60 rounded-2xl p-6 max-w-sm mx-auto">
-            <h2 class="text-[14px] font-semibold text-ink-800 mb-1">This view is protected</h2>
-            <p class="text-[12px] text-ink-400 mb-4">Enter the password you were given.</p>
+        <div id="pw-card" class="hidden bg-white border border-line rounded-2xl p-6 max-w-sm mx-auto">
+            <h2 class="text-[14px] font-semibold text-text mb-1">This view is protected</h2>
+            <p class="text-[12px] text-faint mb-4">Enter the password you were given.</p>
             <input id="pw" type="password" placeholder="Password"
-                   class="w-full px-3.5 py-2.5 rounded-xl border border-ink-200 text-[14px] outline-none focus:ring-2 focus:ring-brand-400 focus:border-brand-400">
-            <p id="pw-error" class="hidden text-[12px] text-rose-600 mt-2"></p>
+                   class="w-full px-3.5 py-2.5 rounded-xl border border-line text-[14px] outline-none focus:ring-2 focus:ring-brand-400 focus:border-brand-400">
+            <p id="pw-error" class="hidden text-[12px] text-tone-red mt-2"></p>
             <button id="pw-btn" class="w-full mt-3 px-4 py-2.5 rounded-xl bg-brand-600 text-white text-[13px] font-semibold hover:bg-brand-700 transition-colors">View</button>
         </div>
 
         <!-- Content -->
         <div id="content" class="hidden space-y-5">
             <div id="body"></div>
-            <p class="text-[11px] text-ink-300 text-center pt-2">Read-only view shared from PMO System</p>
+            <p class="text-[11px] text-faint text-center pt-2">Read-only view shared from PMO System</p>
         </div>
     </div>
 
@@ -90,8 +90,8 @@
     }
 
     function progressColor(p) {
-        if (p >= 80) return 'bg-emerald-500';
-        if (p >= 40) return 'bg-amber-500';
+        if (p >= 80) return 'bg-fill-green';
+        if (p >= 40) return 'bg-fill-orange';
         return 'bg-brand-500';
     }
 
@@ -111,72 +111,72 @@
         $('body').innerHTML = `
             <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
                 ${data.projects.map(p => `
-                    <div class="bg-white border border-ink-200/60 rounded-2xl p-5">
+                    <div class="bg-white border border-line rounded-2xl p-5">
                         <div class="flex items-center justify-between">
-                            <span class="text-[14px] font-semibold text-ink-800">${p.name}</span>
-                            <span class="text-[10px] font-bold px-2 py-0.5 rounded-full uppercase bg-ink-100 text-ink-500">${p.status}</span>
+                            <span class="text-[14px] font-semibold text-text">${p.name}</span>
+                            <span class="text-[10px] font-bold px-2 py-0.5 rounded-full uppercase bg-callout text-muted">${p.status}</span>
                         </div>
-                        <div class="mt-3 h-2 rounded-full bg-ink-100 overflow-hidden">
+                        <div class="mt-3 h-2 rounded-full bg-callout overflow-hidden">
                             <div class="h-full rounded-full ${progressColor(p.progress)}" style="width:${p.progress}%"></div>
                         </div>
-                        <div class="mt-2 flex items-center justify-between text-[11px] text-ink-400">
+                        <div class="mt-2 flex items-center justify-between text-[11px] text-faint">
                             <span>${p.done_items}/${p.total_items} items done</span>
-                            <span class="font-semibold text-ink-600">${p.progress}%</span>
+                            <span class="font-semibold text-muted">${p.progress}%</span>
                         </div>
                     </div>`).join('')}
             </div>
             ${data.releases.length ? `
-            <div class="bg-white border border-ink-200/60 rounded-2xl p-5">
-                <h2 class="text-[12px] font-semibold text-ink-500 uppercase tracking-wide mb-3">Recent releases</h2>
+            <div class="bg-white border border-line rounded-2xl p-5">
+                <h2 class="text-[12px] font-semibold text-muted uppercase tracking-wide mb-3">Recent releases</h2>
                 <div class="space-y-2">${data.releases.map(r => `
-                    <div class="flex items-center justify-between px-3.5 py-2.5 rounded-xl border border-ink-100">
-                        <span class="text-[13px] font-medium text-ink-800">${r.version} — ${r.name}</span>
-                        <span class="text-[10px] font-bold px-2 py-0.5 rounded-full uppercase bg-ink-100 text-ink-500">${r.status}</span>
+                    <div class="flex items-center justify-between px-3.5 py-2.5 rounded-xl border border-line">
+                        <span class="text-[13px] font-medium text-text">${r.version} — ${r.name}</span>
+                        <span class="text-[10px] font-bold px-2 py-0.5 rounded-full uppercase bg-callout text-muted">${r.status}</span>
                     </div>`).join('')}</div>
             </div>` : ''}
             ${data.activity.length ? `
-            <div class="bg-white border border-ink-200/60 rounded-2xl p-5">
-                <h2 class="text-[12px] font-semibold text-ink-500 uppercase tracking-wide mb-3">Recent activity</h2>
+            <div class="bg-white border border-line rounded-2xl p-5">
+                <h2 class="text-[12px] font-semibold text-muted uppercase tracking-wide mb-3">Recent activity</h2>
                 <div class="space-y-1.5">${data.activity.map(a => `
-                    <div class="text-[12px] text-ink-600 px-3 py-1.5 rounded-lg bg-ink-50">${a.summary}</div>`).join('')}</div>
+                    <div class="text-[12px] text-muted px-3 py-1.5 rounded-lg bg-callout">${a.summary}</div>`).join('')}</div>
             </div>` : ''}`;
     }
 
     function renderProject(data) {
         const statusChips = Object.entries(data.backlog.by_status).map(([s, n]) =>
-            `<span class="px-2 py-0.5 rounded-full bg-ink-100 text-ink-600 text-[11px] font-medium">${s}: ${n}</span>`).join(' ');
+            `<span class="px-2 py-0.5 rounded-full bg-callout text-muted text-[11px] font-medium">${s}: ${n}</span>`).join(' ');
         $('body').innerHTML = `
-            <div class="bg-white border border-ink-200/60 rounded-2xl p-5">
+            <div class="bg-white border border-line rounded-2xl p-5">
                 <div class="flex items-center justify-between">
-                    <span class="text-[14px] font-semibold text-ink-800">${data.project.name}</span>
-                    <span class="text-[10px] font-bold px-2 py-0.5 rounded-full uppercase bg-ink-100 text-ink-500">${data.project.status}</span>
+                    <span class="text-[14px] font-semibold text-text">${data.project.name}</span>
+                    <span class="text-[10px] font-bold px-2 py-0.5 rounded-full uppercase bg-callout text-muted">${data.project.status}</span>
                 </div>
-                ${data.project.description ? `<p class="text-[13px] text-ink-500 mt-2">${data.project.description}</p>` : ''}
-                <div class="mt-4 h-2 rounded-full bg-ink-100 overflow-hidden">
+                ${data.project.description ? `<p class="text-[13px] text-muted mt-2">${data.project.description}</p>` : ''}
+                <div class="mt-4 h-2 rounded-full bg-callout overflow-hidden">
                     <div class="h-full rounded-full ${progressColor(data.backlog.progress)}" style="width:${data.backlog.progress}%"></div>
                 </div>
-                <div class="mt-2 flex items-center justify-between text-[11px] text-ink-400">
+                <div class="mt-2 flex items-center justify-between text-[11px] text-faint">
                     <span>${data.backlog.total} items</span>
-                    <span class="font-semibold text-ink-600">${data.backlog.progress}% done</span>
+                    <span class="font-semibold text-muted">${data.backlog.progress}% done</span>
                 </div>
                 <div class="mt-3 flex flex-wrap gap-1.5">${statusChips}</div>
             </div>
             ${data.milestones.length ? `
-            <div class="bg-white border border-ink-200/60 rounded-2xl p-5">
-                <h2 class="text-[12px] font-semibold text-ink-500 uppercase tracking-wide mb-3">Milestones</h2>
+            <div class="bg-white border border-line rounded-2xl p-5">
+                <h2 class="text-[12px] font-semibold text-muted uppercase tracking-wide mb-3">Milestones</h2>
                 <div class="space-y-2">${data.milestones.map(m => `
-                    <div class="flex items-center justify-between px-3.5 py-2.5 rounded-xl border border-ink-100">
-                        <span class="text-[13px] font-medium text-ink-800">${m.title}</span>
-                        <span class="text-[11px] text-ink-400">${m.target_date || ''} · ${m.status}</span>
+                    <div class="flex items-center justify-between px-3.5 py-2.5 rounded-xl border border-line">
+                        <span class="text-[13px] font-medium text-text">${m.title}</span>
+                        <span class="text-[11px] text-faint">${m.target_date || ''} · ${m.status}</span>
                     </div>`).join('')}</div>
             </div>` : ''}
             ${data.releases.length ? `
-            <div class="bg-white border border-ink-200/60 rounded-2xl p-5">
-                <h2 class="text-[12px] font-semibold text-ink-500 uppercase tracking-wide mb-3">Releases</h2>
+            <div class="bg-white border border-line rounded-2xl p-5">
+                <h2 class="text-[12px] font-semibold text-muted uppercase tracking-wide mb-3">Releases</h2>
                 <div class="space-y-2">${data.releases.map(r => `
-                    <div class="flex items-center justify-between px-3.5 py-2.5 rounded-xl border border-ink-100">
-                        <span class="text-[13px] font-medium text-ink-800">${r.version} — ${r.name}</span>
-                        <span class="text-[10px] font-bold px-2 py-0.5 rounded-full uppercase bg-ink-100 text-ink-500">${r.status}</span>
+                    <div class="flex items-center justify-between px-3.5 py-2.5 rounded-xl border border-line">
+                        <span class="text-[13px] font-medium text-text">${r.version} — ${r.name}</span>
+                        <span class="text-[10px] font-bold px-2 py-0.5 rounded-full uppercase bg-callout text-muted">${r.status}</span>
                     </div>`).join('')}</div>
             </div>` : ''}`;
     }

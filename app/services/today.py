@@ -75,6 +75,7 @@ def build_today(db: Session, tenant, user) -> dict:
         )
         .all()
     )
+    self_approval = None
     for _step, req in pending_steps:
         rows.append({
             "kind": "approval",
@@ -87,6 +88,9 @@ def build_today(db: Session, tenant, user) -> dict:
             "waiting_days": _days_since(req.created_at),
             "role": _step.role_name or "",
         })
+        # Separation of duties: the requester approves their own work (screen 02 hint)
+        if self_approval is None and req.requested_by == user.id:
+            self_approval = {"project_id": req.project_id, "project": names.get(req.project_id, "")}
 
     if project_ids:
         items = db.query(BacklogItem).filter(BacklogItem.project_id.in_(project_ids)).all()
@@ -135,6 +139,7 @@ def build_today(db: Session, tenant, user) -> dict:
         "total_needs_you": len(rows),
         "counts": counts,
         "briefing": briefing,
+        "self_approval": self_approval,
     }
 
 

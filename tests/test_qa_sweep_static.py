@@ -186,13 +186,14 @@ def test_f2_work_board_container_has_the_x_effect():
 
 
 def test_f3_modals_included_outside_the_route_scoped_views():
-    """index.html includes the modals next to the ONE item drawer."""
+    """index.html includes the modals next to the ONE item drawer; the
+    Quick-Add FAB is retired (the redesign has no floating chrome)."""
     src = _read(INDEX_HTML)
     assert "{% include 'components/approval_modals.html' %}" in src
     drawer_i = src.index("{% include 'components/item_drawer.html' %}")
     modals_i = src.index("{% include 'components/approval_modals.html' %}")
-    fab_i = src.index("{% include 'pmo/modals/fab.html' %}")
-    assert drawer_i < modals_i < fab_i, "modals must sit at index level, by the drawer"
+    assert drawer_i < modals_i, "modals must sit at index level, by the drawer"
+    assert "{% include 'pmo/modals/fab.html' %}" not in src, "the FAB is retired (screen 05)"
 
 
 def test_f3_both_modals_live_in_the_new_component():

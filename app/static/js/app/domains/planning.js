@@ -947,8 +947,8 @@ initialTone(name) {
 // the closest existing signal — pending approvals from the dashboard burst;
 // the full "approvals + blockers + overdue" merge lands with the Home view.
 get homeNeedsCount() {
-    const ds = this.dashStats || {};
-    return ds.pending_approvals ?? 0;
+    const rows = (this.today && this.today.needs_you) || [];
+    return (this.today && this.today.total_needs_you) ?? rows.length;
 },
 
 openProfileFromMenu() {

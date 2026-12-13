@@ -67,6 +67,7 @@
         </select>
 
         <input x-model="workSearch" class="input-premium text-[12px] rounded-xl px-3 py-2 w-44" placeholder="Search work…">
+        <span class="text-[11px] tabular-nums text-faint" x-text="workItems.length + ' items'"></span>
 
         <!-- Tags ▾ — the cross-tagging pool; chips on cards read the payload's tags[] -->
         <div class="relative" @click.away="workTagsOpen = false">
@@ -91,48 +92,20 @@
             </div>
         </div>
 
-        <!-- Group-by ▾ — changes what a board drag means (move / assign / regroup) -->
-        <div class="relative" @click.away="workGroupByOpen = false">
-            <button @click="workGroupByOpen = !workGroupByOpen"
-                    class="px-3 py-1.5 rounded-lg text-[11px] font-medium border transition-all flex items-center gap-1"
-                    :class="workGroupBy !== 'phase' ? 'text-accent bg-callout border-line' : 'bg-tone-gray-bg text-muted border-transparent hover:bg-hover'">
-                <span>Group by</span>
-                <span class="font-semibold capitalize" x-text="workGroupBy"></span>
-            </button>
-            <div x-show="workGroupByOpen" x-cloak class="absolute left-0 top-full mt-1 w-40 bg-bg rounded-xl shadow-pop border border-line p-1.5 z-20">
-                <button @click="setWorkGroupBy('phase'); workGroupByOpen = false"
-                        class="w-full text-left px-2.5 py-1.5 rounded-lg text-[11px] font-medium hover:bg-hover flex items-center justify-between gap-2"
-                        :class="workGroupBy === 'phase' ? 'text-accent' : 'text-muted'">
-                    <span>Phase</span>
-                    <span x-show="workGroupBy === 'phase'" class="text-accent">✓</span>
-                </button>
-                <button @click="setWorkGroupBy('assignee'); workGroupByOpen = false"
-                        class="w-full text-left px-2.5 py-1.5 rounded-lg text-[11px] font-medium hover:bg-hover flex items-center justify-between gap-2"
-                        :class="workGroupBy === 'assignee' ? 'text-accent' : 'text-muted'">
-                    <span>Owner</span>
-                    <span x-show="workGroupBy === 'assignee'" class="text-accent">✓</span>
-                </button>
-                <button @click="setWorkGroupBy('type'); workGroupByOpen = false"
-                        class="w-full text-left px-2.5 py-1.5 rounded-lg text-[11px] font-medium hover:bg-hover flex items-center justify-between gap-2"
-                        :class="workGroupBy === 'type' ? 'text-accent' : 'text-muted'">
-                    <span>Type</span>
-                    <span x-show="workGroupBy === 'type'" class="text-accent">✓</span>
-                </button>
-                <button @click="setWorkGroupBy('project'); workGroupByOpen = false"
-                        class="w-full text-left px-2.5 py-1.5 rounded-lg text-[11px] font-medium hover:bg-hover flex items-center justify-between gap-2"
-                        :class="workGroupBy === 'project' ? 'text-accent' : 'text-muted'">
-                    <span>Project</span>
-                    <span x-show="workGroupBy === 'project'" class="text-accent">✓</span>
-                </button>
-                <button @click="setWorkGroupBy('epic'); workGroupByOpen = false"
-                        class="w-full text-left px-2.5 py-1.5 rounded-lg text-[11px] font-medium hover:bg-hover flex items-center justify-between gap-2"
-                        :class="workGroupBy === 'epic' ? 'text-accent' : 'text-muted'">
-                    <span>Epic</span>
-                    <span x-show="workGroupBy === 'epic'" class="text-accent">✓</span>
-                </button>
-                <p class="px-2.5 pt-1.5 pb-1 text-[10px] text-faint leading-snug">Dragging between lanes follows this: Phase moves, Assignee assigns, Epic/Type regroup</p>
-            </div>
-        </div>
+        <!-- Group by — visible chips (screen 05); drag semantics: Phase moves, Assignee assigns, Epic/Type regroup -->
+        <span class="text-[11px] font-medium text-muted ml-1">Group by</span>
+        <template x-for="g in [
+            { id: 'phase', label: 'Phase' },
+            { id: 'assignee', label: 'Owner' },
+            { id: 'type', label: 'Type' },
+            { id: 'project', label: 'Project' },
+            { id: 'epic', label: 'Epic' },
+        ]" :key="g.id">
+            <button @click="setWorkGroupBy(g.id)"
+                    class="press h-7 shrink-0 rounded-full border px-2.5 text-[13px] transition-all"
+                    :class="workGroupBy === g.id ? 'border-text bg-text text-bg' : 'border-line text-muted hover:bg-hover hover:text-text'"
+                    x-text="g.label"></button>
+        </template>
 
         <span class="text-[11px] text-faint ml-auto" x-show="workGroupBy !== 'phase'" x-text="'grouped by ' + workGroupBy"></span>
     </div>
@@ -187,6 +160,7 @@
                                 :class="workDragItem && workDragItem.id === card.id ? 'opacity-40' : ''">
                             <div class="text-[13px] font-medium leading-snug" x-text="card.title"></div>
                             <div class="mt-1.5 flex flex-wrap items-center gap-1">
+                                <span class="text-[9px] font-semibold text-faint font-mono" x-show="card.key" x-text="card.key"></span>
                                 <span class="rounded-full bg-tone-gray-bg px-1.5 py-0.5 text-[9px] font-medium text-muted" x-show="card.item_type" x-text="card.item_type"></span>
                                 <span class="rounded-full bg-tone-gray-bg px-1.5 py-0.5 text-[9px] font-medium text-muted" x-text="card.priority"></span>
                                 <span class="rounded-full bg-tone-red-bg px-1.5 py-0.5 text-[9px] font-semibold text-tone-red" x-show="card.blocked">BLOCKED</span>

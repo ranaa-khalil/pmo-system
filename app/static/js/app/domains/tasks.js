@@ -96,7 +96,7 @@ get taskDoneCount() {
 get tasksSubtitle() {
     const open = this.taskOpenCount, over = this.taskOverdueCount, today = this.todayTaskCount, week = this.taskWeekCount;
     const todayTxt = today ? `${today} due today` : 'nothing due today';
-    return `${open} open${over ? ` · ${over} overdue` : ''} · ${todayTxt} · ${week} this week`;
+    return `${open} open · ${over} overdue · ${todayTxt} · ${week} this week`;
 },
 async loadTasks() {
     this.tasksLoading = true;

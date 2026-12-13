@@ -54,13 +54,13 @@
                                 <span x-html="item.icon" class="flex w-4 shrink-0 justify-center"></span>
                                 <span class="min-w-0 flex-1 truncate" x-text="item.label"></span>
                                 <template x-if="item.id === 'today'">
-                                    <span x-show="homeNeedsCount > 0"
+                                    <span
                                           :title="homeNeedsCount + ' waiting on you across all projects: approvals, blockers and overdue work'"
                                           class="rounded-full bg-tone-red-bg px-1.5 text-[11px] font-semibold tabular-nums text-tone-red"
                                           x-text="homeNeedsCount"></span>
                                 </template>
                                 <template x-if="item.id === 'tasks'">
-                                    <span x-show="taskOpenCount > 0"
+                                    <span
                                           :title="taskOpenCount + ' open tasks, ' + taskOverdueCount + ' overdue'"
                                           class="text-[11px] tabular-nums text-faint" x-text="taskOpenCount"></span>
                                 </template>

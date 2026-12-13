@@ -4,9 +4,7 @@
 
     <!-- Mobile + New task (screen 04 sm:hidden row) -->
     <div class="-mb-4 flex flex-wrap gap-2 sm:hidden" x-show="route === 'tasks'">
-        <button type="button" class="press inline-flex select-none items-center justify-center gap-1.5 whitespace-nowrap rounded-md font-medium disabled:cursor-not-allowed h-8 px-3 text-[13px] bg-accent text-on-accent shadow-[inset_0_-1px_0_rgba(0,0,0,0.12)] hover:bg-accent-hover disabled:bg-hover disabled:text-faint disabled:shadow-none" @click="openTaskModal()">
-            <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14"></path><path d="M12 5v14"></path></svg>
-            New task</button>
+        
     </div>
 
     <div class="anim-enter flex flex-col gap-8">
@@ -17,6 +15,9 @@
                     <h1 class="text-[30px] font-bold leading-tight tracking-[-0.02em] sm:text-[34px]">My tasks</h1>
                     <p class="mt-1.5 text-[15px] text-muted" x-text="tasksSubtitle"></p>
                 </div>
+                <button type="button" class="press inline-flex select-none items-center justify-center gap-1.5 whitespace-nowrap rounded-md font-medium disabled:cursor-not-allowed h-8 px-3 text-[13px] bg-accent text-on-accent shadow-[inset_0_-1px_0_rgba(0,0,0,0.12)] hover:bg-accent-hover disabled:bg-hover disabled:text-faint disabled:shadow-none" @click="openTaskModal()">
+                <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14"></path><path d="M12 5v14"></path></svg>
+                New task</button>
                 <div class="flex flex-wrap gap-2">
                     <div role="radiogroup" aria-label="Whose tasks" class="inline-flex rounded-md bg-hover p-0.5">
                         <button type="button" role="radio" aria-checked="true" :aria-checked="taskWhose === 'mine'" class="press flex h-7 items-center gap-1.5 rounded px-2.5 text-[13px]" :class="taskWhose === 'mine' ? 'bg-bg font-medium text-text shadow-card' : 'text-muted hover:text-text'" @click="taskWhose = 'mine'">Mine</button>

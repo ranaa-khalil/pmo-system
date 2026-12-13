@@ -10,18 +10,18 @@
     <form @submit.prevent="submit()" class="flex items-center gap-2">
         <input x-model="notes" type="text"
                placeholder="Say it once — &quot;add bulk import for transcripts&quot;"
-               class="flex-1 min-w-0 px-3 py-2 rounded-lg border border-ink-200 text-[12.5px] bg-white outline-none focus:ring-2 focus:ring-brand-400 focus:border-brand-400 transition-all">
+               class="flex-1 min-w-0 px-3 py-2 rounded-lg border border-line text-[12.5px] bg-bg outline-none focus:border-accent transition-[border-color,box-shadow] duration-150">
         <!-- Source chips pick the destination (Work item / My Task) -->
-        <div class="flex items-center rounded-lg bg-ink-100 p-0.5 shrink-0">
+        <div class="flex items-center rounded-lg bg-hover p-0.5 shrink-0">
             <button type="button" @click="destination = 'work_item'"
                     class="px-2 py-1 rounded-md text-[10.5px] font-semibold transition-all"
-                    :class="destination === 'work_item' ? 'bg-white text-ink-800 shadow-sm' : 'text-ink-400 hover:text-ink-600'">Work item</button>
+                    :class="destination === 'work_item' ? 'bg-bg text-text shadow-card' : 'text-muted hover:text-text'">Work item</button>
             <button type="button" @click="destination = 'my_task'"
                     class="px-2 py-1 rounded-md text-[10.5px] font-semibold transition-all"
-                    :class="destination === 'my_task' ? 'bg-white text-ink-800 shadow-sm' : 'text-ink-400 hover:text-ink-600'">My Task</button>
+                    :class="destination === 'my_task' ? 'bg-bg text-text shadow-card' : 'text-muted hover:text-text'">My task</button>
         </div>
         <button type="submit" :disabled="submitting || !notes.trim()"
-                class="w-8 h-8 rounded-lg bg-gradient-to-r from-indigo-500 to-violet-500 text-white flex items-center justify-center shrink-0 hover:opacity-90 transition-all disabled:opacity-40"
+                class="w-8 h-8 rounded-lg bg-accent text-on-accent flex items-center justify-center shrink-0 hover:opacity-90 transition-all disabled:opacity-40"
                 title="Capture">→</button>
     </form>
 

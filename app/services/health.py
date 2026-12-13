@@ -142,10 +142,32 @@ def compute_project_health(db: Session, tenant_id: int, project_id: int) -> dict
         if target and current < target:
             kpis_below += 1
         pct = int((current / target * 100) if target else 0)
+        # Screen 02 KPI cards: direction + severity badge (additive keys).
+        lname = (k.name or "").lower()
+        lower_better = any(w in lname for w in ("uptime", "response", "latency", "cost", "churn", "error", "time"))
+        if lower_better:
+            if target and current > target:
+                ratio = current / target
+                badge = f"{ratio:.1f}\u00d7 over target" if ratio >= 1.5 else f"{current - target:g} {k.unit or ''} over".strip()
+                severity = "red" if ratio >= 1.5 else "orange"
+            elif target and current < target:
+                badge = f"{target - current:g} {k.unit or ''} below".strip()
+                severity = "orange"
+            else:
+                badge = "on target"
+                severity = "green"
+        else:
+            if target and current < target:
+                badge = f"{pct}% of target"
+                severity = "red" if pct < 60 else "orange"
+            else:
+                badge = "on target"
+                severity = "green"
         kpi_progress.append({
             "id": k.id, "name": k.name, "current": current,
             "target": target, "unit": k.unit, "progress": min(100, pct),
             "project_id": project_id, "project_name": project_name,
+            "lower_better": lower_better, "badge": badge, "severity": severity,
         })
 
     # Composite health score (0-100)

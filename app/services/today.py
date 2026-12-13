@@ -31,6 +31,30 @@ def _project_names(db: Session, tenant_id: int) -> dict[int, str]:
     return {p.id: p.name for p in rows}
 
 
+def _days_since(value) -> int:
+    """Days since a datetime-ish string (ISO or str(now)); 0 when unparsable."""
+    if not value:
+        return 0
+    if isinstance(value, datetime):
+        delta = datetime.now(UTC) - value if value.tzinfo else datetime.now() - value
+    else:
+        try:
+            txt = str(value).replace("Z", "+00:00")
+            dt = datetime.fromisoformat(txt)
+        except ValueError:
+            try:
+                dt = datetime.strptime(str(value)[:10], "%Y-%m-%d")
+            except ValueError:
+                return 0
+        delta = (datetime.now(UTC) - dt) if dt.tzinfo else (datetime.now() - dt)
+    return max(0, delta.days)
+
+
+def _project_abbr(name: str) -> str:
+    """Project abbreviation from the first word (PNU Cloud -> PNU)."""
+    return (name or "").split()[0].upper() if (name or "").split() else "PRJ"
+
+
 def build_today(db: Session, tenant, user) -> dict:
     """The needs-you aggregate for one user's tenant."""
     tenant_id = tenant.id
@@ -60,6 +84,8 @@ def build_today(db: Session, tenant, user) -> dict:
             "project": names.get(req.project_id, ""),
             "ref_id": req.id,
             "approval_id": req.id,
+            "waiting_days": _days_since(req.created_at),
+            "role": _step.role_name or "",
         })
 
     if project_ids:
@@ -74,8 +100,18 @@ def build_today(db: Session, tenant, user) -> dict:
                     "project_id": it.project_id,
                     "project": names.get(it.project_id, ""),
                     "ref_id": it.id,
+                    "blocked_days": _days_since(it.updated_at),
+                    "key": f"{_project_abbr(names.get(it.project_id, ''))}-{it.id}",
+                    "lane": it.current_phase or "",
                 })
             elif it.status in ("In Progress", "Review") and it.target_release and it.target_release < month:
+                # days past the end of the target month (e.g. "2026-11" -> Dec 1)
+                try:
+                    y, m = (int(x) for x in str(it.target_release).split("-")[:2])
+                    nm_year, nm_month = (y + 1, 1) if m == 12 else (y, m + 1)
+                    days_past = _days_since(f"{nm_year:04d}-{nm_month:02d}-01")
+                except (ValueError, TypeError):
+                    days_past = 0
                 rows.append({
                     "kind": "overdue",
                     "title": it.title,
@@ -83,6 +119,9 @@ def build_today(db: Session, tenant, user) -> dict:
                     "project_id": it.project_id,
                     "project": names.get(it.project_id, ""),
                     "ref_id": it.id,
+                    "days_past": days_past,
+                    "key": f"{_project_abbr(names.get(it.project_id, ''))}-{it.id}",
+                    "lane": it.current_phase or "",
                 })
 
     # Deterministic order: approval > blocked > overdue, then by ref id

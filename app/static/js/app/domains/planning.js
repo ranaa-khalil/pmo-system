@@ -833,6 +833,63 @@ homeGreeting() {
     const h = new Date().getHours();
     return h < 12 ? 'Good morning' : h < 18 ? 'Good afternoon' : 'Good evening';
 },
+
+// Home (screen 02): the Copilot burst card's 4 insight rows, deterministic
+// from live data — Gates/Blocked/Late/KPIs with real destinations.
+get homeInsights() {
+    const t = this.today || {};
+    const needs = t.needs_you || [];
+    const approvals = needs.filter(r => r.kind === 'approval');
+    const blocked = needs.filter(r => r.kind === 'blocked');
+    const drift = (t.drift_radar && t.drift_radar.records) || [];
+    const kpis = (this.dashStats && this.dashStats.kpi_progress) || [];
+    const offTarget = kpis.filter(k => (k.progress || 0) < 1);
+    const worst = offTarget.slice().sort((a, b) => (a.progress || 0) - (b.progress || 0))[0];
+    return [
+        {
+            label: 'Gates', tone: 'purple',
+            sub: approvals.length
+                ? `${approvals.length} wait on you · ${(approvals[0].why || '').toLowerCase().rstrip ? approvals[0].why.toLowerCase().replace(/\.$/, '') : (approvals[0].why || '')}`
+                : 'No gate approvals waiting on you',
+            go: () => this.navigate('today'),
+        },
+        {
+            label: 'Blocked', tone: 'red',
+            sub: blocked.length
+                ? `${blocked[0].title} · blocked ${blocked[0].blocked_days || 0} days`
+                : 'Nothing blocked across active projects',
+            go: () => (blocked[0] ? this.openWorkItem(blocked[0].ref_id) : this.navigate('work')),
+        },
+        {
+            label: 'Late', tone: 'orange',
+            sub: drift.length
+                ? `${drift.length} release${drift.length === 1 ? '' : 's'} · worst: ${drift[0].name || drift[0].release || ''}${drift[0].drift_days ? `, ${drift[0].drift_days} days` : ''}`
+                : 'All releases on or ahead of target',
+            go: () => (drift[0] ? this.openDriftRelease(drift[0]) : this.navigate('roadmap')),
+        },
+        {
+            label: 'KPIs', tone: 'gray',
+            sub: offTarget.length
+                ? `${offTarget.length} off target · ${worst ? (worst.name || '') + ' at ' + Math.round((worst.progress || 0) * 100) + '% of target' : ''}`
+                : 'All KPIs on target',
+            go: () => (worst && worst.project_id ? this.openProjectRef(worst.project_id, worst.project || this.projectName(worst.project_id)) : this.navigate('projects')),
+        },
+    ];
+},
+
+
+// Home (screen 02): briefing stamp — "13 Dec 2026, 14:07" (today payload time
+// or now when the payload has none).
+get briefingStamp() {
+    const raw = (this.today && (this.today.generated_at || this.today.briefing_at)) || '';
+    let d = raw ? new Date(raw) : new Date();
+    if (isNaN(d)) d = new Date();
+    const day = d.getDate(), mon = d.toLocaleDateString('en-US', { month: 'short' });
+    const y = d.getFullYear();
+    const hh = String(d.getHours()).padStart(2, '0'), mm = String(d.getMinutes()).padStart(2, '0');
+    return `${day} ${mon} ${y}, ${hh}:${mm}`;
+},
+
 get firstName() {
     const n = (this.currentUser && (this.currentUser.full_name || this.currentUser.name)) || '';
     return n.split(/\s+/).filter(Boolean)[0] || '';
@@ -856,6 +913,19 @@ milestoneDateParts(d) {
     if (!date || isNaN(date)) return { mon: '—', day: '—' };
     return { mon: date.toLocaleDateString('en-US', { month: 'short' }), day: String(date.getDate()) };
 },
+
+// Home (screen 02): milestone badge derives from timing — Missed (past),
+// Due soon (within 14 days, yellow), On track (green); Completed -> Done.
+milestoneBadge(targetDate, status) {
+    if (status === 'Completed') return { label: 'Done', tone: 'gray' };
+    const date = targetDate ? new Date(targetDate) : null;
+    if (!date || isNaN(date)) return { label: 'On track', tone: 'green' };
+    const diff = Math.round((date - new Date(new Date().toDateString())) / 86400000);
+    if (diff < 0) return { label: 'Missed', tone: 'red' };
+    if (diff <= 14) return { label: 'Due soon', tone: 'yellow' };
+    return { label: 'On track', tone: 'green' };
+},
+
 milestoneWhen(d) {
     const date = d ? new Date(d) : null;
     if (!date || isNaN(date)) return '';

@@ -16,7 +16,7 @@
         <button type="button" :aria-expanded="homeBriefingOpen" class="flex w-full items-center gap-2 px-4 py-3 text-left" @click="homeBriefingOpen = !homeBriefingOpen">
             <svg xmlns="http://www.w3.org/2000/svg" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="text-muted" aria-hidden="true"><path d="M11.017 2.814a1 1 0 0 1 1.966 0l1.051 5.558a2 2 0 0 0 1.594 1.594l5.558 1.051a1 1 0 0 1 0 1.966l-5.558 1.051a2 2 0 0 0-1.594 1.594l-1.051 5.558a1 1 0 0 1-1.966 0l-1.051-5.558a2 2 0 0 0-1.594-1.594l-5.558-1.051a1 1 0 0 1 0-1.966l5.558-1.051a2 2 0 0 0 1.594-1.594z"></path><path d="M20 2v4"></path><path d="M22 4h-4"></path><circle cx="4" cy="20" r="2"></circle></svg>
             <span class="flex-1 text-sm font-semibold">Your briefing</span>
-            <span class="hidden text-xs text-muted sm:inline">from live data</span>
+            <span class="hidden text-xs text-muted sm:inline" x-text="'from live data · ' + briefingStamp"></span>
             <svg xmlns="http://www.w3.org/2000/svg" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="text-muted transition-transform duration-200" :class="homeBriefingOpen ? '' : '-rotate-90'" aria-hidden="true"><path d="m6 9 6 6 6-6"></path></svg>
         </button>
         <div class="grid transition-[grid-template-rows] duration-200 ease-out" :class="homeBriefingOpen ? 'grid-rows-[1fr]' : 'grid-rows-[0fr]'">
@@ -36,7 +36,19 @@
                             <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="text-faint opacity-0 transition-opacity group-hover:opacity-100" aria-hidden="true"><path d="m9 18 6-6-6-6"></path></svg>
                         </a>
                     </li>
+                    <!-- The 4 insight rows (screen 02): Gates/Blocked/Late/KPIs -->
+                    <template x-for="ins in homeInsights" :key="'ins-' + ins.label">
+                        <li><a class="group flex cursor-pointer items-start gap-3 rounded-md px-2 py-1.5 text-sm hover:bg-hover sm:items-center" @click.prevent="ins.go()">
+                            <span class="inline-flex h-[22px] w-[64px] shrink-0 items-center justify-center gap-1 whitespace-nowrap rounded px-2 text-xs font-medium"
+                                  :class="'bg-tone-' + ins.tone + '-bg text-tone-' + ins.tone" x-text="ins.label"></span>
+                            <span class="min-w-0 flex-1 sm:truncate" x-text="ins.sub"></span>
+                            <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="text-faint opacity-0 transition-opacity group-hover:opacity-100" aria-hidden="true"><path d="m9 18 6-6-6-6"></path></svg>
+                        </a></li>
+                    </template>
                 </ul>
+                <div class="flex justify-end px-4 pb-3">
+                    <button type="button" class="press inline-flex select-none items-center justify-center gap-1.5 whitespace-nowrap rounded-md font-medium disabled:cursor-not-allowed h-7 px-2.5 text-xs disabled:opacity-50 text-muted hover:bg-hover hover:text-text" @click="toggleCopilot()">Ask Copilot a follow-up <svg xmlns="http://www.w3.org/2000/svg" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14"></path><path d="m12 5 7 7-7 7"></path></svg></button>
+                </div>
             </div>
         </div>
     </section>
@@ -72,12 +84,20 @@
                             <span class="block text-sm font-medium group-hover:underline" x-text="row.title"></span>
                             <span class="flex items-center gap-1.5 text-xs text-muted">
                                 <span aria-hidden="true" class="inline-flex shrink-0 items-center justify-center font-semibold" style="width: 14px; height: 14px; font-size: 8px; border-radius: 4px;" :class="projectTone({ id: row.project_id }) !== 'gray' ? 'bg-tone-' + projectTone({ id: row.project_id }) + '-bg text-tone-' + projectTone({ id: row.project_id }) : 'bg-tone-gray-bg text-tone-gray'" x-text="(row.project || '?').charAt(0)"></span>
-                                <span class="min-w-0" x-text="(row.project || '') + ' · ' + (row.why || '')"></span>
+                                <span class="min-w-0" x-text="row.kind === 'approval'
+                                    ? (row.project || '') + (row.role ? ' · You approve as ' + row.role : '')
+                                    : (row.project || '') + (row.key ? ' · ' + row.key : '') + (row.lane ? ' · ' + row.lane : '')"></span>
                             </span>
                         </a>
                     </div>
                     <div class="flex items-center justify-between gap-3 pl-[86px] sm:justify-end sm:pl-0">
-                        <a class="press inline-flex h-7 items-center rounded-md border border-line px-2.5 text-xs font-medium hover:bg-hover cursor-pointer" @click.prevent="openWorkItemFromToday(row)">Review</a>
+                        <span class="text-[13px] tabular-nums sm:w-36 sm:text-right"
+                              :class="row.kind === 'approval' ? 'text-tone-red' : 'text-muted'"
+                              x-text="row.kind === 'approval' ? 'Waiting ' + (row.waiting_days || 0) + ' days'
+                                        : row.kind === 'blocked' ? 'Blocked ' + (row.blocked_days || 0) + ' days'
+                                        : (row.days_past || 0) + ' days past target'"></span>
+                        <a class="press inline-flex h-7 items-center rounded-md border border-line px-2.5 text-xs font-medium hover:bg-hover cursor-pointer" @click.prevent="openWorkItemFromToday(row)"
+                           x-text="row.kind === 'approval' ? 'Review' : 'Open'"></a>
                     </div>
                 </li>
             </template>
@@ -133,11 +153,13 @@
                     <li class="flex flex-col gap-1.5">
                         <div class="flex items-baseline justify-between gap-2">
                             <a class="cursor-pointer text-sm font-medium hover:underline" @click.prevent="openProjectRef(kpi.project_id, kpi.project_name)" x-text="kpi.name"></a>
-                            <span class="inline-flex h-[22px] items-center gap-1 whitespace-nowrap rounded px-2 text-xs font-medium bg-tone-red-bg text-tone-red" x-text="(kpi.progress || 0) + '% of target'"></span>
+                            <span class="inline-flex h-[22px] items-center gap-1 whitespace-nowrap rounded px-2 text-xs font-medium"
+                              :class="kpi.severity === 'red' ? 'bg-tone-red-bg text-tone-red' : kpi.severity === 'orange' ? 'bg-tone-orange-bg text-tone-orange' : 'bg-tone-green-bg text-tone-green'"
+                              x-text="kpi.badge || ((kpi.progress || 0) + '% of target')"></span>
                         </div>
-                        <div class="text-[13px] text-muted" x-text="(kpi.current ?? 0) + (kpi.unit ? ' ' + kpi.unit : '') + ' now · target ' + (kpi.target ?? 0) + (kpi.unit ? ' ' + kpi.unit : '') + ' · higher is better'"></div>
+                        <div class="text-[13px] text-muted" x-text="(kpi.current ?? 0) + (kpi.unit ? ' ' + kpi.unit : '') + ' now · target ' + (kpi.target ?? 0) + (kpi.unit ? ' ' + kpi.unit : '') + ' · ' + (kpi.lower_better ? 'lower is better' : 'higher is better')"></div>
                         <div role="progressbar" :aria-label="kpi.name + ' progress'" aria-valuemin="0" aria-valuemax="100" :aria-valuenow="kpi.progress || 0" class="h-1.5 overflow-hidden rounded-full bg-tone-gray-bg">
-                            <div class="anim-grow h-full rounded-full transition-[width] duration-500 ease-out bg-fill-red" :style="'width: ' + (kpi.progress || 0) + '%'"></div>
+                            <div class="anim-grow h-full rounded-full transition-[width] duration-500 ease-out" :class="kpi.severity === 'red' ? 'bg-fill-red' : kpi.severity === 'orange' ? 'bg-fill-orange' : 'bg-fill-green'" :style="'width: ' + (kpi.progress || 0) + '%'"></div>
                         </div>
                     </li>
                 </template>
@@ -162,8 +184,8 @@
                             <div class="text-[13px] text-muted" x-text="(ms.project_name || '') + ' · ' + milestoneWhen(ms.target_date)"></div>
                         </div>
                         <span class="inline-flex h-[22px] items-center gap-1 whitespace-nowrap rounded px-2 text-xs font-medium"
-                              :class="ms.status === 'At Risk' ? 'bg-tone-red-bg text-tone-red' : ms.status === 'Completed' ? 'bg-tone-gray-bg text-tone-gray' : 'bg-tone-green-bg text-tone-green'"
-                              x-text="ms.status === 'At Risk' ? 'At risk' : ms.status === 'Completed' ? 'Done' : 'On track'"></span>
+                              :class="'bg-tone-' + milestoneBadge(ms.target_date, ms.status).tone + '-bg text-tone-' + milestoneBadge(ms.target_date, ms.status).tone"
+                              x-text="milestoneBadge(ms.target_date, ms.status).label"></span>
                     </li>
                 </template>
             </ul>

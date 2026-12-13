@@ -866,6 +866,10 @@ workLaneFor(item, groupBy) {
         if (item.assigned_to == null) return { key: 'unassigned', label: 'Unassigned' };
         return { key: String(item.assigned_to), label: item.assigned_to_name || 'User #' + item.assigned_to };
     }
+    if (groupBy === 'project') {
+        const label = item.project || this.projectName(item.project_id) || '—';
+        return { key: String(item.project_id ?? '—'), label };
+    }
     const field = groupBy === 'epic' ? 'epic' : 'item_type';
     const value = (item[field] || '').trim();
     return { key: value || '—', label: value || 'No ' + groupBy };

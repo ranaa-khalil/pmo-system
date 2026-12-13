@@ -72,7 +72,7 @@
                                 <div x-show="!p._roadmaps" class="px-4 py-3">
                                     <div class="h-3 bg-tone-gray-bg rounded w-3/4 animate-pulse"></div>
                                 </div>
-                                <div x-show="p._roadmaps && p._roadmaps.length === 0 && !(p.releases || []).length" class="text-[11px] text-faint px-4 py-3">No roadmap</div>
+                                <div x-show="p._roadmaps && p._roadmaps.length === 0 && !(p.releases || []).length" class="sticky left-[236px] flex h-full w-max items-center gap-1 pl-4 text-[13px] text-muted">No milestones yet · <a class="cursor-pointer text-link hover:underline" @click.prevent="openProjectRef(p.id, p.name)">Add one</a></div>
                             </div>
                         </div>
                     </template>

@@ -96,23 +96,40 @@
             <button @click="workGroupByOpen = !workGroupByOpen"
                     class="px-3 py-1.5 rounded-lg text-[11px] font-medium border transition-all flex items-center gap-1"
                     :class="workGroupBy !== 'phase' ? 'text-accent bg-callout border-line' : 'bg-tone-gray-bg text-muted border-transparent hover:bg-hover'">
-                <span>Group-by:</span>
+                <span>Group by</span>
                 <span class="font-semibold capitalize" x-text="workGroupBy"></span>
             </button>
             <div x-show="workGroupByOpen" x-cloak class="absolute left-0 top-full mt-1 w-40 bg-bg rounded-xl shadow-pop border border-line p-1.5 z-20">
-                <template x-for="g in [
-                    { id: 'phase', label: 'Phase' },
-                    { id: 'epic', label: 'Epic' },
-                    { id: 'assignee', label: 'Assignee' },
-                    { id: 'type', label: 'Type' },
-                ]" :key="g.id">
-                    <button @click="setWorkGroupBy(g.id); workGroupByOpen = false"
-                            class="w-full text-left px-2.5 py-1.5 rounded-lg text-[11px] font-medium hover:bg-hover flex items-center justify-between gap-2"
-                            :class="workGroupBy === g.id ? 'text-accent' : 'text-muted'">
-                        <span x-text="g.label"></span>
-                        <span x-show="workGroupBy === g.id" class="text-accent">✓</span>
-                    </button>
-                </template>
+                <button @click="setWorkGroupBy('phase'); workGroupByOpen = false"
+                        class="w-full text-left px-2.5 py-1.5 rounded-lg text-[11px] font-medium hover:bg-hover flex items-center justify-between gap-2"
+                        :class="workGroupBy === 'phase' ? 'text-accent' : 'text-muted'">
+                    <span>Phase</span>
+                    <span x-show="workGroupBy === 'phase'" class="text-accent">✓</span>
+                </button>
+                <button @click="setWorkGroupBy('assignee'); workGroupByOpen = false"
+                        class="w-full text-left px-2.5 py-1.5 rounded-lg text-[11px] font-medium hover:bg-hover flex items-center justify-between gap-2"
+                        :class="workGroupBy === 'assignee' ? 'text-accent' : 'text-muted'">
+                    <span>Owner</span>
+                    <span x-show="workGroupBy === 'assignee'" class="text-accent">✓</span>
+                </button>
+                <button @click="setWorkGroupBy('type'); workGroupByOpen = false"
+                        class="w-full text-left px-2.5 py-1.5 rounded-lg text-[11px] font-medium hover:bg-hover flex items-center justify-between gap-2"
+                        :class="workGroupBy === 'type' ? 'text-accent' : 'text-muted'">
+                    <span>Type</span>
+                    <span x-show="workGroupBy === 'type'" class="text-accent">✓</span>
+                </button>
+                <button @click="setWorkGroupBy('project'); workGroupByOpen = false"
+                        class="w-full text-left px-2.5 py-1.5 rounded-lg text-[11px] font-medium hover:bg-hover flex items-center justify-between gap-2"
+                        :class="workGroupBy === 'project' ? 'text-accent' : 'text-muted'">
+                    <span>Project</span>
+                    <span x-show="workGroupBy === 'project'" class="text-accent">✓</span>
+                </button>
+                <button @click="setWorkGroupBy('epic'); workGroupByOpen = false"
+                        class="w-full text-left px-2.5 py-1.5 rounded-lg text-[11px] font-medium hover:bg-hover flex items-center justify-between gap-2"
+                        :class="workGroupBy === 'epic' ? 'text-accent' : 'text-muted'">
+                    <span>Epic</span>
+                    <span x-show="workGroupBy === 'epic'" class="text-accent">✓</span>
+                </button>
                 <p class="px-2.5 pt-1.5 pb-1 text-[10px] text-faint leading-snug">Dragging between lanes follows this: Phase moves, Assignee assigns, Epic/Type regroup</p>
             </div>
         </div>

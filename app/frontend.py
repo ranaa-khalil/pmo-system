@@ -73,6 +73,24 @@ async def share_view_page(request: Request, token: str):
     return response
 
 
+@router.get("/dev/components", response_class=HTMLResponse)
+async def dev_components(request: Request):
+    """Hidden design-system page: every base component in both themes.
+
+    Not in the navigation — reached by URL only. Pure static markup (no
+    Alpine): the component classes render from tokens.css + components.css.
+    """
+    nonce = secrets.token_urlsafe(16)
+    request.state.csp_nonce = nonce
+    response = templates.TemplateResponse(
+        request=request,
+        name="dev_components.html",
+        context={"csp_nonce": nonce},
+    )
+    response.headers["Cache-Control"] = "no-cache, no-store, must-revalidate"
+    return response
+
+
 @router.get("/api/branding")
 async def get_branding(request: Request):
     """Public endpoint returning tenant branding for the current subdomain."""

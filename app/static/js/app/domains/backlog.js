@@ -457,7 +457,7 @@ async init() {
             // Tenant user: load tenant branding + workspace data
             await this.loadTenant();  // Load branding for sidebar/logo
             this.applyBranding();  // Apply CSS variables + title
-            await Promise.all([this.loadClients(), this.loadProjects(), this.loadDashboard(), this.loadRoles(), this.loadUsers(), this.loadNotifications(), this.loadActivity(), this.checkAIStatus()]);
+            await Promise.all([this.loadClients(), this.loadProjects(), this.loadDashboard(), this.loadRoles(), this.loadUsers(), this.loadNotifications(), this.loadActivity(), this.checkAIStatus(), this.loadPreferences()]);
             // Poll notifications every 30 seconds
             setInterval(() => this.loadNotifications(), 30000);
         }

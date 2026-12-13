@@ -1,94 +1,213 @@
-/* ============================================================
-   PMO System — §6 design tokens (The Unified System v2, §6)
-   ============================================================
-   The one language every surface speaks: brand scale, state
-   colors, the 4px type-coded left border, the type scale, the
-   4px spacing grid, radii, the elevation ladder and motion.
-   Raw hexes belong HERE, never in component CSS (§9 build note).
-   Dark-mode-ready (§8 rule 9): all color via custom properties.
+/* Obelion PMO — design tokens (redesign, 13 Dec 2026)
+   Source of truth for colour, shadow and motion. Framework-agnostic: plain CSS custom properties.
+   Light is the default; add class "dark" on <html> for dark. "Match system" = toggle .dark from prefers-color-scheme.
+   Font: Inter Variable, self-hosted at /static/fonts/ (app/static/fonts). Base size 14px. */
 
-   Consumed by:
-   - the hand-written CSS (theme/components/views/utilities)
-   - tailwind.config.js (token keys mapped via var() — additive only)
-   - inlined into tailwind.compiled.css by the build (ADR-07)
-   ============================================================ */
+/* ───────────── Design tokens ─────────────
+   Every colour in the app comes from these variables.
+   Light is the default; .dark on <html> swaps every value. */
+:root,
+.light {
+  --bg: #ffffff;
+  --side: #f7f7f5;
+  --hover: rgba(55, 53, 47, 0.06);
+  --active: rgba(55, 53, 47, 0.09);
+  --text: #37352f;
+  --muted: #5f5e5a;
+  --faint: #767570;
+  --line: #e9e9e7;
+  --link: #1f6fc5;
+  --accent: #2383e2;
+  --accent-hover: #1b74cf;
+  --on-accent: #ffffff;
+  --callout: #f7f6f3;
+  --overlay: rgba(15, 15, 15, 0.4);
+  --shadow: 0 1px 2px rgba(15, 15, 15, 0.06), 0 4px 12px rgba(15, 15, 15, 0.06);
+  --shadow-lg: 0 0 0 1px rgba(15, 15, 15, 0.05), 0 8px 24px rgba(15, 15, 15, 0.16);
 
+  --gray-bg: #ebeae7;   --gray: #504f4c;
+  --red-bg: #ffe2dd;    --red: #a0281e;
+  --orange-bg: #fadec9; --orange: #8c4a10;
+  --yellow-bg: #fdecc8; --yellow: #7a5a00;
+  --green-bg: #dbeddb;  --green: #1f6b3a;
+  --blue-bg: #d3e5ef;   --blue: #1b5e8c;
+  --purple-bg: #e8deee; --purple: #6b3fa0;
+  --pink-bg: #f5e0e9;   --pink: #8f2f5c;
+
+  --fill-red: #e16259; --fill-orange: #d9730d; --fill-yellow: #dfab01; --fill-green: #4dab9a;
+  --fill-blue: #2e8bd8; --fill-purple: #9a6dd7; --fill-pink: #d15796;
+
+  color-scheme: light;
+}
+
+.dark {
+  --bg: #191919;
+  --side: #202020;
+  --hover: rgba(255, 255, 255, 0.055);
+  --active: rgba(255, 255, 255, 0.09);
+  --text: #e6e6e4;
+  --muted: #a3a3a0;
+  --faint: #8f8f8b;
+  --line: #2f2f2f;
+  --link: #6cb0e8;
+  --accent: #529cca;
+  --accent-hover: #63a9d6;
+  --on-accent: #0f1b26;
+  --callout: #252525;
+  --overlay: rgba(0, 0, 0, 0.6);
+  --shadow: 0 1px 2px rgba(0, 0, 0, 0.4), 0 4px 12px rgba(0, 0, 0, 0.3);
+  --shadow-lg: 0 0 0 1px rgba(255, 255, 255, 0.06), 0 8px 24px rgba(0, 0, 0, 0.5);
+
+  --gray-bg: #373737;   --gray: #c8c8c6;
+  --red-bg: #522e2a;    --red: #f2aba2;
+  --orange-bg: #5c3b23; --orange: #f0b27a;
+  --yellow-bg: #564328; --yellow: #edcb86;
+  --green-bg: #2b4634;  --green: #93d3a9;
+  --blue-bg: #28456c;   --blue: #a4cbf0;
+  --purple-bg: #492f64; --purple: #cdb0ef;
+  --pink-bg: #4e2c3c;   --pink: #eeaacb;
+
+  --fill-red: #e5726a; --fill-orange: #e6893a; --fill-yellow: #e2b93b; --fill-green: #5fb8a5;
+  --fill-blue: #529cca; --fill-purple: #a98ce0; --fill-pink: #dc6fa3;
+
+  color-scheme: dark;
+}
+
+
+/* Typography */
 :root {
-    /* ── Primary — indigo→violet only (§6) ──────────────────────
-       No blue/green/teal as primary; gradients only as fills,
-       never text or borders. */
-    --brand-50: #eef2ff;                                     /* row tint */
-    --brand-100: #e0e7ff;                                    /* active chip bg */
-    --brand-500: linear-gradient(135deg, #6366f1, #8b5cf6);  /* gradient — primary button, FAB, active view-chip underline */
-    --brand-500-from: #6366f1;                               /* gradient stop (indigo-500) */
-    --brand-500-to: #8b5cf6;                                 /* gradient stop (violet-500) */
-    --brand-600: #4f46e5;                                    /* links, solid primary, focus ring */
-    /* §6 locks 50/100/500/600 explicitly; --brand-700 completes the
-       same indigo scale for the hover/darker solid state. */
+  --font-sans: "Inter Variable", ui-sans-serif, -apple-system, "Segoe UI", sans-serif;
+  --text-xs: 12px;   /* meta, tags, captions */
+  --text-sm: 13px;   /* secondary text, table cells, buttons */
+  --text-base: 14px; /* body */
+  --text-md: 15px;   /* list titles, item titles */
+  --text-lg: 18px;   /* section titles (semibold) */
+  --text-xl: 22px;   /* drawer / modal titles */
+  --text-2xl: 28px;  /* page titles (bold, -0.01em) */
+  --radius-sm: 4px;  /* tags */
+  --radius-md: 6px;  /* buttons, inputs */
+  --radius-lg: 8px;  /* cards, panels */
+  --radius-xl: 12px; /* modals, portal cards */
+  --space-unit: 4px; /* all spacing is a multiple of 4 */
+  --sidebar-w: 240px; --sidebar-w-collapsed: 60px; --header-h: 48px;
+  --drawer-w: 560px; --modal-w: 520px; --modal-w-wide: 720px; --content-max: 1200px;
+}
+
+/* ───────────── Legacy aliases — Unified System v2 ─────────────
+   The pre-redesign variables, kept at their old values so the current
+   screens render unchanged until the per-screen sweep (redesign Phase 3+).
+   Retire each name as its consumers move to the tokens above. */
+:root {
+    /* Indigo→violet brand scale (tenant-dynamic --brand-color lives in theme.css) */
+    --brand-50: #eef2ff;
+    --brand-100: #e0e7ff;
+    --brand-500: linear-gradient(135deg, #6366f1, #8b5cf6);
+    --brand-500-from: #6366f1;
+    --brand-500-to: #8b5cf6;
+    --brand-600: #4f46e5;
     --brand-700: #4338ca;
-    --accent-600: #7c3aed;                                   /* group-by active, stepper ring */
+    --accent-600: #7c3aed;
 
-    /* ── State colors — chips + tints, never the item left border (§6) ──
-       A state renders once per screen region. */
-    --state-success: #10b981;                                /* done / on-track / approved */
-    --state-warning: #f59e0b;                                /* blocked / at-risk / every AI draft */
-    --state-danger: #ef4444;                                 /* overdue / rejected */
-    --state-neutral: #64748b;                                /* draft / queued */
+    /* State colours (pre-redesign chip vocabulary) */
+    --state-success: #10b981;
+    --state-warning: #f59e0b;
+    --state-danger: #ef4444;
+    --state-neutral: #64748b;
 
-    /* ── Left-border coding — the scan layer, 4px by item type (§6) ──
-       Two deliberate exceptions: project cards carry the computed-health
-       border; Today's needs-you cards carry the semantic border. */
+    /* 4px type-coded left border */
     --left-border-width: 4px;
-    --left-border-feature: #6366f1;                          /* indigo-500 */
-    --left-border-enhancement: #8b5cf6;                      /* violet-500 */
-    --left-border-bug: #d946ef;                              /* fuchsia-500 */
-    --left-border-chore: #94a3b8;                            /* slate-400 */
-    --left-border-epic: var(--brand-500);                    /* gradient band */
+    --left-border-feature: #6366f1;
+    --left-border-enhancement: #8b5cf6;
+    --left-border-bug: #d946ef;
+    --left-border-chore: #94a3b8;
+    --left-border-epic: var(--brand-500);
 
-    /* ── Type — Inter var; hierarchy from weight and color, not size
-          jumps (§6). Mono for #N, #GH, hashes, dates. ────────────── */
-    --font-sans: 'Inter', -apple-system, 'BlinkMacSystemFont', 'Segoe UI', sans-serif;
+    /* Mono + legacy type scale */
     --font-mono: ui-monospace, 'SF Mono', 'Cascadia Mono', 'Menlo', monospace;
-    --text-label: 11px;                                      /* 11px label */
-    --text-meta: 12px;                                       /* 12px meta */
-    --text-body-sm: 13px;                                    /* 13px body */
-    --text-body: 14px;                                       /* 14px body */
-    --text-title: 16px;                                      /* 16px title */
-    --text-section: 18px;                                    /* 18px section */
-    --text-page: 22px;                                       /* 22px page (max) */
+    --text-label: 11px;
+    --text-meta: 12px;
+    --text-body-sm: 13px;
+    --text-body: 14px;
+    --text-title: 16px;
+    --text-section: 18px;
+    --text-page: 22px;
 
-    /* ── Spacing — the 4px grid (§6) ──────────────────────────── */
-    --space-card-pad: 12px;                                  /* card pad */
-    --space-gap: 8px;                                        /* gap */
-    --space-row: 40px;                                       /* row (44 on touch) */
+    /* Legacy spacing */
+    --space-card-pad: 12px;
+    --space-gap: 8px;
+    --space-row: 40px;
     --space-row-touch: 44px;
-    --space-chip: 24px;                                      /* chip */
-    --space-section: 24px;                                   /* section gap */
-    --space-max-width: 1280px;                               /* max width */
+    --space-chip: 24px;
+    --space-section: 24px;
+    --space-max-width: 1280px;
 
-    /* ── Shape — radii 6/8/10/999px only; drawer widths (§6) ──── */
-    --radius-sm: 6px;
-    --radius-md: 8px;
-    --radius-lg: 10px;
+    /* Legacy radii + drawers */
     --radius-pill: 999px;
-    --drawer-width-item: 520px;                              /* item drawer */
-    --drawer-width-approval: 560px;                          /* approval drawer */
+    --drawer-width-item: 520px;
+    --drawer-width-approval: 560px;
 
-    /* ── Elevation — e0 border only → e1 hover → e2 popover → e3
-          drawer/palette/toast. Tints never carry shadows; shadows
-          never stack (§6). §6 locks the ladder ROLES; the numeric
-          values follow the app's existing shadow family. ───────── */
-    --elevation-0: 0 0 #0000;                                /* border only — no shadow */
-    --elevation-1: 0 1px 2px 0 rgb(0 0 0 / 0.05);            /* hover */
-    --elevation-2: 0 4px 12px -2px rgb(0 0 0 / 0.10);        /* popover */
-    --elevation-3: 0 24px 60px -12px rgb(0 0 0 / 0.18);      /* drawer / palette / toast */
+    /* Elevation ladder */
+    --elevation-0: 0 0 #0000;
+    --elevation-1: 0 1px 2px 0 rgb(0 0 0 / 0.05);
+    --elevation-2: 0 4px 12px -2px rgb(0 0 0 / 0.10);
+    --elevation-3: 0 24px 60px -12px rgb(0 0 0 / 0.18);
 
-    /* ── Motion — 150–200ms; optimistic moves land instantly, no
-          animation on data; prefers-reduced-motion collapses all
-          transitions (§6 boot contract). ────────────────────────── */
-    --motion-fast: 150ms;                                    /* micro feedback */
-    --motion-base: 200ms;                                    /* drawer 200ms translate-x */
-    --motion-toast-in: 180ms;                                /* toasts 180ms in … */
-    --motion-toast-out: 3s;                                  /* … 3s out with undo */
-    --motion-skeleton: 1.2s;                                 /* skeletons shimmer in the exact silhouette */
+    /* Motion */
+    --motion-fast: 150ms;
+    --motion-base: 200ms;
+    --motion-toast-in: 180ms;
+    --motion-toast-out: 3s;
+    --motion-skeleton: 1.2s;
+}
+
+/* ───────────── Motion ─────────────
+   Quick (120–220ms) for interaction, slow (1.6s) for the loading shimmer.
+   Everything turns off for people who ask their system to reduce motion. */
+@keyframes enter-up { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
+@keyframes enter-fade { from { opacity: 0; } to { opacity: 1; } }
+@keyframes enter-scale { from { opacity: 0; transform: translateY(4px) scale(0.98); } to { opacity: 1; transform: none; } }
+@keyframes drawer-in { from { transform: translateX(24px); opacity: 0; } to { transform: none; opacity: 1; } }
+@keyframes shimmer { from { background-position: 200% 0; } to { background-position: -200% 0; } }
+@keyframes pop { 0% { transform: scale(0.8); } 60% { transform: scale(1.12); } 100% { transform: scale(1); } }
+@keyframes grow-x { from { transform: scaleX(0); } to { transform: scaleX(1); } }
+@keyframes toast-in { from { opacity: 0; transform: translateY(10px) scale(0.98); } to { opacity: 1; transform: none; } }
+@keyframes pulse-dot { 0%, 100% { opacity: 1; } 50% { opacity: 0.35; } }
+
+.anim-enter { animation: enter-up 220ms cubic-bezier(0.2, 0.7, 0.2, 1) both; }
+.anim-fade { animation: enter-fade 180ms ease-out both; }
+.anim-scale { animation: enter-scale 180ms cubic-bezier(0.2, 0.7, 0.2, 1) both; }
+.anim-drawer { animation: drawer-in 220ms cubic-bezier(0.2, 0.7, 0.2, 1) both; }
+.anim-pop { animation: pop 260ms cubic-bezier(0.3, 0.7, 0.4, 1.4) both; }
+.anim-toast { animation: toast-in 200ms cubic-bezier(0.2, 0.7, 0.2, 1) both; }
+.anim-pulse { animation: pulse-dot 1.6s ease-in-out infinite; }
+.anim-grow { transform-origin: left; animation: grow-x 600ms cubic-bezier(0.2, 0.7, 0.2, 1) both; }
+
+/* Staggered children: each direct child enters 40ms after the last */
+.stagger > * { animation: enter-up 260ms cubic-bezier(0.2, 0.7, 0.2, 1) both; }
+.stagger > *:nth-child(2) { animation-delay: 40ms; }
+.stagger > *:nth-child(3) { animation-delay: 80ms; }
+.stagger > *:nth-child(4) { animation-delay: 120ms; }
+.stagger > *:nth-child(5) { animation-delay: 160ms; }
+.stagger > *:nth-child(6) { animation-delay: 200ms; }
+.stagger > *:nth-child(n + 7) { animation-delay: 240ms; }
+
+/* Slow shimmer for skeletons */
+.skeleton {
+  border-radius: 6px;
+  background: linear-gradient(90deg, var(--hover) 0%, var(--active) 40%, var(--hover) 80%);
+  background-size: 200% 100%;
+  animation: shimmer 1.6s ease-in-out infinite;
+}
+
+/* Native dialog: fade + scale in */
+dialog[open] { animation: enter-scale 180ms cubic-bezier(0.2, 0.7, 0.2, 1); }
+dialog[open]::backdrop { animation: enter-fade 180ms ease-out; }
+
+/* Pressable: a small press-down on click */
+.press { transition: transform 120ms ease, background-color 120ms ease, color 120ms ease, border-color 120ms ease, box-shadow 120ms ease; }
+.press:active:not(:disabled) { transform: scale(0.97); }
+
+/* Theme cross-fade: colours transition while the .dark class flips (no flash) */
+html.theme-transition, html.theme-transition * {
+  transition: background-color 200ms ease, color 200ms ease, border-color 200ms ease, fill 200ms ease, stroke 200ms ease;
 }

@@ -16,6 +16,9 @@
  *  lives in tokens.css as --brand-50…700 and is a separate system.
  */
 module.exports = {
+    /* Redesign themes: the .dark class on <html> owns dark mode (tokens.css).
+       "Match system" toggles the class from prefers-color-scheme in JS. */
+    darkMode: 'class',
     content: [
         './app/templates/**/*.html',
         './app/static/js/**/*.js',
@@ -23,7 +26,7 @@ module.exports = {
     theme: {
         extend: {
             /* verbatim from tailwind-config.js */
-            fontFamily: { sans: ['Inter', '-apple-system', 'BlinkMacSystemFont', 'Segoe UI', 'sans-serif'] },
+            fontFamily: { sans: ['Inter Variable', 'Inter', '-apple-system', 'BlinkMacSystemFont', 'Segoe UI', 'sans-serif'] },
             colors: {
                 brand: {
                     /* Fallback chain: tenant branding → violet. Without the
@@ -57,6 +60,48 @@ module.exports = {
                 /* tokens.css §6 — accent (additive, new name) */
                 accent: {
                     600: 'var(--accent-600, #7c3aed)',
+                    /* redesign tokens — primary action colour (tokens.css) */
+                    DEFAULT: 'var(--accent, #2383e2)',
+                    hover: 'var(--accent-hover, #1b74cf)',
+                    on: 'var(--on-accent, #ffffff)',
+                },
+                /* flat alias: the prototype vocabulary is text-on-accent /
+                   bg-on-accent (accent.on would flatten to accent-on) */
+                'on-accent': 'var(--on-accent, #ffffff)',
+                /* redesign tokens — neutral surfaces (additive, new names) */
+                bg: 'var(--bg, #ffffff)',
+                side: 'var(--side, #f7f7f5)',
+                hover: 'var(--hover, rgba(55, 53, 47, 0.06))',
+                active: 'var(--active, rgba(55, 53, 47, 0.09))',
+                text: 'var(--text, #37352f)',
+                muted: 'var(--muted, #5f5e5a)',
+                faint: 'var(--faint, #767570)',
+                line: 'var(--line, #e9e9e7)',
+                link: 'var(--link, #1f6fc5)',
+                overlay: 'var(--overlay, rgba(15, 15, 15, 0.4))',
+                callout: 'var(--callout, #f7f6f3)',
+                /* redesign tokens — tone pairs: --{tone}-bg (tag background)
+                   + --{tone} (tag text). Nested under `tone`/`fill` so the
+                   default Tailwind gray/red/green/blue scales are untouched. */
+                tone: {
+                    gray:   { DEFAULT: 'var(--gray, #504f4c)',   bg: 'var(--gray-bg, #ebeae7)' },
+                    red:    { DEFAULT: 'var(--red, #a0281e)',    bg: 'var(--red-bg, #ffe2dd)' },
+                    orange: { DEFAULT: 'var(--orange, #8c4a10)', bg: 'var(--orange-bg, #fadec9)' },
+                    yellow: { DEFAULT: 'var(--yellow, #7a5a00)', bg: 'var(--yellow-bg, #fdecc8)' },
+                    green:  { DEFAULT: 'var(--green, #1f6b3a)',  bg: 'var(--green-bg, #dbeddb)' },
+                    blue:   { DEFAULT: 'var(--blue, #1b5e8c)',   bg: 'var(--blue-bg, #d3e5ef)' },
+                    purple: { DEFAULT: 'var(--purple, #6b3fa0)', bg: 'var(--purple-bg, #e8deee)' },
+                    pink:   { DEFAULT: 'var(--pink, #8f2f5c)',   bg: 'var(--pink-bg, #f5e0e9)' },
+                },
+                /* solid fills: progress bars, chart lines, dots */
+                fill: {
+                    red: 'var(--fill-red, #e16259)',
+                    orange: 'var(--fill-orange, #d9730d)',
+                    yellow: 'var(--fill-yellow, #dfab01)',
+                    green: 'var(--fill-green, #4dab9a)',
+                    blue: 'var(--fill-blue, #2e8bd8)',
+                    purple: 'var(--fill-purple, #9a6dd7)',
+                    pink: 'var(--fill-pink, #d15796)',
                 },
             },
             /* verbatim from tailwind-config.js */
@@ -75,6 +120,10 @@ module.exports = {
                 'e1': 'var(--elevation-1, 0 1px 2px 0 rgb(0 0 0 / 0.05))',
                 'e2': 'var(--elevation-2, 0 4px 12px -2px rgb(0 0 0 / 0.10))',
                 'e3': 'var(--elevation-3, 0 24px 60px -12px rgb(0 0 0 / 0.18))',
+                /* redesign tokens — elevation (additive, new names) */
+                'token': 'var(--shadow, 0 1px 2px rgba(15, 15, 15, 0.06), 0 4px 12px rgba(15, 15, 15, 0.06))',
+                'token-lg': 'var(--shadow-lg, 0 0 0 1px rgba(15, 15, 15, 0.05), 0 8px 24px rgba(15, 15, 15, 0.16))',
+                'pop': 'var(--shadow-lg, 0 0 0 1px rgba(15, 15, 15, 0.05), 0 8px 24px rgba(15, 15, 15, 0.16))',
             },
             /* verbatim from tailwind-config.js */
             borderRadius: {
@@ -84,6 +133,8 @@ module.exports = {
                 'token-md': 'var(--radius-md, 8px)',
                 'token-lg': 'var(--radius-lg, 10px)',
                 'token-pill': 'var(--radius-pill, 999px)',
+                /* redesign tokens — 12px modals / portal cards */
+                'token-xl': 'var(--radius-xl, 12px)',
             },
             /* verbatim from tailwind-config.js */
             transitionTimingFunction: {

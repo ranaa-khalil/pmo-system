@@ -7,6 +7,12 @@
     <meta http-equiv="Pragma" content="no-cache">
     <meta http-equiv="Expires" content="0">
     <title>PMO System — Obelion</title>
+    <!-- Theme before first paint (no flash): .dark class from localStorage
+         'obelion-pmo:theme' (light | dark | system). tokens.css swaps every
+         colour under .dark; the Alpine store (core.js) owns switches after. -->
+    <script nonce="{{ csp_nonce }}">
+    (function(){try{var p=localStorage.getItem('obelion-pmo:theme')||'system';var d=p==='dark'||(p==='system'&&window.matchMedia('(prefers-color-scheme: dark)').matches);document.documentElement.classList.toggle('dark',d);}catch(e){}})();
+    </script>
     <!-- Compiled Tailwind (ADR-07 — the Play CDN JIT is gone; artifact built by
          npm run build:css from tailwind.src.css + tokens.css, ?v= cache-busted,
          same head position the JIT's injected style occupied) -->
@@ -15,10 +21,8 @@
          20261122 through every rebuild) serves old styles to new markup:
          the drawer rendered w-full uncapped (read as full-screen) and new
          board classes were missing. Pinned by test_css_version_parity. -->
-    <link rel="stylesheet" href="/static/css/tailwind.compiled.css?v=20261129b">
-    <link rel="preconnect" href="https://fonts.googleapis.com">
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;450;500;600;700;800;900&display=swap" rel="stylesheet">
+    <link rel="preload" href="/static/fonts/InterVariable.woff2" as="font" type="font/woff2" crossorigin>
+    <link rel="stylesheet" href="/static/css/tailwind.compiled.css?v=20261213a">
     <script nonce="{{ csp_nonce }}" src="/static/chart.umd.min.js"></script>
     <script nonce="{{ csp_nonce }}" src="/static/marked.min.js"></script>
     <!-- App CSS — modular (theme → components → views, original cascade order) -->

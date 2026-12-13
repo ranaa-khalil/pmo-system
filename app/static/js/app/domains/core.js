@@ -610,6 +610,12 @@ async sendSlackDigest() {
 async loadPreferences() {
     try {
         const prefs = await this.api('GET', '/me/preferences');
+        if (prefs.theme && ['light', 'dark', 'system'].includes(prefs.theme)) {
+            // Per-user theme wins over the localStorage default
+            this.themePref = prefs.theme;
+            try { localStorage.setItem('obelion-pmo:theme', prefs.theme); } catch { /* ignore */ }
+        }
+        this.initTheme();
         if (prefs.task_view_mode && ['list', 'board', 'calendar'].includes(prefs.task_view_mode)) {
             this.taskViewMode = prefs.task_view_mode;
         }
@@ -703,6 +709,60 @@ copyShareLink(link) {
         () => this.showToast('Share link copied', 'success'),
         () => window.prompt('Copy this share link:', url),
     );
+},
+
+
+// ===== Theme: Light / Dark / Match system (redesign Phase 1) =====
+// Stored per user — localStorage for the pre-paint inline script (no flash),
+// /me/preferences 'theme' as the per-user store. The inline head script
+// applies .dark before first paint; this section owns switches afterwards.
+themePref: (() => { try { return localStorage.getItem('obelion-pmo:theme') || 'system'; } catch { return 'system'; } })(),
+themeMqBound: false,
+
+resolvedTheme() {
+    const pref = this.themePref || 'system';
+    if (pref === 'system') {
+        try { return window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light'; }
+        catch { return 'light'; }
+    }
+    return pref;
+},
+applyTheme() {
+    const dark = this.resolvedTheme() === 'dark';
+    document.documentElement.classList.toggle('dark', dark);
+    document.documentElement.classList.toggle('light', !dark);
+},
+setTheme(pref) {
+    if (!['light', 'dark', 'system'].includes(pref)) return;
+    // Cross-fade colours briefly so the switch feels smooth, not a flash.
+    document.documentElement.classList.add('theme-transition');
+    setTimeout(() => document.documentElement.classList.remove('theme-transition'), 260);
+    this.themePref = pref;
+    this.applyTheme();
+    try { localStorage.setItem('obelion-pmo:theme', pref); } catch { /* ignore */ }
+    if (this.isLoggedIn) {
+        this.api('PUT', '/me/preferences', { key: 'theme', value: pref }).catch(() => {});
+    }
+},
+cycleTheme() {
+    const order = ['light', 'dark', 'system'];
+    this.setTheme(order[(order.indexOf(this.themePref) + 1) % order.length]);
+},
+themeTooltip() {
+    const label = { light: 'Light', dark: 'Dark', system: 'Match system' };
+    const order = ['light', 'dark', 'system'];
+    const next = order[(order.indexOf(this.themePref) + 1) % order.length];
+    return `${label[this.themePref]} · switch to ${label[next]}`;
+},
+initTheme() {
+    this.applyTheme();
+    if (this.themeMqBound) return;
+    this.themeMqBound = true;
+    try {
+        window.matchMedia('(prefers-color-scheme: dark)').addEventListener('change', () => {
+            if (this.themePref === 'system') this.applyTheme();
+        });
+    } catch { /* older browsers: no addEventListener on MediaQueryList */ }
 },
 
 };

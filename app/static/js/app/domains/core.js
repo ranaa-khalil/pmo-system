@@ -22,6 +22,7 @@ projectStatusFilter: 'all',
 projectSearch: '',
 inviteOpen: false,
 usersLoading: false,
+profileStats: { open_items: 0, open_tasks: 0, gate_roles: 0, roles: [] },
 clientModalOpen: false,
 projectModalOpen: false,
 editingClient: {},
@@ -314,7 +315,7 @@ async login() {
             await this.loadTenant();  // Load tenant branding for sidebar/logo
             this.applyBranding();  // Apply CSS variables + title
             this.initPaletteShortcuts();  // Global ⌘K/Ctrl+K
-            await Promise.all([this.loadClients(), this.loadProjects(), this.loadToday(), this.loadRoles(), this.loadNotifications(), this.loadActivity(), this.checkAIStatus(), this.loadPreferences(), this.loadSlack()]);
+            await Promise.all([this.loadClients(), this.loadProjects(), this.loadToday(), this.loadRoles(), this.loadNotifications(), this.loadActivity(), this.checkAIStatus(), this.loadPreferences(), this.loadSlack(), this.loadProfileStats()]);
             setInterval(() => this.loadNotifications(), 30000);
         }
     } catch (e) {
@@ -639,10 +640,7 @@ paletteHandleKey(e) {
 paletteGo(result) {
     this.closePalette();
     if (result.type === 'view' && result.route === 'team') {
-        // Team page (screen 12) lands with the Organisation restyle; people
-        // live in Settings → Users today. No dead link.
-        this.settingsTab = 'users';
-        this.navigate('settings');
+        this.navigate('team');
     }
     else if (result.type === 'view') { this.navigate(result.route); }
     else if (result.type === 'insight_gates') { this.navigate('today'); }
@@ -659,10 +657,8 @@ paletteGo(result) {
     else if (result.type === 'item') { this.openWorkItem(result.item); }
     else if (result.type === 'decision') { this.openDecision(result.decision); }
     else if (result.type === 'person') {
-        // People live in Settings → Users today; the directory page comes
-        // with the Organisation restyle. No dead link.
-        this.settingsTab = 'users';
-        this.navigate('settings');
+        // The directory is the Team page (screen 12).
+        this.navigate('team');
     }
     else if (result.type === 'release') { this.openRelease(result.release); }
     // Rethink MVP #4: AI commands — ask is a launcher (pre-filled input, no

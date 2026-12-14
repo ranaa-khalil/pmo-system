@@ -23,10 +23,10 @@ def _read(path: Path) -> str:
 
 
 def test_settings_screen_has_the_officer_section():
-    """The route-10 chip lives inside the settings view's tenant tab."""
+    """The route-10 chip lives inside the settings view's Automations tab (screen 13)."""
     src = _read(SETTINGS)
     officer = re.search(
-        r'<!-- Officer card \(Unified System v2 §2 route 10.*?</div>\s*<!-- Tenant General card -->',
+        r'<!-- Officer card \(Unified System v2 §2 route 10.*?</div>\s*<!-- P4: Automation Rules card -->',
         src, re.S,
     )
     assert officer, "Officer section missing from settings.html"
@@ -84,7 +84,7 @@ def test_officer_section_is_inside_the_settings_route():
     assert "pmo/views/settings.html" in index
     src = _read(SETTINGS)
     assert 'x-show="route === \'settings\'"' in src
-    assert 'x-show="settingsTab === \'tenant\' && canManageUsers"' in src
+    assert 'x-show="settingsTab === \'automations\' && canManageUsers"' in src
 
 
 def test_officer_state_defaults_rules_on():

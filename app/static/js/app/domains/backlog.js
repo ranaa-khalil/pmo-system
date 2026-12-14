@@ -452,11 +452,12 @@ async init() {
             this.route = 'admin-dashboard';
             await this.loadAdminInsights();
             await this.loadAdminPlans();
+            this.loadProfileStats();  // no active tenant -> zeroed stats
         } else {
             // Tenant user: load tenant branding + workspace data
             await this.loadTenant();  // Load branding for sidebar/logo
             this.applyBranding();  // Apply CSS variables + title
-            await Promise.all([this.loadClients(), this.loadProjects(), this.loadDashboard(), this.loadRoles(), this.loadUsers(), this.loadNotifications(), this.loadActivity(), this.checkAIStatus(), this.loadPreferences()]);
+            await Promise.all([this.loadClients(), this.loadProjects(), this.loadDashboard(), this.loadRoles(), this.loadUsers(), this.loadNotifications(), this.loadActivity(), this.checkAIStatus(), this.loadPreferences(), this.loadProfileStats()]);
             // Poll notifications every 30 seconds
             setInterval(() => this.loadNotifications(), 30000);
         }

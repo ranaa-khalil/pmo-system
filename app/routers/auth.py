@@ -205,6 +205,66 @@ def get_me(
     }
 
 
+@router.get("/me/stats")
+def get_my_stats(
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    """Screen 14's at-a-glance stats: open tasks assigned to me, open items
+    across my managed portfolio (items carry no per-user assignee in this
+    schema — same interpretation as the Team page), and my gate (RACI) roles.
+    All reads through the seam."""
+    from datetime import date
+
+    from app.models.backlog_item import BacklogItem
+    from app.models.project import Project
+    from app.models.role_assignment import RoleAssignment
+    from app.models.user_task import UserTask
+    from app.services.scope import tenant_scoped
+
+    tid = current_user.active_tenant_id
+    if not tid:
+        return {"open_items": 0, "open_tasks": 0, "gate_roles": 0}
+    today = date.today()
+    open_tasks = (
+        tenant_scoped(db, UserTask, tid)
+        .filter(UserTask.assigned_to == current_user.id, UserTask.status != "Completed")
+        .count()
+    )
+    project_ids = [
+        p.id for p in tenant_scoped(db, Project, tid).filter(Project.project_manager_id == current_user.id).all()
+    ]
+    open_items = (
+        tenant_scoped(db, BacklogItem, tid)
+        .filter(BacklogItem.project_id.in_(project_ids), BacklogItem.current_phase.notin_(["Ready for UAT", "Post-Release"]))
+        .count()
+    ) if project_ids else 0
+    gate_rows = (
+        tenant_scoped(db, RoleAssignment, tid)
+        .filter(RoleAssignment.user_id == current_user.id)
+        .all()
+    )
+    projects_by_id = {
+        p.id: p for p in tenant_scoped(db, Project, tid).filter(
+            Project.id.in_([r.project_id for r in gate_rows]),
+        ).all()
+    } if gate_rows else []
+    roles = [
+        {
+            "role": r.role.name if r.role else None,
+            "project_id": r.project_id,
+            "project_name": projects_by_id[r.project_id].name if r.project_id in projects_by_id else None,
+        }
+        for r in gate_rows
+    ]
+    return {
+        "open_items": open_items,
+        "open_tasks": open_tasks,
+        "gate_roles": len(gate_rows),
+        "roles": roles,
+    }
+
+
 @router.get("/me/tenants")
 def get_my_tenants(
     current_user: User = Depends(get_current_user),

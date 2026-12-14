@@ -546,6 +546,13 @@ teamRoleLabel(u) {
     return map[u.system_role] || 'Member';
 },
 
+async loadProfileStats() {
+    // Screen 14: my at-a-glance stats + gate roles (server read, /auth/me/stats).
+    try {
+        this.profileStats = await this.api('GET', '/auth/me/stats');
+    } catch { /* keep defaults */ }
+},
+
 clientEngagements(c) {
     // Screen 10's Engagements column: the client's projects, newest-first.
     return (this.projects || []).filter(p => p.client_id === c.id);

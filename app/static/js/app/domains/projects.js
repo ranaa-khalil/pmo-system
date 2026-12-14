@@ -5,7 +5,7 @@
 export const projects = {
 // ===== Tenant branding =====
 tenantBranding: window.__TENANT_BRANDING || null,
-settingsTab: 'personal',
+settingsTab: 'workspace',
 tenantBrandingForm: { app_name: '', primary_color: '#7c3aed', logo_url: '', hide_powered_by: false },
 tenantLimitsForm: { max_users: 999999, max_projects: 999999, max_clients: 999999 },
 usageCurrent: { users: 0, projects: 0 },

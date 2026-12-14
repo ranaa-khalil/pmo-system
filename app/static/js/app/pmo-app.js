@@ -5,21 +5,21 @@
 // from the original monolithic pmoApp(). We merge them with property
 // descriptors so Alpine getters (computed properties) stay reactive, and
 // every method keeps `this` bound to the merged store.
-import { core } from './domains/core.js?v=20261213p';
-import { tasks } from './domains/tasks.js?v=20261213p';
-import { backlog } from './domains/backlog.js?v=20261213p';
-import { planning } from './domains/planning.js?v=20261213p';
-import { projects } from './domains/projects.js?v=20261213p';
-import { decisions } from './domains/decisions.js?v=20261213p';
-import { engagements } from './domains/engagements.js?v=20261213p';
-import { ai } from './domains/ai.js?v=20261213p';
-import { copilot } from './domains/copilot.js?v=20261213p';
-import { workflows } from './domains/workflows.js?v=20261213p';
-import { reports } from './domains/reports.js?v=20261213p';
-import { tenants } from './domains/tenants.js?v=20261213p';
-import { portal } from './domains/portal.js?v=20261213p';
-import { fab } from './fab.js?v=20261213p';
-import { captureBox } from './capture_box.js?v=20261213p';
+import { core } from './domains/core.js?v=20261213q';
+import { tasks } from './domains/tasks.js?v=20261213q';
+import { backlog } from './domains/backlog.js?v=20261213q';
+import { planning } from './domains/planning.js?v=20261213q';
+import { projects } from './domains/projects.js?v=20261213q';
+import { decisions } from './domains/decisions.js?v=20261213q';
+import { engagements } from './domains/engagements.js?v=20261213q';
+import { ai } from './domains/ai.js?v=20261213q';
+import { copilot } from './domains/copilot.js?v=20261213q';
+import { workflows } from './domains/workflows.js?v=20261213q';
+import { reports } from './domains/reports.js?v=20261213q';
+import { tenants } from './domains/tenants.js?v=20261213q';
+import { portal } from './domains/portal.js?v=20261213q';
+import { fab } from './fab.js?v=20261213q';
+import { captureBox } from './capture_box.js?v=20261213q';
 
 const DOMAINS = [core, tasks, backlog, planning, projects, decisions, engagements, ai, copilot, workflows, reports, tenants, portal];
 

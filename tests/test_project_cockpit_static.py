@@ -527,10 +527,13 @@ def test_work_intake_returns_to_the_origin_project():
 
 
 def test_work_capture_box_is_a_focused_intake():
-    """The Work capture box spanned the full max-w-6xl content width — read as
-    a screen-wide banner with oversized fields. Constrained to max-w-2xl."""
+    """The Work capture box was removed from the board (handoff 05: no
+    capture row — the capture lives on Home per handoff 03, constrained
+    to max-w-2xl there)."""
     work = _read(REPO / "app/templates/pmo/views/work.html")
-    assert "max-w-2xl" in work, "the capture box must be constrained"
+    assert "components/capture_box.html" not in work, "the board has no capture row"
+    home = _read(REPO / "app/templates/pmo/views/home.html")
+    assert "max-w-2xl" in home or "components/capture_box.html" in home, "the capture lives on Home"
 
 
 def test_ux_sweep_dead_controls_are_gone():

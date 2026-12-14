@@ -360,10 +360,11 @@ def test_kickoff_intake_is_unreachable_from_the_project_page():
 
 
 def test_the_integrated_capture_paths_still_stand():
-    """The capture box keeps its house includes (Work header, Today, the item
-    drawer, the FAB) — untouched files, verified from the project page's side."""
+    """The capture box keeps its house includes (Today, the item drawer, the
+    FAB) — untouched files, verified from the project page's side. The work
+    board no longer hosts it (handoff 05: no capture row)."""
+    assert "components/capture_box.html" not in _read(REPO / "app/templates/pmo/views/work.html")
     for rel, needle in (
-        ("app/templates/pmo/views/work.html", "components/capture_box.html"),
         ("app/templates/pmo/views/home.html", "components/capture_box.html"),
         ("app/templates/pmo/modals/fab.html", "components/capture_box.html"),
         ("app/templates/components/item_drawer.html", "components/capture_box.html"),

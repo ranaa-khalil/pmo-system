@@ -9,31 +9,31 @@
                 <div class="flex items-center gap-1 border-b border-line">
                     <button @click="settingsTab = 'workspace'"
                             class="press flex items-center gap-1.5 px-4 py-2.5 text-[13px] font-medium transition-all border-b-2 -mb-px"
-                            :class="settingsTab === 'workspace' ? 'border-brand-600 text-brand-600' : 'border-transparent text-faint hover:text-muted'">
+                            :class="settingsTab === 'workspace' ? 'border-text text-text' : 'border-transparent text-faint hover:text-muted'">
                         <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect width="18" height="18" x="3" y="3" rx="2"></rect><path d="M3 9h18"></path><path d="M9 21V9"></path></svg>
                         Workspace
                     </button>
                     <button @click="settingsTab = 'integrations'"
                             class="press flex items-center gap-1.5 px-4 py-2.5 text-[13px] font-medium transition-all border-b-2 -mb-px"
-                            :class="settingsTab === 'integrations' ? 'border-brand-600 text-brand-600' : 'border-transparent text-faint hover:text-muted'">
+                            :class="settingsTab === 'integrations' ? 'border-text text-text' : 'border-transparent text-faint hover:text-muted'">
                         <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"></path><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"></path></svg>
                         Integrations
                     </button>
                     <button x-show="canManageUsers" @click="settingsTab = 'automations'"
                             class="press flex items-center gap-1.5 px-4 py-2.5 text-[13px] font-medium transition-all border-b-2 -mb-px"
-                            :class="settingsTab === 'automations' ? 'border-brand-600 text-brand-600' : 'border-transparent text-faint hover:text-muted'">
+                            :class="settingsTab === 'automations' ? 'border-text text-text' : 'border-transparent text-faint hover:text-muted'">
                         <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 2v4"></path><path d="m16.2 7.8 2.9-2.9"></path><path d="M18 12h4"></path><path d="m16.2 16.2 2.9 2.9"></path><path d="M12 18v4"></path><path d="m4.9 19.1 2.9-2.9"></path><path d="M2 12h4"></path><path d="m4.9 4.9 2.9 2.9"></path><circle cx="12" cy="12" r="3"></circle></svg>
                         Automations
                     </button>
                     <button x-show="canManageUsers" @click="settingsTab = 'lifecycle'"
                             class="press flex items-center gap-1.5 px-4 py-2.5 text-[13px] font-medium transition-all border-b-2 -mb-px"
-                            :class="settingsTab === 'lifecycle' ? 'border-brand-600 text-brand-600' : 'border-transparent text-faint hover:text-muted'">
+                            :class="settingsTab === 'lifecycle' ? 'border-text text-text' : 'border-transparent text-faint hover:text-muted'">
                         <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M11 20A7 7 0 0 1 9.8 6.1C15.5 5 17 4.48 19 2c1 2 2 4.18 2 8 0 5.5-4.78 10-10 10Z"></path><path d="M2 21c0-3 1.85-5.36 5.08-6C9.5 14.52 12 13 13 12"></path></svg>
                         Lifecycle
                     </button>
                     <button x-show="canManageUsers" @click="settingsTab = 'appearance'"
                             class="press flex items-center gap-1.5 px-4 py-2.5 text-[13px] font-medium transition-all border-b-2 -mb-px"
-                            :class="settingsTab === 'appearance' ? 'border-brand-600 text-brand-600' : 'border-transparent text-faint hover:text-muted'">
+                            :class="settingsTab === 'appearance' ? 'border-text text-text' : 'border-transparent text-faint hover:text-muted'">
                         <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="13.5" cy="6.5" r=".5" fill="currentColor"></circle><circle cx="17.5" cy="10.5" r=".5" fill="currentColor"></circle><circle cx="8.5" cy="7.5" r=".5" fill="currentColor"></circle><circle cx="6.5" cy="12.5" r=".5" fill="currentColor"></circle><path d="M12 2C6.5 2 2 6.5 2 12s4.5 10 10 10c.926 0 1.648-.746 1.648-1.688 0-.437-.18-.835-.437-1.125-.29-.289-.438-.652-.438-1.125a1.64 1.64 0 0 1 1.668-1.668h1.996c3.051 0 5.555-2.503 5.555-5.554C21.965 6.012 17.461 2 12 2z"></path></svg>
                         Appearance
                     </button>
@@ -41,6 +41,98 @@
 
                 <!-- ===== TAB: WORKSPACE ===== -->
                 <div x-show="settingsTab === 'workspace'" x-cloak class="space-y-6">
+                    <div x-show="canManageUsers" class="contents">
+                    <!-- Tenant General card -->
+                    <div class="surface rounded-2xl border border-line p-6">
+                        <h3 class="text-[14px] font-semibold text-text mb-4">Organisation</h3>
+                        <div class="space-y-3 text-[13px]">
+                            <div class="flex justify-between py-2 border-b border-line">
+                                <span class="text-faint">Organization Name</span>
+                                <span class="font-medium text-text" x-text="currentTenant?.name || '—'"></span>
+                            </div>
+                            <div class="flex justify-between py-2 border-b border-line">
+                                <span class="text-faint">Slug / Subdomain</span>
+                                <span class="font-medium text-text" x-text="(currentTenant?.slug || '—') + '.localhost:8000'"></span>
+                            </div>
+                            <div class="flex justify-between py-2 border-b border-line">
+                                <span class="text-faint">Plan</span>
+                                <span class="font-medium text-brand-600 capitalize" x-text="currentTenant?.plan || 'free'"></span>
+                            </div>
+                            <div class="flex justify-between py-2 border-b border-line">
+                                <span class="text-faint">Status</span>
+                                <span class="font-medium text-tone-green capitalize" x-text="currentTenant?.status || 'active'"></span>
+                            </div>
+                        </div>
+                        <!-- Edit tenant name -->
+                        <div class="mt-4 flex gap-2">
+                            <input x-model="tenantEditForm.name" class="input-premium text-[13px] rounded-[10px] px-3 py-2 flex-1" placeholder="Organization name">
+                            <button @click="saveTenant()" class="text-[13px] font-medium text-white btn-primary px-4 py-2 rounded-xl transition-all whitespace-nowrap">Save</button>
+                        </div>
+                    </div>
+
+                    </div>
+                    <div x-show="canManageUsers" class="contents">
+                    <!-- Plan card (read-only — assigned by system admin) -->
+                    <div class="surface rounded-2xl border border-line p-6">
+                        <h3 class="text-[14px] font-semibold text-text mb-1">Plan and usage</h3>
+                        <p class="text-[11px] text-faint mb-4">Your plan is assigned by the system administrator.</p>
+                        <div class="flex items-center gap-3 mb-4">
+                            <span class="text-[20px] font-bold text-text" x-text="usageCurrent.plan_name || 'No plan assigned'"></span>
+                            <span class="text-[10px] font-bold px-2 py-1 rounded uppercase tracking-wider bg-brand-50 text-brand-600" x-show="usageCurrent.plan_name">Active</span>
+                        </div>
+                        <div class="grid grid-cols-3 gap-3" x-show="usageCurrent.plan_name">
+                            <div class="bg-callout rounded-xl p-3 text-center">
+                                <div class="text-[10px] font-semibold uppercase tracking-wider text-faint">Members</div>
+                                <div class="text-[16px] font-bold text-text mt-1">
+                                    <span x-text="usageCurrent.users || 0"></span>
+                                    <span class="text-[11px] text-faint" x-text="' / ' + (tenantLimitsForm.max_users >= 999999 ? '∞' : tenantLimitsForm.max_users)"></span>
+                                </div>
+                            </div>
+                            <div class="bg-callout rounded-xl p-3 text-center">
+                                <div class="text-[10px] font-semibold uppercase tracking-wider text-faint">Projects</div>
+                                <div class="text-[16px] font-bold text-text mt-1">
+                                    <span x-text="usageCurrent.projects || 0"></span>
+                                    <span class="text-[11px] text-faint" x-text="' / ' + (tenantLimitsForm.max_projects >= 999999 ? '∞' : tenantLimitsForm.max_projects)"></span>
+                                </div>
+                            </div>
+                            <div class="bg-callout rounded-xl p-3 text-center">
+                                <div class="text-[10px] font-semibold uppercase tracking-wider text-faint">Clients</div>
+                                <div class="text-[16px] font-bold text-text mt-1">
+                                    <span x-text="usageCurrent.clients || 0"></span>
+                                    <span class="text-[11px] text-faint" x-text="' / ' + (tenantLimitsForm.max_clients >= 999999 ? '∞' : tenantLimitsForm.max_clients)"></span>
+                                </div>
+                            </div>
+                            <!-- FR-T6 counters: AI calls (month), proof storage, client portals -->
+                            <div class="bg-callout rounded-xl p-3 text-center">
+                                <div class="text-[10px] font-semibold uppercase tracking-wider text-faint">AI Calls</div>
+                                <div class="text-[16px] font-bold text-text mt-1">
+                                    <span x-text="usageCurrent.ai_calls || 0"></span>
+                                    <span class="text-[11px] text-faint" x-text="' / ' + ((usageCurrent.ai_calls_limit ?? 999999) >= 999999 ? '∞' : usageCurrent.ai_calls_limit)"></span>
+                                </div>
+                                <!-- Per-capability burn (Rethink slice 2): one line per
+                                     llm_usage feature label — calls + tokens when reported -->
+                                <div class="text-[10px] text-faint mt-1 leading-snug" x-show="Object.keys(usageCurrent.ai_capabilities || {}).length">
+                                    <template x-for="[capName, cap] in Object.entries(usageCurrent.ai_capabilities || {})" :key="capName">
+                                        <span class="mr-2 whitespace-nowrap"
+                                              x-text="`${capName.replace('copilot.', '')}: ${cap.calls} call${cap.calls === 1 ? '' : 's'}${(cap.prompt_tokens || cap.completion_tokens) ? ' · ' + (((cap.prompt_tokens || 0) + (cap.completion_tokens || 0)) + '').replace(/\B(?=(\d{3})+(?!\d))/g, ',') + ' tok' : ''}`"></span>
+                                    </template>
+                                </div>
+                            </div>
+                            <div class="bg-callout rounded-xl p-3 text-center">
+                                <div class="text-[10px] font-semibold uppercase tracking-wider text-faint">Storage</div>
+                                <div class="text-[14px] font-bold text-text mt-1.5" x-text="usageCurrent.storage_display || '0 B / ∞'"></div>
+                            </div>
+                            <div class="bg-callout rounded-xl p-3 text-center">
+                                <div class="text-[10px] font-semibold uppercase tracking-wider text-faint">Portals</div>
+                                <div class="text-[16px] font-bold text-text mt-1">
+                                    <span x-text="usageCurrent.portals || 0"></span>
+                                    <span class="text-[11px] text-faint" x-text="' / ' + ((usageCurrent.portals_limit ?? 999999) >= 999999 ? '∞' : usageCurrent.portals_limit)"></span>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    </div>
                     <!-- System info card -->
                     <div class="surface rounded-2xl border border-line p-6">
                         <h3 class="text-[14px] font-semibold text-text mb-4">System</h3>
@@ -71,8 +163,6 @@
                             </div>
                         </div>
                     </div>
-                    <!-- RACI Roles card -->
-
                     <div x-show="canManageUsers" class="contents">
                     <!-- Assign Account Manager card -->
                     <div x-show="canAssignAM" x-cloak class="surface rounded-2xl border border-line p-6">
@@ -143,36 +233,6 @@
                     </div>
                     </div>
                     <div x-show="canManageUsers" class="contents">
-                    <!-- Tenant General card -->
-                    <div class="surface rounded-2xl border border-line p-6">
-                        <h3 class="text-[14px] font-semibold text-text mb-4">Organization</h3>
-                        <div class="space-y-3 text-[13px]">
-                            <div class="flex justify-between py-2 border-b border-line">
-                                <span class="text-faint">Organization Name</span>
-                                <span class="font-medium text-text" x-text="currentTenant?.name || '—'"></span>
-                            </div>
-                            <div class="flex justify-between py-2 border-b border-line">
-                                <span class="text-faint">Slug / Subdomain</span>
-                                <span class="font-medium text-text" x-text="(currentTenant?.slug || '—') + '.localhost:8000'"></span>
-                            </div>
-                            <div class="flex justify-between py-2 border-b border-line">
-                                <span class="text-faint">Plan</span>
-                                <span class="font-medium text-brand-600 capitalize" x-text="currentTenant?.plan || 'free'"></span>
-                            </div>
-                            <div class="flex justify-between py-2 border-b border-line">
-                                <span class="text-faint">Status</span>
-                                <span class="font-medium text-tone-green capitalize" x-text="currentTenant?.status || 'active'"></span>
-                            </div>
-                        </div>
-                        <!-- Edit tenant name -->
-                        <div class="mt-4 flex gap-2">
-                            <input x-model="tenantEditForm.name" class="input-premium text-[13px] rounded-[10px] px-3 py-2 flex-1" placeholder="Organization name">
-                            <button @click="saveTenant()" class="text-[13px] font-medium text-white btn-primary px-4 py-2 rounded-xl transition-all whitespace-nowrap">Save Name</button>
-                        </div>
-                    </div>
-
-                    </div>
-                    <div x-show="canManageUsers" class="contents">
                     <!-- Item type vocabulary (tenant-scoped, D6 map) -->
                     <div class="surface rounded-2xl border border-line p-6">
                         <h3 class="text-[14px] font-semibold text-text mb-1">Item Types</h3>
@@ -204,68 +264,6 @@
                                 <option value="ink">Ink</option>
                             </select>
                             <button @click="saveItemType()" class="text-[11px] font-medium text-white btn-primary px-3 py-1.5 rounded-lg whitespace-nowrap">Add</button>
-                        </div>
-                    </div>
-
-                    </div>
-                    <div x-show="canManageUsers" class="contents">
-                    <!-- Plan card (read-only — assigned by system admin) -->
-                    <div class="surface rounded-2xl border border-line p-6">
-                        <h3 class="text-[14px] font-semibold text-text mb-1">Subscription Plan</h3>
-                        <p class="text-[11px] text-faint mb-4">Your plan is assigned by the system administrator.</p>
-                        <div class="flex items-center gap-3 mb-4">
-                            <span class="text-[20px] font-bold text-text" x-text="usageCurrent.plan_name || 'No plan assigned'"></span>
-                            <span class="text-[10px] font-bold px-2 py-1 rounded uppercase tracking-wider bg-brand-50 text-brand-600" x-show="usageCurrent.plan_name">Active</span>
-                        </div>
-                        <div class="grid grid-cols-3 gap-3" x-show="usageCurrent.plan_name">
-                            <div class="bg-callout rounded-xl p-3 text-center">
-                                <div class="text-[10px] font-semibold uppercase tracking-wider text-faint">Members</div>
-                                <div class="text-[16px] font-bold text-text mt-1">
-                                    <span x-text="usageCurrent.users || 0"></span>
-                                    <span class="text-[11px] text-faint" x-text="' / ' + (tenantLimitsForm.max_users >= 999999 ? '∞' : tenantLimitsForm.max_users)"></span>
-                                </div>
-                            </div>
-                            <div class="bg-callout rounded-xl p-3 text-center">
-                                <div class="text-[10px] font-semibold uppercase tracking-wider text-faint">Projects</div>
-                                <div class="text-[16px] font-bold text-text mt-1">
-                                    <span x-text="usageCurrent.projects || 0"></span>
-                                    <span class="text-[11px] text-faint" x-text="' / ' + (tenantLimitsForm.max_projects >= 999999 ? '∞' : tenantLimitsForm.max_projects)"></span>
-                                </div>
-                            </div>
-                            <div class="bg-callout rounded-xl p-3 text-center">
-                                <div class="text-[10px] font-semibold uppercase tracking-wider text-faint">Clients</div>
-                                <div class="text-[16px] font-bold text-text mt-1">
-                                    <span x-text="usageCurrent.clients || 0"></span>
-                                    <span class="text-[11px] text-faint" x-text="' / ' + (tenantLimitsForm.max_clients >= 999999 ? '∞' : tenantLimitsForm.max_clients)"></span>
-                                </div>
-                            </div>
-                            <!-- FR-T6 counters: AI calls (month), proof storage, client portals -->
-                            <div class="bg-callout rounded-xl p-3 text-center">
-                                <div class="text-[10px] font-semibold uppercase tracking-wider text-faint">AI Calls</div>
-                                <div class="text-[16px] font-bold text-text mt-1">
-                                    <span x-text="usageCurrent.ai_calls || 0"></span>
-                                    <span class="text-[11px] text-faint" x-text="' / ' + ((usageCurrent.ai_calls_limit ?? 999999) >= 999999 ? '∞' : usageCurrent.ai_calls_limit)"></span>
-                                </div>
-                                <!-- Per-capability burn (Rethink slice 2): one line per
-                                     llm_usage feature label — calls + tokens when reported -->
-                                <div class="text-[10px] text-faint mt-1 leading-snug" x-show="Object.keys(usageCurrent.ai_capabilities || {}).length">
-                                    <template x-for="[capName, cap] in Object.entries(usageCurrent.ai_capabilities || {})" :key="capName">
-                                        <span class="mr-2 whitespace-nowrap"
-                                              x-text="`${capName.replace('copilot.', '')}: ${cap.calls} call${cap.calls === 1 ? '' : 's'}${(cap.prompt_tokens || cap.completion_tokens) ? ' · ' + (((cap.prompt_tokens || 0) + (cap.completion_tokens || 0)) + '').replace(/\B(?=(\d{3})+(?!\d))/g, ',') + ' tok' : ''}`"></span>
-                                    </template>
-                                </div>
-                            </div>
-                            <div class="bg-callout rounded-xl p-3 text-center">
-                                <div class="text-[10px] font-semibold uppercase tracking-wider text-faint">Storage</div>
-                                <div class="text-[14px] font-bold text-text mt-1.5" x-text="usageCurrent.storage_display || '0 B / ∞'"></div>
-                            </div>
-                            <div class="bg-callout rounded-xl p-3 text-center">
-                                <div class="text-[10px] font-semibold uppercase tracking-wider text-faint">Portals</div>
-                                <div class="text-[16px] font-bold text-text mt-1">
-                                    <span x-text="usageCurrent.portals || 0"></span>
-                                    <span class="text-[11px] text-faint" x-text="' / ' + ((usageCurrent.portals_limit ?? 999999) >= 999999 ? '∞' : usageCurrent.portals_limit)"></span>
-                                </div>
-                            </div>
                         </div>
                     </div>
 

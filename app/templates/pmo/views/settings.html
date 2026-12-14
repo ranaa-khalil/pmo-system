@@ -1,36 +1,26 @@
-<!-- ============ SETTINGS VIEW — screen 13 ============ -->
+            <!-- ============ SETTINGS VIEW ============ -->
             <div x-show="route === 'settings'" class="view-enter flex flex-col gap-8">
-                <div class="min-w-0 flex-1">
+                <div>
                     <h1 class="text-[30px] font-bold leading-tight tracking-[-0.02em] text-text sm:text-[34px]">Settings</h1>
                     <p class="mt-1.5 text-[15px] text-muted">Workspace, integrations, automations and how the app looks. Your own details are on your <button type="button" class="font-medium text-accent hover:underline" @click="navigate('profile')">Profile</button>.</p>
                 </div>
 
-                <!-- Tab bar: screen 13's five tabs -->
-                <div class="flex flex-wrap items-center gap-1 border-b border-line">
-                    <button type="button" @click="settingsTab = 'workspace'"
+                <!-- Tab bar -->
+                <div class="flex items-center gap-1 border-b border-line">
+                    <button @click="settingsTab = 'personal'"
                             class="px-4 py-2.5 text-[13px] font-medium transition-all border-b-2 -mb-px"
-                            :class="settingsTab === 'workspace' ? 'border-accent text-text' : 'border-transparent text-faint hover:text-muted'">
-                        Workspace
+                            :class="settingsTab === 'personal' ? 'border-brand-600 text-brand-600' : 'border-transparent text-faint hover:text-muted'">
+                        Personal
                     </button>
-                    <button type="button" @click="settingsTab = 'integrations'"
+                    <button x-show="canManageUsers" @click="settingsTab = 'users'"
                             class="px-4 py-2.5 text-[13px] font-medium transition-all border-b-2 -mb-px"
-                            :class="settingsTab === 'integrations' ? 'border-accent text-text' : 'border-transparent text-faint hover:text-muted'">
-                        Integrations
+                            :class="settingsTab === 'users' ? 'border-brand-600 text-brand-600' : 'border-transparent text-faint hover:text-muted'">
+                        Users
                     </button>
-                    <button type="button" x-show="canManageUsers" @click="settingsTab = 'automations'"
+                    <button x-show="canManageUsers" @click="settingsTab = 'tenant'"
                             class="px-4 py-2.5 text-[13px] font-medium transition-all border-b-2 -mb-px"
-                            :class="settingsTab === 'automations' ? 'border-accent text-text' : 'border-transparent text-faint hover:text-muted'">
-                        Automations
-                    </button>
-                    <button type="button" x-show="canManageUsers" @click="settingsTab = 'lifecycle'"
-                            class="px-4 py-2.5 text-[13px] font-medium transition-all border-b-2 -mb-px"
-                            :class="settingsTab === 'lifecycle' ? 'border-accent text-text' : 'border-transparent text-faint hover:text-muted'">
-                        Lifecycle
-                    </button>
-                    <button type="button" x-show="canManageUsers" @click="settingsTab = 'appearance'"
-                            class="px-4 py-2.5 text-[13px] font-medium transition-all border-b-2 -mb-px"
-                            :class="settingsTab === 'appearance' ? 'border-accent text-text' : 'border-transparent text-faint hover:text-muted'">
-                        Appearance
+                            :class="settingsTab === 'tenant' ? 'border-brand-600 text-brand-600' : 'border-transparent text-faint hover:text-muted'">
+                        Tenant Settings
                     </button>
                 </div>
 
@@ -67,13 +57,6 @@
                         </div>
                     </div>
                     <!-- RACI Roles card -->
-
-                    <!-- Members live on the Team page (screen 12) -->
-                    <div class="rounded-lg border border-dashed border-line p-4 text-[13px] text-muted">
-                        Members and their roles are managed on the
-                        <button type="button" class="font-medium text-accent hover:underline" @click="navigate('team')">Team</button>
-                        page.
-                    </div>
 
                     <div x-show="canManageUsers" class="contents">
                     <!-- Assign Account Manager card -->
@@ -143,8 +126,6 @@
                         </div>
                         <button @click="assignRole()" class="mt-3 text-[13px] font-medium text-white btn-primary px-4 py-2 rounded-xl transition-all">Assign</button>
                     </div>
-                </div>
-
                     </div>
                     <div x-show="canManageUsers" class="contents">
                     <!-- Tenant General card -->
@@ -274,7 +255,15 @@
                     </div>
 
                     </div>
+                    <!-- Members live on the Team page (screen 12) -->
+                    <div class="rounded-lg border border-dashed border-line p-4 text-[13px] text-muted">
+                        Members and their roles are managed on the
+                        <button type="button" class="font-medium text-accent hover:underline" @click="navigate('team')">Team</button>
+                        page.
+                    </div>
+                
                 </div>
+
                 <!-- ===== TAB: INTEGRATIONS ===== -->
                 <div x-show="settingsTab === 'integrations'" x-cloak class="space-y-6">
                     <!-- Slack digest integration (D4: second) -->
@@ -329,8 +318,6 @@
                             </template>
                         </div>
                     </div>
-                </div>
-
                     <div x-show="canManageUsers" class="contents">
                     <!-- Integrations card -->
                     <div class="surface rounded-2xl border border-line p-6">
@@ -361,7 +348,9 @@
                     </div>
 
                     </div>
+
                 </div>
+
                 <!-- ===== TAB: AUTOMATIONS ===== -->
                 <div x-show="settingsTab === 'automations' && canManageUsers" x-cloak class="space-y-6">
                     <!-- Officer card (Unified System v2 §2 route 10: rules ON by default, one click off, Scan now, digest schedule) -->
@@ -525,7 +514,9 @@
                         <p x-show="!automationRules.length" class="text-[12px] text-faint py-2">No agents yet — describe one above in plain language, or run a scan and the system proposes automations from real patterns.</p>
                     </div>
 
+
                 </div>
+
                 <!-- ===== TAB: LIFECYCLE ===== -->
                 <div x-show="settingsTab === 'lifecycle' && canManageUsers" x-cloak class="space-y-6">
                     <!-- P4: Lifecycle Template Builder card -->
@@ -585,9 +576,9 @@
                         </div>
                         <p x-show="!lifecycleTemplates.length" class="text-[12px] text-faint py-2">No custom templates yet — new project types use the built-in Software lifecycle.</p>
                     </div>
-                </div>
 
                 </div>
+
                 <!-- ===== TAB: APPEARANCE ===== -->
                 <div x-show="settingsTab === 'appearance' && canManageUsers" x-cloak class="space-y-6">
                     <!-- Branding & Identity card -->
@@ -653,6 +644,9 @@
                         <button @click="saveTenantBranding()" class="mt-4 text-[13px] font-medium text-white btn-primary px-4 py-2 rounded-xl transition-all">Save Branding</button>
                     </div>
 
+
                 </div>
+
+
                 <!-- Super admin panel moved to dedicated dashboard view -->
             </div>

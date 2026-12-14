@@ -20,6 +20,7 @@
                         <button type="button" role="radio" aria-checked="true" :aria-checked="taskWhose === 'mine'" class="press flex h-7 items-center gap-1.5 rounded px-2.5 text-[13px]" :class="taskWhose === 'mine' ? 'bg-bg font-medium text-text shadow-card' : 'text-muted hover:text-text'" @click="taskWhose = 'mine'">Mine</button>
                         <button type="button" role="radio" aria-checked="false" :aria-checked="taskWhose === 'team'" class="press flex h-7 items-center gap-1.5 rounded px-2.5 text-[13px]" :class="taskWhose === 'team' ? 'bg-bg font-medium text-text shadow-card' : 'text-muted hover:text-text'" @click="taskWhose = 'team'">Team</button>
                     </div>
+                    <button type="button" class="press inline-flex select-none items-center justify-center gap-1.5 whitespace-nowrap rounded-md font-medium disabled:cursor-not-allowed h-8 px-3 text-[13px] bg-accent text-on-accent shadow-[inset_0_-1px_0_rgba(0,0,0,0.12)] hover:bg-accent-hover disabled:bg-hover disabled:text-faint disabled:shadow-none" @click="openTaskModal()">New task</button>
                 </div>
             </div>
         </div>

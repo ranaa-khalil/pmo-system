@@ -22,7 +22,7 @@
          the drawer rendered w-full uncapped (read as full-screen) and new
          board classes were missing. Pinned by test_css_version_parity. -->
     <link rel="preload" href="/static/fonts/InterVariable.woff2" as="font" type="font/woff2" crossorigin>
-    <link rel="stylesheet" href="/static/css/tailwind.compiled.css?v=20261213s">
+    <link rel="stylesheet" href="/static/css/tailwind.compiled.css?v=20261214a">
     <script nonce="{{ csp_nonce }}" src="/static/chart.umd.min.js"></script>
     <script nonce="{{ csp_nonce }}" src="/static/marked.min.js"></script>
     <!-- App CSS — modular (theme → components → views, original cascade order) -->
@@ -55,6 +55,8 @@
 <!-- ==================== APP SHELL ==================== -->
 <!-- Handoff scroll model: the PAGE scrolls (min-h-dvh flex row, sticky sidebar) -->
 <div x-show="isLoggedIn" x-cloak class="flex min-h-dvh">
+    <!-- Handoff 02-04: skip-to-content a11y link (first focusable element) -->
+    <a href="#main-content" class="sr-only focus:not-sr-only focus:absolute focus:z-[60] focus:m-2 focus:rounded focus:bg-accent focus:px-3 focus:py-1.5 focus:text-[13px] focus:text-on-accent">Skip to content</a>
     {% include 'pmo/shell/sidebar.html' %}
 
     <!-- ==================== MAIN CONTENT ==================== -->
@@ -62,7 +64,7 @@
         {% include 'pmo/shell/topbar.html' %}
 
         <!-- Page content -->
-        <main :class="['today','dashboard','decisions','client-detail','settings','profile'].includes(route) ? 'max-w-[1040px]' : (route === 'work' ? 'max-w-none' : 'max-w-[1200px]')" class="mx-auto flex w-full flex-col gap-8 px-5 pb-24 pt-6 sm:px-10 sm:pt-8">
+        <main id="main-content" :class="['today','dashboard','decisions','client-detail','settings','profile'].includes(route) ? 'max-w-[1040px]' : (route === 'work' ? 'max-w-none' : 'max-w-[1200px]')" class="mx-auto flex w-full flex-col gap-8 px-5 pb-24 pt-6 sm:px-10 sm:pt-8">
 
 {% include 'pmo/views/home.html' %}
 

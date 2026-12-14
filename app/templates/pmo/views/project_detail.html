@@ -113,7 +113,7 @@
                          Overdue / Blocked / KPIs on target / Open RAID -->
                     <div class="stagger grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6">
                         <div class="block rounded-lg border border-line px-4 py-3.5 text-left">
-                            <div class="text-xs text-muted" title="A 0-100% score from overdue work, blockers, open high risks and KPIs off target.">Health</div>
+                            <div class="text-xs text-muted" title="A 0–100% score from overdue work, blockers, open high risks and KPIs off target.">Health</div>
                             <div class="mt-1 text-2xl font-semibold tabular-nums" :class="projectHealth ? healthColor(projectHealth?.health_score).split(' ')[0] : ''" x-text="projectHealth ? projectHealth.health_score + '%' : '—'"></div>
                             <div class="mt-0.5 truncate text-xs text-muted" x-text="projectHealth?.status || 'Not measured'"></div>
                         </div>
@@ -135,7 +135,7 @@
                         <button type="button" @click="setProjectTab('kpis')" class="block rounded-lg border border-line px-4 py-3.5 text-left lift w-full hover:border-faint">
                             <div class="text-xs text-muted">KPIs on target</div>
                             <div class="mt-1 text-2xl font-semibold tabular-nums"><span x-text="projectKpisOnTarget"></span><span class="ml-1 text-sm font-normal text-muted" x-text="'of ' + (projectCoverage?.kpi_total ?? 0)"></span></div>
-                            <div class="mt-0.5 truncate text-xs text-muted" x-text="projectCoverage?.kpi_total ? ((projectCoverage?.kpis_with_work ?? 0) < projectCoverage.kpi_total ? (projectCoverage.kpi_total - (projectCoverage?.kpis_with_work ?? 0)) + ' unmeasured' : 'all measured') : 'No KPIs yet'"></div>
+                            <div class="mt-0.5 truncate text-xs text-muted" x-text="projectCoverage?.kpi_total ? ((projectCoverage?.kpis_with_work ?? 0) < projectCoverage.kpi_total ? (projectCoverage.kpi_total - (projectCoverage?.kpis_with_work ?? 0)) + ' goals unmeasured' : 'all measured') : 'No KPIs yet'"></div>
                         </button>
                         <button type="button" @click="setProjectTab('risks')" class="block rounded-lg border border-line px-4 py-3.5 text-left lift w-full hover:border-faint">
                             <div class="text-xs text-muted" title="Risks, assumptions, issues and dependencies">Open RAID</div>
@@ -196,7 +196,7 @@
                          aging risks. Each row opens its surface in 1 click. -->
                     <div class="surface rounded-2xl border border-line p-5">
                         <div class="flex items-center justify-between mb-2">
-                            <h3 class="text-[14px] font-semibold text-text">What needs you</h3>
+                            <h3 class="text-[14px] font-semibold text-text">Needs you here</h3>
                             <span class="text-[11px] font-semibold px-2 py-0.5 rounded-full"
                                   :class="projectNeedsYou.length > 0 ? 'bg-tone-red-bg text-tone-red' : 'bg-tone-green-bg text-tone-green'"
                                   x-text="projectNeedsYou.length"></span>
@@ -214,7 +214,7 @@
                                 </button>
                             </template>
                             <div class="text-[10px] text-faint px-2 pt-1" x-show="projectNeedsYou.length > 6"
-                                 x-text="'+' + (projectNeedsYou.length - 6) + ' more — see Today'"></div>
+                                 x-text="'+' + (projectNeedsYou.length - 6) + ' more on Home'"></div>
                         </div>
                     </div>
 
@@ -3236,6 +3236,8 @@
                 Add risk with AI
             </button>
         </div>
+        <!-- Handoff 24: the RAID intro sentence under the toolbar -->
+        <p class="mb-4 text-[13px] text-muted">Risks, assumptions, issues and dependencies: anything that could stop the project, scored by severity × probability.</p>
 
         <!-- RAID: inline create card -->
         <div x-show="raidCreateOpen" x-cloak class="surface rounded-2xl border border-line p-5 mb-4">

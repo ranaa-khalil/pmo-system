@@ -57,7 +57,7 @@
             </div>
 
             <h2 class="text-2xl font-semibold tracking-tight">Welcome back</h2>
-            <p class="mt-1.5 text-sm text-muted">Sign in to <span x-text="tenantBranding && tenantBranding.app_name ? tenantBranding.app_name : 'Obelion PMO'"></span> · your workspace</p>
+            <p class="mt-1.5 text-sm text-muted">Sign in to <span x-text="tenantBranding && tenantBranding.app_name ? tenantBranding.app_name : 'Obelion PMO'"></span> · <span x-text="tenantBranding && tenantBranding.name ? tenantBranding.name + ' workspace' : 'your workspace'"></span></p>
 
             <!-- Reset token banner (from email link) — kept feature -->
             <div x-show="hasResetTokenFromUrl" x-cloak

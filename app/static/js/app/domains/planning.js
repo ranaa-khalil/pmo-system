@@ -950,7 +950,7 @@ openProfileFromMenu() {
 
 get pageTitle() {
     if (this.route === 'project-detail' && this.selectedProject) return this.selectedProject.name;
-    return { today: 'Home', work: 'Work board', decisions: 'Decisions', dashboard: 'Dashboard', clients: 'Clients', 'client-detail': 'Client Detail', projects: 'All projects', 'project-detail': 'Project Detail', tasks: 'Tasks', roadmap: 'Roadmap', docs: 'Documentation', settings: 'Settings', team: 'Team', profile: 'Profile' }[this.route] || '';
+    return { today: 'Home', work: 'Work board', decisions: 'Decisions', reports: 'Reports', dashboard: 'Dashboard', clients: 'Clients', 'client-detail': 'Client Detail', projects: 'All projects', 'project-detail': 'Project Detail', tasks: 'My tasks', roadmap: 'Roadmap', docs: 'Documentation', settings: 'Settings', team: 'Team', profile: 'Profile' }[this.route] || '';
 },
 get stats() {
     const ds = this.dashStats || {};
@@ -993,9 +993,13 @@ get timelineMonths() {
     const monthNames = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
     while (cur <= max) {
         const q = Math.floor(cur.getMonth() / 3) + 1;
+        const m = cur.getMonth();
+        // Handoff 06: a year label at the window start and at January
+        // ('May ’26'), bare month names elsewhere.
+        const yearTag = (m === 0 || months.length === 0) ? ' \u2019' + String(cur.getFullYear()).slice(2) : '';
         months.push({
             key: cur.getFullYear() + '-' + cur.getMonth(),
-            label: monthNames[cur.getMonth()],
+            label: monthNames[m] + yearTag,
             year: cur.getFullYear().toString(),
             isQuarter: cur.getMonth() % 3 === 0,
             quarter: 'Q' + q,

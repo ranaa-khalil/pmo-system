@@ -230,6 +230,17 @@ formatTimeAgo(dateStr) {
     return date.toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
 },
 
+// Handoff 02: the home Recent activity rows carry absolute timestamps
+// ('9 Dec 2026, 02:00'). formatTimeAgo stays for the notification panel.
+formatTimeAbs(dateStr) {
+    if (!dateStr) return '';
+    const d = new Date(dateStr);
+    if (isNaN(d)) return '';
+    const date = d.toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' });
+    const time = d.toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit', hour12: false });
+    return date + ', ' + time;
+},
+
 activityIcon(action) {
     const icons = {
         created: '✨', updated: '✏️', deleted: '🗑️', advanced: '➡️',
@@ -420,6 +431,10 @@ logout() {
 
 navigate(route) {
     if (this.route === 'dashboard' && route !== 'dashboard') { this.destroyCharts(); }
+    // Stale-overlay rule (handoff 21): the item drawer must never stay
+    // mounted behind another page — close it whenever navigation leaves
+    // the project workspace.
+    if (route !== 'project-detail' && this.selectedWorkItem) { this.closeWorkItem(); }
     this.route = route;
     if (route === 'roadmap') {
         this.loadAllRoadmaps().then(() => {
@@ -450,6 +465,9 @@ navigate(route) {
     if (route === 'projects' || route === 'project-detail') { this.loadItemTypes(); }
     if (route === 'settings') { this.loadTenant(); this.loadMembers(); this.loadIntegrations(); this.loadTenantLimits(); this.loadAutomation(); this.loadLifecycle(); this.loadOfficerStatus(); }
     if (route === 'admin-dashboard' || route === 'admin-tenants' || route === 'admin-plans') { this.loadAdminInsights(); this.loadAdminPlans(); }
+    // Per-screen document title (handoff 01-04): '<Page> · <app name>'.
+    const brand = (this.tenantBranding && this.tenantBranding.app_name) || 'Obelion PMO';
+    document.title = this.pageTitle ? this.pageTitle + ' · ' + brand : brand + ' — PMO System';
     // URL routing (screens 02/03/05): every nav paints a shareable path.
     // The legacy '#/p/{id}/{tab}' project deep-link machinery stays.
     const path = this.pathForRoute(route);
@@ -490,6 +508,12 @@ initFromURL() {
     const route = this.routeFromPath(path);
     if (route && route !== this.route && route !== 'project-detail') {
         this.navigate(route);
+    } else if (route === 'today' && !this.today && !this.todayLoading) {
+        // Restore path: the boot above leaves this.route at its default
+        // ('today'), so the navigate() branch never runs and loadToday()
+        // would never fire — Home rendered empty (no home summary,
+        // needs-you, drift radar) until the user navigated away and back.
+        this.loadToday();
     }
 },
 

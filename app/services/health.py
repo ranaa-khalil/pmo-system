@@ -182,7 +182,7 @@ def compute_project_health(db: Session, tenant_id: int, project_id: int) -> dict
         status = "Healthy"
         status_color = "emerald"
     elif health_score >= 60:
-        status = "At Risk"
+        status = "Needs attention"
         status_color = "amber"
     elif health_score >= 40:
         status = "Warning"

@@ -199,7 +199,7 @@
                         <span class="font-medium" x-text="a.user_name || 'System'"></span>
                         <span x-text="' ' + (a.summary || '')"></span>
                     </div>
-                    <time class="shrink-0 text-xs text-muted" :datetime="a.created_at" x-text="formatTimeAgo(a.created_at)"></time>
+                    <time class="shrink-0 text-xs text-muted" :datetime="a.created_at" x-text="formatTimeAbs(a.created_at)"></time>
                 </li>
             </template>
         </ul>

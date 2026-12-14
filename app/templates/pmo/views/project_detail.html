@@ -1,65 +1,103 @@
 
             <div x-show="route === 'project-detail' && selectedProject" x-cloak class="mb-6"
                  x-effect="projectRouteEffect()">
-                <!-- Back button -->
-                <button @click="backToProjects()" class="flex items-center gap-2 text-[13px] text-muted hover:text-text mb-4 transition-colors">
-                    <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M10 19l-7-7m0 0l7-7m-7 7h18"/></svg>
-                    Back to Projects
-                </button>
-
-                <!-- Project header -->
-                <div class="flex items-start gap-4 mb-6">
-                    <div class="w-14 h-14 rounded-2xl bg-brand-600 flex items-center justify-center text-white text-xl font-bold shadow-sm flex-shrink-0" x-text="selectedProject?.name?.charAt(0)"></div>
-                    <div class="flex-1 min-w-0">
-                        <div class="flex items-center gap-3">
-                            <h1 class="text-[26px] font-bold text-text tracking-tight" x-text="selectedProject?.name"></h1>
-                            <span class="flex items-center gap-1.5 text-[11px] font-semibold px-2.5 py-1 rounded-lg"
-                                  :class="selectedProject?.status === 'Active' ? 'bg-tone-green-bg text-tone-green' : 'bg-tone-yellow-bg text-tone-yellow'">
-                                <span class="w-1.5 h-1.5 rounded-full" :class="selectedProject?.status === 'Active' ? 'bg-fill-green' : 'bg-fill-orange'"></span>
-                                <span x-text="selectedProject?.status"></span>
-                            </span>
-                            <div x-show="selectedProject?.health" class="inline-flex items-center gap-1.5 text-[11px] font-medium px-2.5 py-1 rounded-lg"
-                                 :class="selectedProject?.health === 'On track' ? 'bg-tone-green-bg text-tone-green' : selectedProject?.health === 'At risk' ? 'bg-tone-yellow-bg text-tone-yellow' : 'bg-tone-red-bg text-tone-red'">
-                                <span class="w-1.5 h-1.5 rounded-full"
-                                      :class="selectedProject?.health === 'On track' ? 'bg-fill-green' : selectedProject?.health === 'At risk' ? 'bg-fill-orange' : 'bg-fill-red'"></span>
-                                <span x-text="selectedProject?.health"></span>
-                            </div>
+                <!-- Project header (handoff 15): 44px tone icon + h1 + subtitle,
+                     then the meta row (status chip + client link + lead + next
+                     release). Draft/Reports stay (features — always visible). -->
+                <div class="flex flex-col gap-4 mb-6">
+                    <div class="flex flex-wrap items-center gap-4">
+                        <span aria-hidden="true" class="inline-flex shrink-0 items-center justify-center font-semibold bg-tone-purple-bg text-tone-purple" style="width: 44px; height: 44px; font-size: 24px; border-radius: 9.68px;" x-text="selectedProject?.name?.charAt(0)"></span>
+                        <div class="min-w-0 flex-1">
+                            <h1 class="text-[28px] font-bold leading-tight tracking-[-0.02em]" x-text="selectedProject?.name"></h1>
+                            <p class="mt-0.5 truncate text-[14px] text-muted" x-show="selectedProject?.description" x-text="selectedProject?.description"></p>
                         </div>
-                        <div class="flex items-center gap-3 mt-1.5">
-                            <span class="text-[12px] text-muted font-medium" x-text="getClientName(selectedProject?.client_id)"></span>
-                            <template x-if="selectedProject?.github_repo">
-                                <a :href="'https://github.com/' + selectedProject.github_repo" target="_blank" class="inline-flex items-center gap-1 text-[11px] text-faint hover:text-text transition-colors">
-                                    <svg class="w-3.5 h-3.5" fill="currentColor" viewBox="0 0 24 24"><path d="M12 0C5.37 0 0 5.37 0 12c0 5.31 3.435 9.795 8.205 11.385.6.105.825-.255.825-.57 0-.285-.015-1.23-.015-2.235-3.015.555-3.795-.735-4.035-1.41-.135-.345-.72-1.41-1.23-1.695-.42-.225-1.02-.78-.015-.795.945-.015 1.62.87 1.845 1.23 1.08 1.815 2.805 1.305 3.495.99.105-.78.42-1.305.765-1.605-2.67-.3-5.46-1.335-5.46-5.925 0-1.305.465-2.385 1.23-3.225-.12-.3-.54-1.53.12-3.18 0 0 1.005-.315 3.3 1.23.96-.27 1.98-.405 3-.405s2.04.135 3 .405c2.295-1.56 3.3-1.23 3.3-1.23.66 1.65.24 2.88.12 3.18.765.84 1.23 1.905 1.23 3.225 0 4.605-2.805 5.625-5.475 5.925.435.375.81 1.095.81 2.22 0 1.605-.015 2.895-.015 3.3 0 .315.225.69.825.57A12.02 12.02 0 0024 12c0-6.63-5.37-12-12-12z"/></svg>
-                                    <span x-text="selectedProject.github_repo"></span>
-                                </a>
-                            </template>
+                        <div class="flex shrink-0 items-center gap-2">
+                            <button @click="openDraftDesk()" class="inline-flex items-center gap-2 text-[12px] font-medium text-on-accent bg-accent px-3 py-2 rounded-lg hover:bg-accent-hover transition-colors" title="Draft Desk — per-audience drafts, editable before send">
+                                <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z"/></svg>
+                                Draft update
+                            </button>
+                            <button @click="openStatusReport()" class="inline-flex items-center gap-2 text-[12px] font-medium text-muted px-3 py-2 rounded-lg border border-line hover:bg-callout transition-colors">
+                                <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M9 17v-2m3 2v-4m3 4v-6m2 10H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/></svg>
+                                Reports
+                            </button>
                         </div>
                     </div>
-                    <button @click="openDraftDesk()" class="flex-shrink-0 inline-flex items-center gap-2 text-[12px] font-medium text-white bg-brand-600 px-3.5 py-2 rounded-xl hover:bg-brand-700 transition-colors shadow-sm" title="Draft Desk — per-audience drafts, editable before send">
-                        <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z"/></svg>
-                        Draft update
-                    </button>
-                    <button @click="openStatusReport()" class="flex-shrink-0 inline-flex items-center gap-2 text-[12px] font-medium text-muted px-3.5 py-2 rounded-xl border border-line hover:bg-callout transition-colors">
-                        <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M9 17v-2m3 2v-4m3 4v-6m2 10H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/></svg>
-                        Reports
-                    </button>
+                    <div class="flex flex-wrap items-center gap-x-5 gap-y-2 text-[13px]">
+                        <span class="inline-flex h-[22px] items-center gap-1 whitespace-nowrap rounded px-2 text-xs font-medium"
+                              :class="selectedProject?.status === 'Active' ? 'bg-tone-green-bg text-tone-green' : 'bg-tone-yellow-bg text-tone-yellow'"
+                              x-text="selectedProject?.status"></span>
+                        <a class="text-muted hover:text-text cursor-pointer" @click="openClient(selectedProject?.client_id)" x-show="selectedProject?.client_id" x-text="getClientName(selectedProject?.client_id)"></a>
+                        <template x-if="projectLead">
+                            <span class="flex items-center gap-1.5 text-muted" title="Project lead">
+                                <span aria-hidden="true" class="inline-flex shrink-0 items-center justify-center rounded-full font-semibold bg-tone-purple-bg text-tone-purple" style="width: 20px; height: 20px; font-size: 9px;" x-text="userInitials(projectLead.name)"></span>
+                                <span x-text="projectLead.name"></span>
+                            </span>
+                        </template>
+                        <button type="button" class="text-muted hover:text-text" x-show="projectNextRelease" @click="setProjectTab('releases')">
+                            Next: v<span x-text="projectNextRelease?.version"></span> · <span x-text="projectNextRelease?.status"></span> · <span x-text="projectNextRelease?.target_date || 'TBD'"></span>
+                        </button>
+                    </div>
                 </div>
-
-                <!-- Tabs -->
-                <div class="flex gap-0.5 border-b border-line mb-6 overflow-x-auto">
-                    <button @click="projectTab='cockpit'" :class="projectTab==='cockpit' ? 'tab-active text-brand-600' : 'text-muted hover:text-text'" class="px-4 py-2.5 text-[13px] font-medium transition-colors whitespace-nowrap">Cockpit</button>
-                    <button @click="projectTab='kpis'" :class="projectTab==='kpis' ? 'tab-active text-brand-600' : 'text-muted hover:text-text'" class="px-4 py-2.5 text-[13px] font-medium transition-colors whitespace-nowrap">KPIs</button>
-                    <button @click="projectTab='roadmap'" :class="projectTab==='roadmap' ? 'tab-active text-brand-600' : 'text-muted hover:text-text'" class="px-4 py-2.5 text-[13px] font-medium transition-colors whitespace-nowrap">Roadmap</button>
-                    <button @click="projectTab='backlog'" :class="projectTab==='backlog' ? 'tab-active text-brand-600' : 'text-muted hover:text-text'" class="px-4 py-2.5 text-[13px] font-medium transition-colors whitespace-nowrap">Backlog</button>
-                    <button @click="projectTab='docs'" :class="projectTab==='docs' ? 'tab-active text-brand-600' : 'text-muted hover:text-text'" class="px-4 py-2.5 text-[13px] font-medium transition-colors whitespace-nowrap">Docs</button>
-                    <button @click="projectTab='risks'" :class="projectTab==='risks' ? 'tab-active text-brand-600' : 'text-muted hover:text-text'" class="px-4 py-2.5 text-[13px] font-medium transition-colors whitespace-nowrap">RAID</button>
-                    <button @click="projectTab='releases'" :class="projectTab==='releases' ? 'tab-active text-brand-600' : 'text-muted hover:text-text'" class="px-4 py-2.5 text-[13px] font-medium transition-colors whitespace-nowrap">Releases</button>
-                    <button @click="projectTab='stakeholders'" :class="projectTab==='stakeholders' ? 'tab-active text-brand-600' : 'text-muted hover:text-text'" class="px-4 py-2.5 text-[13px] font-medium transition-colors whitespace-nowrap">Stakeholders</button>
-                    <button @click="projectTab='infrastructure'" :class="projectTab==='infrastructure' ? 'tab-active text-brand-600' : 'text-muted hover:text-text'" class="px-4 py-2.5 text-[13px] font-medium transition-colors whitespace-nowrap">Infrastructure</button>
-                    <button @click="projectTab='github'" :class="projectTab==='github' ? 'tab-active text-brand-600' : 'text-muted hover:text-text'" class="px-4 py-2.5 text-[13px] font-medium transition-colors whitespace-nowrap">GitHub Board</button>
-                    <button @click="projectTab='env'" :class="projectTab==='env' ? 'tab-active text-brand-600' : 'text-muted hover:text-text'" class="px-4 py-2.5 text-[13px] font-medium transition-colors whitespace-nowrap">Env & Personas</button>
+                <!-- Tabs (handoff 15): 6 group tabs, icons + counts, monochrome
+                    active + underline. The group layer maps the fine-grained
+                    cockpit tabs onto Overview | Plan | Work | Releases |
+                    Governance | Team & setup; multi-tab groups get sub-pills. -->
+                <div class="mb-6">
+                    <div role="tablist" aria-label="Project sections" class="no-scrollbar relative flex items-end gap-0.5 overflow-x-auto border-b border-line">
+                        <button role="tab" type="button" data-tab="overview" :aria-selected="String(projectTabGroup(projectTab) === 'overview')"
+                                @click="setProjectGroup('overview')"
+                                class="flex items-center gap-1.5 whitespace-nowrap rounded-t-md px-2.5 pb-2.5 pt-1.5 text-sm transition-colors"
+                                :class="projectTabGroup(projectTab) === 'overview' ? 'font-medium text-text border-b-2 border-text -mb-px' : 'text-muted hover:text-text'">
+                            <svg xmlns="http://www.w3.org/2000/svg" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15.6 2.7a10 10 0 1 0 5.7 5.7"></path><circle cx="12" cy="12" r="2"></circle><path d="M13.4 10.6 19 5"></path></svg>
+                            Overview
+                        </button>
+                        <button role="tab" type="button" data-tab="plan" :aria-selected="String(projectTabGroup(projectTab) === 'plan')"
+                                @click="setProjectGroup('plan')"
+                                class="flex items-center gap-1.5 whitespace-nowrap rounded-t-md px-2.5 pb-2.5 pt-1.5 text-sm transition-colors"
+                                :class="projectTabGroup(projectTab) === 'plan' ? 'font-medium text-text border-b-2 border-text -mb-px' : 'text-muted hover:text-text'">
+                            <svg xmlns="http://www.w3.org/2000/svg" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"></circle><circle cx="12" cy="12" r="6"></circle><circle cx="12" cy="12" r="2"></circle></svg>
+                            Plan
+                        </button>
+                        <button role="tab" type="button" data-tab="work" :aria-selected="String(projectTabGroup(projectTab) === 'work')"
+                                @click="setProjectGroup('work')"
+                                class="flex items-center gap-1.5 whitespace-nowrap rounded-t-md px-2.5 pb-2.5 pt-1.5 text-sm transition-colors"
+                                :class="projectTabGroup(projectTab) === 'work' ? 'font-medium text-text border-b-2 border-text -mb-px' : 'text-muted hover:text-text'">
+                            <svg xmlns="http://www.w3.org/2000/svg" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M13 5h8"></path><path d="M13 12h8"></path><path d="M13 19h8"></path><path d="m3 17 2 2 4-4"></path><rect x="3" y="4" width="6" height="6" rx="1"></rect></svg>
+                            Work<span class="text-xs tabular-nums text-faint" x-text="selectedProject?.items_total"></span>
+                        </button>
+                        <button role="tab" type="button" data-tab="releases" :aria-selected="String(projectTabGroup(projectTab) === 'releases')"
+                                @click="setProjectGroup('releases')"
+                                class="flex items-center gap-1.5 whitespace-nowrap rounded-t-md px-2.5 pb-2.5 pt-1.5 text-sm transition-colors"
+                                :class="projectTabGroup(projectTab) === 'releases' ? 'font-medium text-text border-b-2 border-text -mb-px' : 'text-muted hover:text-text'">
+                            <svg xmlns="http://www.w3.org/2000/svg" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 15v5s3.03-.55 4-2c1.08-1.62 0-5 0-5"></path><path d="M4.5 16.5c-1.5 1.26-2 5-2 5s3.74-.5 5-2c.71-.84.7-2.13-.09-2.91a2.18 2.18 0 0 0-2.91-.09"></path><path d="M9 12a22 22 0 0 1 2-3.95A12.88 12.88 0 0 1 22 2c0 2.72-.78 7.5-6 11a22.4 22.4 0 0 1-4 2z"></path><path d="M9 12H4s.55-3.03 2-4c1.62-1.08 5 .05 5 .05"></path></svg>
+                            Releases<span class="text-xs tabular-nums text-faint" x-show="projectReleases?.length" x-text="projectReleases?.length"></span>
+                        </button>
+                        <button role="tab" type="button" data-tab="governance" :aria-selected="String(projectTabGroup(projectTab) === 'governance')"
+                                @click="setProjectGroup('governance')"
+                                class="flex items-center gap-1.5 whitespace-nowrap rounded-t-md px-2.5 pb-2.5 pt-1.5 text-sm transition-colors"
+                                :class="projectTabGroup(projectTab) === 'governance' ? 'font-medium text-text border-b-2 border-text -mb-px' : 'text-muted hover:text-text'">
+                            <svg xmlns="http://www.w3.org/2000/svg" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 18v-7"></path><path d="M11.119 2.205a2 2 0 0 1 1.762 0l7.84 3.846A.5.5 0 0 1 20.5 7h-17a.5.5 0 0 1-.22-.949z"></path><path d="M14 18v-7"></path><path d="M18 18v-7"></path><path d="M3 22h18"></path><path d="M6 18v-7"></path></svg>
+                            Governance<span class="text-xs tabular-nums text-faint" x-show="projectOpenRaidCount" x-text="projectOpenRaidCount"></span>
+                        </button>
+                        <button role="tab" type="button" data-tab="team" :aria-selected="String(projectTabGroup(projectTab) === 'team')"
+                                @click="setProjectGroup('team')"
+                                class="flex items-center gap-1.5 whitespace-nowrap rounded-t-md px-2.5 pb-2.5 pt-1.5 text-sm transition-colors"
+                                :class="projectTabGroup(projectTab) === 'team' ? 'font-medium text-text border-b-2 border-text -mb-px' : 'text-muted hover:text-text'">
+                            <svg xmlns="http://www.w3.org/2000/svg" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 21a8 8 0 0 0-16 0"></path><circle cx="10" cy="8" r="5"></circle><path d="M22 20c0-3.37-2-6.5-4-8a5 5 0 0 0-.45-8.3"></path></svg>
+                            Team &amp; setup
+                        </button>
+                    </div>
+                    <!-- Sub-tab pills for the multi-tab groups (handoff's
+                         16/17 plan, 24/25/26 governance, 28/29 team screens) -->
+                    <div class="mt-2 flex items-center gap-1.5" x-show="projectGroupMembers(projectTabGroup(projectTab)).length > 1" x-cloak>
+                        <template x-for="sub in projectGroupMembers(projectTabGroup(projectTab))" :key="'sub-' + sub.tab">
+                            <button type="button" @click="setProjectTab(sub.tab)"
+                                    class="h-7 whitespace-nowrap rounded-full border px-2.5 text-[12px] transition-colors"
+                                    :class="projectTab === sub.tab ? 'border-text bg-text text-bg font-medium' : 'border-line text-muted hover:bg-hover hover:text-text'"
+                                    x-text="sub.label"></button>
+                        </template>
+                    </div>
                 </div>
-
                 <!-- Cockpit tab (Rethink v2 Phase D2) — the DEFAULT landing: one viewport
                      of decision inputs. The verdict bar (health-with-why, next release,
                      open gates, open RAID, coverage — each number a button into its
@@ -71,6 +109,40 @@
                      approvals inbox (Today), Vision into Plan depth (Docs), the
                      Overview into the cockpit + the KPIs tab's Traceability Matrix. -->
                 <div x-show="projectTab==='cockpit'" class="max-w-5xl space-y-4">
+                    <!-- 6 stat cards (handoff 15): Health / Items shipped /
+                         Overdue / Blocked / KPIs on target / Open RAID -->
+                    <div class="stagger grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6">
+                        <div class="block rounded-lg border border-line px-4 py-3.5 text-left">
+                            <div class="text-xs text-muted" title="A 0-100% score from overdue work, blockers, open high risks and KPIs off target.">Health</div>
+                            <div class="mt-1 text-2xl font-semibold tabular-nums" x-text="projectHealth ? projectHealth.health_score + '%' : '—'"></div>
+                            <div class="mt-0.5 truncate text-xs text-muted" x-text="projectHealth?.status || 'Not measured'"></div>
+                        </div>
+                        <button type="button" @click="setProjectTab('kpis')" class="block rounded-lg border border-line px-4 py-3.5 text-left lift w-full hover:border-faint">
+                            <div class="text-xs text-muted">Items shipped</div>
+                            <div class="mt-1 text-2xl font-semibold tabular-nums"><span x-text="selectedProject?.items_shipped ?? 0"></span><span class="ml-1 text-sm font-normal text-muted" x-text="'of ' + (selectedProject?.items_total ?? 0)"></span></div>
+                            <div class="mt-0.5 truncate text-xs text-muted" x-text="selectedProject?.items_total ? Math.round((selectedProject.items_shipped / selectedProject.items_total) * 100) + '% · in a released version' : 'No items yet'"></div>
+                        </button>
+                        <button type="button" @click="setProjectTab('risks')" class="block rounded-lg border border-line px-4 py-3.5 text-left lift w-full hover:border-faint">
+                            <div class="text-xs text-muted">Overdue</div>
+                            <div class="mt-1 text-2xl font-semibold tabular-nums" :class="(selectedProject?.items_overdue ?? 0) > 0 ? 'text-tone-red' : ''" x-text="selectedProject?.items_overdue ?? 0"></div>
+                            <div class="mt-0.5 truncate text-xs text-muted">Release target passed</div>
+                        </button>
+                        <button type="button" @click="openCockpitRow(projectNeedsYou.find(r => r.kind === 'blocked') || {})" class="block rounded-lg border border-line px-4 py-3.5 text-left lift w-full hover:border-faint">
+                            <div class="text-xs text-muted">Blocked</div>
+                            <div class="mt-1 text-2xl font-semibold tabular-nums" x-text="projectBlockedCount"></div>
+                            <div class="mt-0.5 truncate text-xs text-muted" x-text="projectBlockedCount ? (projectNeedsYou.find(r => r.kind === 'blocked')?.title || 'blocked work') : 'Nothing blocked'"></div>
+                        </button>
+                        <button type="button" @click="setProjectTab('kpis')" class="block rounded-lg border border-line px-4 py-3.5 text-left lift w-full hover:border-faint">
+                            <div class="text-xs text-muted">KPIs on target</div>
+                            <div class="mt-1 text-2xl font-semibold tabular-nums"><span x-text="projectKpisOnTarget"></span><span class="ml-1 text-sm font-normal text-muted" x-text="'of ' + (projectCoverage?.kpi_total ?? 0)"></span></div>
+                            <div class="mt-0.5 truncate text-xs text-muted" x-text="projectCoverage?.kpi_total ? ((projectCoverage?.kpis_with_work ?? 0) < projectCoverage.kpi_total ? (projectCoverage.kpi_total - (projectCoverage?.kpis_with_work ?? 0)) + ' unmeasured' : 'all measured') : 'No KPIs yet'"></div>
+                        </button>
+                        <button type="button" @click="setProjectTab('risks')" class="block rounded-lg border border-line px-4 py-3.5 text-left lift w-full hover:border-faint">
+                            <div class="text-xs text-muted" title="Risks, assumptions, issues and dependencies">Open RAID</div>
+                            <div class="mt-1 text-2xl font-semibold tabular-nums" x-text="projectOpenRaidCount"></div>
+                            <div class="mt-0.5 truncate text-xs text-muted" x-text="projectOpenRaidCount === 0 ? 'nothing open' : 'risks · issues · deps'"></div>
+                        </button>
+                    </div>
                     <!-- Verdict bar -->
                     <div class="surface rounded-2xl border border-line p-5">
                         <div class="flex items-center justify-between mb-3">

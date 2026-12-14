@@ -1,4 +1,4 @@
-<!-- ============ CLIENT DETAIL VIEW — screen 11 (portal panel lands in Phase 7) ============ -->
+<!-- ============ CLIENT DETAIL VIEW — screen 11 (breadcrumb + portal + Details form) ============ -->
 <!-- Rethink v2 Phase B3: the ACCOUNT REVIEW — an engagements section at the
      top over the shipped engagements API (one card per engagement: name,
      status chip, dates, contract_value verbatim, pmo lead, projects rollup
@@ -8,14 +8,6 @@
 <template x-if="route === 'client-detail' && selectedClient">
 <div class="view-enter space-y-6 max-w-[1200px]"
      x-effect="route === 'client-detail' && selectedClient && loadClientEngagements()">
-
-    <!-- Back button -->
-    <button @click="backToClients()" class="self-start text-[13px] text-muted hover:text-text transition-colors">
-        <span class="inline-flex items-center gap-1.5">
-            <svg class="h-3.5 w-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M10 19l-7-7m0 0l7-7m-7 7h18"/></svg>
-            Back to Clients
-        </span>
-    </button>
 
     <!-- Header: name + sector/description · N engagements + New project (screen 11) -->
     <div class="flex flex-wrap items-end justify-between gap-4">
@@ -131,39 +123,159 @@
         </div>
     </div>
 
-    <!-- Client Info -->
-    <div class="rounded-lg border border-line bg-bg p-6">
-        <div class="mb-5 flex items-start gap-4">
-            <div class="flex h-12 w-12 flex-shrink-0 items-center justify-center text-lg font-bold"
-                 :class="avatarColor(selectedClient?.name || 'C')"
-                 x-text="selectedClient?.name?.charAt(0)"></div>
-            <div class="min-w-0 flex-1">
-                <div class="text-[13px] text-muted" x-show="selectedClient?.description" x-html="renderMarkdown(selectedClient?.description)"></div>
-                <p class="text-[13px] italic text-muted" x-show="!selectedClient?.description">No description</p>
-            </div>
-            <button @click="openClientModal(selectedClient)"
-                    class="press inline-flex h-8 select-none items-center gap-1.5 whitespace-nowrap rounded-md border border-line bg-bg px-3 text-[12px] font-medium text-text hover:bg-hover">
-                <svg class="h-3 w-3" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z"/></svg>
-                Edit
+    <!-- ============ CLIENT PORTAL (handoff 11): toggle + 3-step setup +
+         shield note + "What your client sees" preview ============ -->
+    <section class="flex flex-col gap-4">
+        <div class="flex flex-wrap items-center gap-x-3 gap-y-1 border-b border-line pb-2.5">
+            <h2 class="text-lg font-semibold">Client portal</h2>
+            <span class="text-[13px] text-muted">A private view for the client, with their own sign-in</span>
+            <span class="flex-1"></span>
+            <button type="button" role="switch" :aria-checked="String(!!portalStatus(selectedClient?.id)?.portal_enabled)"
+                    aria-label="Client portal" :disabled="portalSetupBusy"
+                    @click="portalStatus(selectedClient?.id)?.portal_enabled ? disablePortal(selectedClient) : enablePortal()"
+                    class="relative inline-flex h-5 w-9 shrink-0 items-center rounded-full transition-colors duration-200 disabled:opacity-50"
+                    :class="portalStatus(selectedClient?.id)?.portal_enabled ? 'bg-accent' : 'bg-tone-gray-bg'">
+                <span class="inline-block size-4 rounded-full bg-bg shadow transition-transform duration-200 ease-out"
+                      :class="portalStatus(selectedClient?.id)?.portal_enabled ? 'translate-x-[18px]' : 'translate-x-0.5'"></span>
             </button>
         </div>
+        <div class="grid gap-5 lg:grid-cols-[1fr_1.05fr]">
+            <div class="flex flex-col gap-4">
+                <ol class="flex flex-col gap-3">
+                    <li class="flex gap-3">
+                        <span class="flex size-7 shrink-0 items-center justify-center rounded-full text-[13px] font-semibold"
+                              :class="portalStatus(selectedClient?.id)?.portal_enabled ? 'bg-fill-green text-on-accent' : 'bg-tone-gray-bg text-muted'">
+                            <svg x-show="portalStatus(selectedClient?.id)?.portal_enabled" xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"></path></svg>
+                            <span x-show="!portalStatus(selectedClient?.id)?.portal_enabled" class="text-[12px]">1</span>
+                        </span>
+                        <div class="min-w-0 flex-1">
+                            <div class="text-sm font-medium">Turn on the portal</div>
+                            <p class="text-[13px] text-muted" x-text="portalStatus(selectedClient?.id)?.portal_enabled ? 'The client can sign in with their passcode.' : (selectedClient?.contact_email ? 'Toggle it on to generate a passcode.' : 'Add a contact email first.')"></p>
+                        </div>
+                    </li>
+                    <li class="flex gap-3" x-show="portalPasscodeShown">
+                        <span class="flex size-7 shrink-0 items-center justify-center rounded-full text-[13px] font-semibold bg-fill-green text-on-accent">
+                            <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"></path></svg>
+                        </span>
+                        <div class="min-w-0 flex-1">
+                            <div class="text-sm font-medium">Share the passcode</div>
+                            <p class="text-[13px] text-muted">Shown once — send it to <span class="font-medium" x-text="portalPasscodeShown?.email"></span>.</p>
+                            <div class="mt-2 inline-flex items-center gap-2 rounded-lg border border-line bg-callout px-3 py-2">
+                                <code class="text-[13px] font-semibold tracking-wider" x-text="portalPasscodeShown?.passcode"></code>
+                            </div>
+                        </div>
+                    </li>
+                    <li class="flex gap-3">
+                        <span class="flex size-7 shrink-0 items-center justify-center rounded-full text-[13px] font-semibold bg-fill-green text-on-accent">
+                            <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"></path></svg>
+                        </span>
+                        <div class="min-w-0 flex-1">
+                            <div class="text-sm font-medium">Preview the portal</div>
+                            <p class="text-[13px] text-muted">See exactly what the client sees.</p>
+                            <div class="mt-2 flex flex-wrap gap-2">
+                                <button type="button" @click="openPortalPreview(selectedClient)"
+                                        class="press inline-flex h-7 items-center gap-1.5 rounded-md border border-line bg-bg px-2.5 text-xs font-medium text-text hover:bg-hover">
+                                    <svg xmlns="http://www.w3.org/2000/svg" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2.062 12.348a1 1 0 0 1 0-.696 10.75 10.75 0 0 1 19.876 0 1 1 0 0 1 0 .696 10.75 10.75 0 0 1-19.876 0"></path><circle cx="12" cy="12" r="3"></circle></svg>
+                                    Open preview
+                                </button>
+                            </div>
+                        </div>
+                    </li>
+                </ol>
+                <p class="flex items-start gap-1.5 text-xs text-muted">
+                    <svg xmlns="http://www.w3.org/2000/svg" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="mt-0.5 shrink-0 text-tone-green" aria-hidden="true"><path d="M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z"></path><path d="m9 12 2 2 4-4"></path></svg>
+                    <span>Clients never see internal comments, risks, other clients or staff-only fields. What they do is logged in the activity feed with their name.</span>
+                </p>
+            </div>
+            <figure class="flex flex-col gap-2" aria-hidden="true">
+                <figcaption class="flex items-center gap-1.5 text-[13px] font-medium text-muted">
+                    <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2.062 12.348a1 1 0 0 1 0-.696 10.75 10.75 0 0 1 19.876 0 1 1 0 0 1 0 .696 10.75 10.75 0 0 1-19.876 0"></path><circle cx="12" cy="12" r="3"></circle></svg>
+                    What your client sees
+                </figcaption>
+                <div class="overflow-hidden rounded-xl border border-line bg-bg shadow-sm">
+                    <div class="flex items-center gap-2 border-b border-line bg-side px-3 py-2">
+                        <span class="size-2.5 rounded-full bg-tone-gray-bg"></span>
+                        <span class="size-2.5 rounded-full bg-tone-gray-bg"></span>
+                        <span class="size-2.5 rounded-full bg-tone-gray-bg"></span>
+                        <span class="ml-2 flex-1 truncate rounded bg-bg px-2 py-0.5 text-center text-[11px] text-faint">pmo.obelion.com/portal</span>
+                    </div>
+                    <div class="flex flex-col gap-3 p-4">
+                        <div class="flex items-center justify-between">
+                            <span class="text-[11px] font-medium text-tone-orange">Client portal</span>
+                            <span class="text-[11px] text-muted" x-text="selectedClient?.contact_name || selectedClient?.name"></span>
+                        </div>
+                        <div class="text-base font-bold" x-text="'Hello, ' + (selectedClient?.contact_name || selectedClient?.name || 'client')"></div>
+                        <div class="flex flex-wrap gap-1">
+                            <span class="rounded px-2 py-0.5 text-[11px] bg-hover font-medium">Progress</span>
+                            <span class="rounded px-2 py-0.5 text-[11px] text-muted">Sign-offs</span>
+                            <span class="rounded px-2 py-0.5 text-[11px] text-muted">Reports</span>
+                            <span class="rounded px-2 py-0.5 text-[11px] text-muted">Decisions</span>
+                        </div>
+                        <template x-for="proj in (clientEngagements || []).flatMap(e => e.projects?.items || []).slice(0, 2)" :key="'prev-' + proj.id">
+                            <div class="rounded-lg border border-line p-2.5">
+                                <div class="flex items-center gap-2 text-[12px] font-medium">
+                                    <span aria-hidden="true" class="inline-flex size-4 shrink-0 items-center justify-center rounded font-semibold bg-tone-purple-bg text-tone-purple text-[9px]" x-text="proj.name?.charAt(0)"></span>
+                                    <span class="truncate" x-text="proj.name"></span>
+                                    <span class="ml-auto inline-flex h-[22px] items-center whitespace-nowrap rounded px-2 text-xs font-medium bg-tone-blue-bg text-tone-blue" x-text="proj.status"></span>
+                                </div>
+                            </div>
+                        </template>
+                    </div>
+                </div>
+            </figure>
+        </div>
+    </section>
 
-        <div class="grid grid-cols-3 gap-4 border-t border-line pt-5">
-            <div class="border-l-2 border-line pl-3">
-                <div class="mb-1 text-[10px] font-bold uppercase tracking-wider text-faint">Contact</div>
-                <div class="text-[13px] font-medium text-text" x-text="selectedClient?.contact_name || '—'"></div>
+    <!-- ============ DETAILS (handoff 11): the Details form with the
+         Account manager select + Save changes / Discard ============ -->
+    <section class="flex max-w-2xl flex-col gap-4">
+        <div class="flex flex-wrap items-center gap-x-3 gap-y-1 border-b border-line pb-2.5">
+            <h2 class="text-lg font-semibold">Details</h2>
+            <span class="flex-1"></span>
+        </div>
+        <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
+            <div class="flex flex-col gap-1.5">
+                <label for="cd-name" class="text-[13px] font-medium">Name</label>
+                <input id="cd-name" class="h-8 rounded-md border border-line bg-bg px-2.5 text-sm text-text transition-[border-color,box-shadow] duration-150 hover:border-faint focus:border-accent focus:outline-none w-full"
+                       x-model="clientDetailsForm.name" @input="clientDetailsDirty = true">
             </div>
-            <div class="border-l-2 border-line pl-3">
-                <div class="mb-1 text-[10px] font-bold uppercase tracking-wider text-faint">Email</div>
-                <div class="text-[13px] font-medium text-text" x-text="selectedClient?.contact_email || '—'"></div>
+            <div class="flex flex-col gap-1.5">
+                <label for="cd-contact" class="text-[13px] font-medium">Contact name</label>
+                <input id="cd-contact" placeholder="Full name" class="h-8 rounded-md border border-line bg-bg px-2.5 text-sm text-text placeholder:text-faint transition-[border-color,box-shadow] duration-150 hover:border-faint focus:border-accent focus:outline-none w-full"
+                       x-model="clientDetailsForm.contact_name" @input="clientDetailsDirty = true">
             </div>
-            <div class="border-l-2 border-line pl-3">
-                <div class="mb-1 text-[10px] font-bold uppercase tracking-wider text-faint">Projects</div>
-                <div class="text-[13px] font-bold text-text" x-text="projects.filter(p => p.client_id === selectedClient?.id).length"></div>
+            <div class="flex flex-col gap-1.5">
+                <label for="cd-email" class="text-[13px] font-medium">Contact email</label>
+                <input id="cd-email" type="email" placeholder="name@company.com" class="h-8 rounded-md border border-line bg-bg px-2.5 text-sm text-text placeholder:text-faint transition-[border-color,box-shadow] duration-150 hover:border-faint focus:border-accent focus:outline-none w-full"
+                       x-model="clientDetailsForm.contact_email" @input="clientDetailsDirty = true">
+            </div>
+            <div class="flex flex-col gap-1.5">
+                <label for="cd-am" class="text-[13px] font-medium">Account manager</label>
+                <select id="cd-am" class="h-8 cursor-pointer rounded-md border border-line bg-bg px-2.5 pr-7 text-sm text-text transition-[border-color,box-shadow] duration-150 hover:border-faint focus:border-accent focus:outline-none w-full"
+                        x-model="clientDetailsForm.account_manager_id" @change="clientDetailsDirty = true">
+                    <option value="">Unassigned</option>
+                    <template x-for="u in (users || [])" :key="'am-' + u.id">
+                        <option :value="String(u.id)" x-text="u.name" :selected="String(u.id) === String(clientDetailsForm.account_manager_id ?? '')"></option>
+                    </template>
+                </select>
+            </div>
+            <div class="flex flex-col gap-1.5 sm:col-span-2">
+                <label for="cd-desc" class="text-[13px] font-medium">Description</label>
+                <textarea id="cd-desc" rows="3" placeholder="Sector, scope, notes" class="rounded-md border border-line bg-bg px-2.5 py-2 text-sm text-text placeholder:text-faint transition-[border-color,box-shadow] duration-150 hover:border-faint focus:border-accent focus:outline-none w-full"
+                          x-model="clientDetailsForm.description" @input="clientDetailsDirty = true"></textarea>
             </div>
         </div>
-    </div>
+        <div class="flex gap-2">
+            <button type="button" @click="saveClientDetails()" :disabled="!clientDetailsDirty || clientDetailsSaving"
+                    class="press inline-flex h-8 select-none items-center justify-center whitespace-nowrap rounded-md px-3 text-[13px] font-medium bg-accent text-on-accent transition-colors hover:bg-accent-hover disabled:cursor-not-allowed disabled:bg-hover disabled:text-faint">
+                <span x-text="clientDetailsSaving ? 'Saving…' : 'Save changes'"></span>
+            </button>
+            <button type="button" @click="resetClientDetails()" :disabled="!clientDetailsDirty || clientDetailsSaving"
+                    class="press inline-flex h-8 select-none items-center justify-center whitespace-nowrap rounded-md px-3 text-[13px] font-medium text-text transition-colors hover:bg-hover disabled:cursor-not-allowed disabled:opacity-50">
+                Discard
+            </button>
+        </div>
+    </section>
 
     <!-- Client Portal (P4) — replaced by the three-step setup + live preview in Phase 7 -->
-    {% include 'pmo/modals/portal_setup.html' %}
 </div></template>

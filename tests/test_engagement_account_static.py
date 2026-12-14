@@ -140,16 +140,18 @@ def test_no_engagement_create_or_edit_ui():
 
 
 def test_existing_client_fields_and_editing_survive():
-    """Additive only: the client info card, edit entry and the projects
-    rollup (the browsing path — the old duplicate grid consolidated into
-    the engagements section per screen 11) stay."""
+    """Additive only: the Details form (handoff 11) carries the client
+    fields; the engagements rollup (the browsing path) stays. The back
+    button is replaced by the topbar breadcrumb; editing is inline via
+    Save changes (PUT /clients/{id} + the account-manager endpoint)."""
     src = _read(CLIENT_HTML)
-    assert '@click="backToClients()"' in src
     assert 'x-text="selectedClient?.name"' in src
-    assert "@click=\"openClientModal(selectedClient)\"" in src
-    assert "x-text=\"selectedClient?.contact_name || '—'\"" in src
-    assert "x-text=\"selectedClient?.contact_email || '—'\"" in src
+    assert 'x-model="clientDetailsForm.contact_name"' in src
+    assert 'x-model="clientDetailsForm.contact_email"' in src
+    assert 'x-model="clientDetailsForm.account_manager_id"' in src
+    assert '@click="saveClientDetails()"' in src
     assert '@click="openProjectModal({ client_id: selectedClient?.id })"' in src
+    assert "@click=\"backToClients()\"" not in src, "the breadcrumb replaces the back button"
     # Projects browsing lives in the engagements rollup now (screen 11) —
     # the old duplicate Related-Projects grid is consolidated into it.
     assert '@click="openProjectById(proj.id)"' in src

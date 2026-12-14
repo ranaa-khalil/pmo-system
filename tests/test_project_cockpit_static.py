@@ -95,15 +95,17 @@ def test_openproject_resolves_the_cockpit_as_the_fallback():
 
 
 def test_the_cockpit_tab_button_is_first_in_the_tab_row():
-    """Cockpit is the FIRST tab button; the five folded tabs are gone."""
+    """Redesign (handoff 15): the Overview GROUP is the first tab button and
+    lands on the cockpit (projectGroupDefaults.overview); the five folded
+    tabs are gone."""
     src = _read(PROJECT_DETAIL)
-    row = re.search(r"<!-- Tabs -->.*?<!-- Cockpit tab", src, re.S)
+    row = re.search(r"<!-- Tabs \(handoff 15\).*?<!-- Cockpit tab", src, re.S)
     assert row, "tabs row missing"
-    assert "projectTab='cockpit'" in row.group(0), "Cockpit tab button missing"
-    buttons = re.findall(r"projectTab='([a-z-]+)'", row.group(0))
-    assert buttons[0] == "cockpit", "the Cockpit tab must be first"
-    for gone in ("overview", "vision", "time", "approvals"):
-        assert gone not in buttons, f"the {gone} tab button must be removed"
+    groups = re.findall(r"setProjectGroup\('([a-z-]+)'\)", row.group(0))
+    assert groups[0] == "overview", "the Overview group must be first"
+    assert "overview: 'cockpit'" in _read(PLANNING_JS), "Overview must default to the cockpit"
+    for gone in ("vision", "time", "approvals"):
+        assert f'data-tab="{gone}"' not in row.group(0), f"the {gone} tab button must be removed"
 
 
 def test_the_cockpit_section_exists():

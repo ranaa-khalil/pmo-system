@@ -59,15 +59,22 @@ def _loaders_table(js: str) -> str:
 
 
 def test_the_tab_bar_is_cockpit_plus_nine_deep_admin_tabs():
-    """10 buttons: Cockpit, KPIs, Roadmap, Docs, RAID, Releases, Stakeholders,
-    Infrastructure, GitHub Board, Env & Personas."""
+    """Redesign (handoff 15): 6 GROUP buttons (Overview | Plan | Work |
+    Releases | Governance | Team & setup) + sub-pills carrying the
+    fine-grained cockpit tabs (KPIs, Roadmap, RAID, Docs, Approvals,
+    Stakeholders, Infrastructure, GitHub Board, Env & Personas)."""
     src = _read(PROJECT_DETAIL)
-    row = re.search(r"<!-- Tabs -->.*?</div>\s*\n\s*<!-- Cockpit tab", src, re.S)
+    row = re.search(r"<!-- Tabs \(handoff 15\).*?\n\s*<!-- Cockpit tab", src, re.S)
     assert row, "tabs row missing"
-    buttons = re.findall(r"projectTab='([a-z-]+)'", row.group(0))
-    assert buttons == ["cockpit", "kpis", "roadmap", "backlog", "docs", "risks", "releases",
+    groups = re.findall(r"setProjectGroup\('([a-z-]+)'\)", row.group(0))
+    assert groups == ["overview", "plan", "work", "releases", "governance", "team"], \
+        f"unexpected group set: {groups}"
+    # the fine-grained tabs live in planning.js's projectGroupMembers map
+    js = _read(PLANNING_JS)
+    members = re.findall(r"tab: '([a-z-]+)'", js)
+    assert members == ["kpis", "roadmap", "risks", "docs", "approvals",
                        "stakeholders", "infrastructure", "github", "env"], \
-        f"unexpected tab set: {buttons}"
+        f"unexpected sub-tab set: {members}"
 
 
 def test_the_folded_tabs_have_no_panels_left():

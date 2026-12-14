@@ -672,6 +672,20 @@ projectTab: 'cockpit',
     },
     projectTabLoaded: {},      // one lazy-once flag per dataset (reversible per loader)
     projectLoadedFor: null,    // project id whose flags are valid (reset on switch)
+    // Group layer (handoff 15): the 11 fine-grained cockpit tabs map onto
+    // 6 group tabs (Overview | Plan | Work | Releases | Governance | Team &
+    // setup). The fine-grained values stay canonical (loaders, deep-links,
+    // last-visited, isValidProjectTab all key on them); the tab bar and the
+    // x-show wrappers translate through projectTabGroup().
+    projectTabGroups: {
+        cockpit: 'overview',
+        kpis: 'plan', roadmap: 'plan',
+        backlog: 'work',
+        releases: 'releases',
+        risks: 'governance', docs: 'governance', approvals: 'governance',
+        stakeholders: 'team', infrastructure: 'team', github: 'team', env: 'team',
+    },
+    projectGroupDefaults: { overview: 'cockpit', plan: 'roadmap', work: 'backlog', releases: 'releases', governance: 'risks', team: 'stakeholders' },
     projectNarrative: null,    // per-project last-activity fallback (the cockpit's line)
     narrativeLoadedFor: null,  // project id already fetched for the narrative
     _projectTabWatchersBound: false,
@@ -1380,6 +1394,38 @@ get projectNextRelease() {
 
 get projectOpenRaidCount() {
     return (this.projectRisks || []).filter(r => (r.status || '') !== 'Closed').length;
+},
+
+// Group helpers (handoff 15): tab -> group, group -> member sub-tabs, and the
+// group click handler (lands on the group's default or the current member).
+projectTabGroup(tab) {
+    return this.projectTabGroups[tab] || 'overview';
+},
+projectGroupMembers(group) {
+    const M = {
+        plan: [ { tab: 'kpis', label: 'KPIs' }, { tab: 'roadmap', label: 'Roadmap' } ],
+        governance: [ { tab: 'risks', label: 'RAID' }, { tab: 'docs', label: 'Docs' }, { tab: 'approvals', label: 'Approvals' } ],
+        team: [ { tab: 'stakeholders', label: 'Stakeholders' }, { tab: 'infrastructure', label: 'Infrastructure' }, { tab: 'github', label: 'GitHub Board' }, { tab: 'env', label: 'Env & Personas' } ],
+    };
+    return M[group] || [];
+},
+setProjectGroup(group) {
+    const members = this.projectGroupMembers(group).map(m => m.tab);
+    const tab = members.includes(this.projectTab) ? this.projectTab : (this.projectGroupDefaults[group] || 'cockpit');
+    this.setProjectTab(tab);
+},
+get projectLead() {
+    const team = this.selectedProject?.team || [];
+    return team.find(t => t.role === 'Product Manager') || team[0] || null;
+},
+get projectBlockedCount() {
+    return (this.projectNeedsYou || []).filter(r => r.kind === 'blocked').length;
+},
+get projectKpisOnTarget() {
+    const total = this.projectCoverage?.kpi_total;
+    const below = this.projectHealth?.kpis_below_target;
+    if (total == null) return 0;
+    return Math.max(0, total - (below ?? 0));
 },
 
 // Risk & Decisions card: RAID from the loaded payload; decisions count only

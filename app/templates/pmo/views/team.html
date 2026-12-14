@@ -1,0 +1,98 @@
+<!-- ============ TEAM VIEW — screen 12 ============ -->
+<div x-show="route === 'team'" class="view-enter space-y-6 max-w-[1200px]">
+
+    <!-- Header: Team + N people · who is doing what + Invite -->
+    <div class="flex flex-wrap items-end justify-between gap-4">
+        <div class="min-w-0 flex-1">
+            <h1 class="text-[30px] font-bold leading-tight tracking-[-0.02em] text-text">Team</h1>
+            <p class="mt-1.5 text-[15px] text-muted" x-text="(users || []).length + ' people · who is doing what, across every project'"></p>
+        </div>
+        <button @click="inviteOpen = true"
+                class="press inline-flex h-9 select-none items-center gap-1.5 whitespace-nowrap rounded-md text-[13px] font-medium bg-accent text-on-accent shadow-[inset_0_-1px_0_rgba(0,0,0,0.12)] hover:bg-accent-hover">
+            <svg class="h-3.5 w-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14"/><path d="M12 5v14"/></svg>
+            Invite
+        </button>
+    </div>
+
+    <!-- People rows -->
+    <ul class="stagger flex flex-col gap-2">
+        <template x-if="(users || []).length === 0 && !usersLoading">
+            <li class="rounded-lg border border-dashed border-line p-10 text-center text-[13px] text-muted">No people yet.</li>
+        </template>
+        <template x-for="u in (users || [])" :key="'team-' + u.id">
+            <li class="flex flex-wrap items-center gap-x-5 gap-y-3 rounded-lg border border-line bg-bg px-4 py-3.5">
+                <!-- Identity -->
+                <div class="flex min-w-[220px] flex-1 items-center gap-3">
+                    <span aria-hidden="true" :title="u.name"
+                          class="inline-flex shrink-0 items-center justify-center rounded-full text-[14px] font-semibold"
+                          :class="avatarColor(u.name)"
+                          x-text="userInitials(u.name)"></span>
+                    <div class="min-w-0">
+                        <div class="text-sm font-medium text-text"><span x-text="u.name"></span><span x-show="u.id === currentUser?.id" class="text-muted"> (you)</span></div>
+                        <div class="truncate text-xs text-muted"><span x-text="teamRoleLabel(u)"></span> · <span x-text="u.email"></span></div>
+                    </div>
+                </div>
+                <!-- Workload -->
+                <div class="w-48">
+                    <div class="mb-1 flex justify-between text-xs text-muted">
+                        <span class="tabular-nums" x-text="(u.items_total ?? 0) + ' items · ' + (u.tasks_total ?? 0) + ' tasks'"></span>
+                        <span x-show="u.load" x-text="u.load"></span>
+                    </div>
+                    <div class="h-1.5 overflow-hidden rounded-full bg-tone-gray-bg">
+                        <div class="anim-grow h-full rounded-full bg-fill-green transition-[width] duration-500 ease-out"
+                             :style="'width:' + Math.min(100, ((u.items_total ?? 0) + (u.tasks_total ?? 0)) * 5) + '%'"></div>
+                    </div>
+                    <div class="mt-1 text-[11px]">
+                        <span x-show="u.overdue > 0" class="font-medium text-tone-orange" x-text="u.overdue + ' overdue'"></span>
+                    </div>
+                </div>
+                <!-- Project role chips -->
+                <div class="flex w-56 flex-wrap gap-1" @click.stop>
+                    <template x-for="(r, ri) in (u.roles || []).filter(r => r.project_id)" :key="'team-chip-' + u.id + '-' + ri">
+                        <button :title="r.role + ' on ' + getClientName(r.project_id)"
+                                @click="openProjectById(r.project_id)"
+                                class="inline-flex items-center gap-1 rounded border border-line px-1.5 py-0.5 text-[11px] text-muted hover:bg-hover">
+                            <span aria-hidden="true" class="inline-flex h-3 w-3 shrink-0 items-center justify-center text-[7px] font-semibold"
+                                  :class="projectCardTone(ri).bg + ' ' + projectCardTone(ri).text"
+                                  x-text="(getClientName(r.project_id) || '?').charAt(0).toUpperCase()"></span>
+                            <span x-text="r.role"></span>
+                        </button>
+                    </template>
+                </div>
+                <!-- Role + active state (read-only; role changes are an admin action on the server) -->
+                <div class="flex items-center gap-2">
+                    <span class="inline-flex h-[22px] items-center whitespace-nowrap rounded px-2 text-xs font-medium"
+                          :class="u.is_active ? 'bg-tone-green-bg text-tone-green' : 'bg-callout text-muted'"
+                          x-text="u.is_active ? 'Active' : 'Inactive'"></span>
+                </div>
+            </li>
+        </template>
+    </ul>
+
+    <!-- Invite modal (server-backed POST /users) -->
+    <div x-show="inviteOpen" x-cloak class="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4" @click.self="inviteOpen = false"
+         @keydown.escape.window="inviteOpen = false">
+        <div class="anim-enter w-full max-w-[400px] rounded-xl border border-line bg-bg p-6 shadow-xl">
+            <h3 class="text-[17px] font-bold text-text">Invite a person</h3>
+            <p class="mt-1 text-[13px] text-muted">They sign in with their work email.</p>
+            <form @submit.prevent="createUser(); inviteOpen = false" class="mt-5 flex flex-col gap-3">
+                <div class="flex flex-col gap-1.5">
+                    <label for="invite-name" class="text-[13px] font-medium">Name</label>
+                    <input id="invite-name" x-model="userForm.name" required class="h-10 w-full rounded-md border border-line bg-bg px-2.5 text-sm text-text transition-[border-color,box-shadow] duration-150 hover:border-faint focus:border-accent focus:shadow-[0_0_0_3px_color-mix(in_srgb,var(--accent)_14%,transparent)] focus:outline-none">
+                </div>
+                <div class="flex flex-col gap-1.5">
+                    <label for="invite-email" class="text-[13px] font-medium">Work email</label>
+                    <input id="invite-email" x-model="userForm.email" type="email" required class="h-10 w-full rounded-md border border-line bg-bg px-2.5 text-sm text-text transition-[border-color,box-shadow] duration-150 hover:border-faint focus:border-accent focus:shadow-[0_0_0_3px_color-mix(in_srgb,var(--accent)_14%,transparent)] focus:outline-none">
+                </div>
+                <div class="flex flex-col gap-1.5">
+                    <label for="invite-password" class="text-[13px] font-medium">Temporary password</label>
+                    <input id="invite-password" x-model="userForm.password" type="text" required class="h-10 w-full rounded-md border border-line bg-bg px-2.5 text-sm text-text transition-[border-color,box-shadow] duration-150 hover:border-faint focus:border-accent focus:shadow-[0_0_0_3px_color-mix(in_srgb,var(--accent)_14%,transparent)] focus:outline-none">
+                </div>
+                <div class="flex justify-end gap-2 pt-2">
+                    <button type="button" @click="inviteOpen = false" class="press inline-flex h-9 select-none items-center whitespace-nowrap rounded-md border border-line bg-bg px-3 text-[13px] font-medium text-text hover:bg-hover">Cancel</button>
+                    <button type="submit" class="press inline-flex h-9 select-none items-center whitespace-nowrap rounded-md text-[13px] font-medium bg-accent text-on-accent shadow-[inset_0_-1px_0_rgba(0,0,0,0.12)] hover:bg-accent-hover">Send invite</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>

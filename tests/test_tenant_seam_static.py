@@ -63,7 +63,7 @@ SEAM_SITES = {
     "app/routers/approvals.py": 18,  # gate-evidence wave: the checklist endpoints joined the seam
     "app/routers/ai.py": 17,
     "app/routers/clients.py": 4,
-    "app/routers/stakeholders.py": 29,
+    "app/routers/stakeholders.py": 33,
     "app/routers/tags.py": 8,
     "app/routers/user_tasks.py": 11,
     "app/services/stats.py": 4,

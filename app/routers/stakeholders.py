@@ -1,12 +1,14 @@
 """Stakeholder + Roles API router."""
 
 from fastapi import APIRouter, Depends, HTTPException
+from sqlalchemy import func
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from app.database import get_db
 from app.dependencies import get_current_user
 from app.models.activity_log import ActivityLog
+from app.models.backlog_item import BacklogItem
 from app.models.client import Client
 from app.models.notification import Notification, NotificationPreference
 from app.models.project import Project
@@ -15,6 +17,7 @@ from app.models.role_assignment import RoleAssignment
 from app.models.stakeholder import Stakeholder
 from app.models.tenant import Tenant, TenantMembership
 from app.models.user import User
+from app.models.user_task import UserTask
 from app.permissions import (
     can_assign_role,
     can_create_user,
@@ -397,6 +400,36 @@ def list_users(
     """List all users (super admin only)."""
     tid = current_tenant.id
     users = db.query(User).filter(User.active_tenant_id == tid).order_by(User.created_at.desc()).all()
+
+    # Workload (screen 12): open tasks assigned to each user + overdue, and
+    # the item load across each user's managed portfolio. Items carry no
+    # per-user assignee in this schema, so the item load is the managed
+    # portfolio's. All reads through the seam.
+    from datetime import date as _date
+    _today = _date.today()
+    project_ids = [p.id for p in tenant_scoped(db, Project, tid).all()]
+    items_by_project = dict(
+        tenant_scoped(db, BacklogItem, tid)
+        .filter(BacklogItem.project_id.in_(project_ids))
+        .group_by(BacklogItem.project_id)
+        .with_entities(BacklogItem.project_id, func.count(BacklogItem.id))
+        .all()
+    ) if project_ids else {}
+    tasks_by_user = dict(
+        tenant_scoped(db, UserTask, tid)
+        .filter(UserTask.status != "Completed")
+        .group_by(UserTask.assigned_to)
+        .with_entities(UserTask.assigned_to, func.count(UserTask.id))
+        .all()
+    )
+    overdue_by_user = dict(
+        tenant_scoped(db, UserTask, tid)
+        .filter(UserTask.status != "Completed", UserTask.due_date < _today)
+        .group_by(UserTask.assigned_to)
+        .with_entities(UserTask.assigned_to, func.count(UserTask.id))
+        .all()
+    )
+
     result = []
     for u in users:
         assignments = tenant_scoped(db, RoleAssignment, tid).filter(RoleAssignment.user_id == u.id).all()
@@ -408,6 +441,11 @@ def list_users(
         # Find managed clients and projects
         managed_clients = tenant_scoped(db, Client, tid).filter(Client.account_manager_id == u.id).all()
         managed_projects = tenant_scoped(db, Project, tid).filter(Project.project_manager_id == u.id).all()
+        # Screen 12's load tag: the workload at a glance (items + open tasks).
+        items_total = sum(items_by_project.get(p.id, 0) for p in managed_projects)
+        tasks_total = tasks_by_user.get(u.id, 0)
+        _overdue = overdue_by_user.get(u.id, 0)
+        load = "Heavy" if (items_total + tasks_total) >= 5 else ("Light" if (items_total + tasks_total) >= 1 else None)
         result.append({
             "id": u.id,
             "email": u.email,
@@ -418,6 +456,10 @@ def list_users(
             "roles": roles,
             "managed_clients": [{"id": c.id, "name": c.name} for c in managed_clients],
             "managed_projects": [{"id": p.id, "name": p.name} for p in managed_projects],
+            "items_total": items_total,
+            "tasks_total": tasks_total,
+            "overdue": _overdue,
+            "load": load,
         })
     return result
 

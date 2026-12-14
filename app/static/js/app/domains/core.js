@@ -20,6 +20,8 @@ projects: [],
 projectFilter: '',
 projectStatusFilter: 'all',
 projectSearch: '',
+inviteOpen: false,
+usersLoading: false,
 clientModalOpen: false,
 projectModalOpen: false,
 editingClient: {},
@@ -416,12 +418,6 @@ logout() {
 },
 
 navigate(route) {
-    if (route === 'team') {
-        // Team page (screen 12) lands with the Organisation restyle; people
-        // live in Settings → Users today. Same mapping as the palette.
-        this.settingsTab = 'users';
-        route = 'settings';
-    }
     if (this.route === 'dashboard' && route !== 'dashboard') { this.destroyCharts(); }
     this.route = route;
     if (route === 'roadmap') {

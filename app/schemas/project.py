@@ -63,6 +63,7 @@ class ProjectResponse(ProjectBase):
     items_shipped: int | None = None
     items_overdue: int | None = None
     health_pct: int | None = None
+    gate_aging: int | None = None
     next_release: dict | None = None
     team: list[dict] | None = None
 

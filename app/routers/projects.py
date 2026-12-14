@@ -142,18 +142,21 @@ def _card_metadata_map(db: Session, tenant_id, projects: list[Project]) -> dict[
         initials = "".join(p[0].upper() for p in parts[:2]) or "?"
         bucket.append({"name": s.name, "initials": initials, "role": s.role_name})
 
-    # Health % — the single builder (health.py), consumed per project.
+    # Health % + gate aging — the single builder (health.py), consumed per project.
     from app.services.health import compute_project_health
-    health = {
-        p.id: compute_project_health(db, tenant_id, p.id)["health_score"]
+    health_stats = {
+        p.id: compute_project_health(db, tenant_id, p.id)
         for p in projects
     }
+    health = {pid: s["health_score"] for pid, s in health_stats.items()}
+    gate_aging = {pid: s.get("gate_aging") for pid, s in health_stats.items()}
 
     return {pid: {
         "items_total": items_total.get(pid, 0),
         "items_shipped": items_shipped.get(pid, 0),
         "items_overdue": items_overdue.get(pid, 0),
         "health_pct": health.get(pid),
+        "gate_aging": gate_aging.get(pid),
         "next_release": next_release.get(pid),
         "team": team.get(pid, []),
     } for pid in pids}

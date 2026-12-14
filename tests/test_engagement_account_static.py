@@ -115,9 +115,9 @@ def test_health_chips_render_why_strings_non_empty_and_amber_for_warnings():
         assert f"engagementHealth[proj.id].why?.{key} || []).filter(c => c)" in src, \
             f"the {key} why chips must render non-empty strings only"
     # amber for warnings — the B2 conditions (pending gates / overdue / below target)
-    assert "engagementHealth[proj.id].pending_approvals > 0 ? 'bg-tone-yellow-bg" in src
-    assert "engagementHealth[proj.id].overdue_tasks > 0 ? 'bg-tone-yellow-bg" in src
-    assert "engagementHealth[proj.id].kpis_below_target > 0 ? 'bg-tone-yellow-bg" in src
+    assert "engagementHealth[proj.id].pending_approvals > 0 ? 'border border-line bg-tone-yellow-bg" in src
+    assert "engagementHealth[proj.id].overdue_tasks > 0 ? 'border border-line bg-tone-yellow-bg" in src
+    assert "engagementHealth[proj.id].kpis_below_target > 0 ? 'border border-line bg-tone-yellow-bg" in src
     # gate aging renders next to the approval chips
     assert "engagementHealth[proj.id].gate_aging > 0" in src
 
@@ -140,7 +140,9 @@ def test_no_engagement_create_or_edit_ui():
 
 
 def test_existing_client_fields_and_editing_survive():
-    """Additive only: the client info card, edit entry and projects grid stay."""
+    """Additive only: the client info card, edit entry and the projects
+    rollup (the browsing path — the old duplicate grid consolidated into
+    the engagements section per screen 11) stay."""
     src = _read(CLIENT_HTML)
     assert '@click="backToClients()"' in src
     assert 'x-text="selectedClient?.name"' in src
@@ -148,7 +150,9 @@ def test_existing_client_fields_and_editing_survive():
     assert "x-text=\"selectedClient?.contact_name || '—'\"" in src
     assert "x-text=\"selectedClient?.contact_email || '—'\"" in src
     assert '@click="openProjectModal({ client_id: selectedClient?.id })"' in src
-    assert "@click=\"openProject(p)\"" in src
+    # Projects browsing lives in the engagements rollup now (screen 11) —
+    # the old duplicate Related-Projects grid is consolidated into it.
+    assert '@click="openProjectById(proj.id)"' in src
 
 
 def test_lazy_fetch_is_never_part_of_a_burst():

@@ -530,6 +530,34 @@ async loadClients() {
 
 getClientName(id) { return this.clients.find(c => c.id === id)?.name || 'Unknown'; },
 
+getUserName(id) {
+    const u = (this.users || []).find(u => u.id === id);
+    return u ? (u.full_name || u.name || '') : '';
+},
+
+userInitials(name) {
+    const parts = (name || '').split();
+    return parts.length >= 2 ? (parts[0][0] + parts[1][0]).toUpperCase() : (name || '?').slice(0, 2).toUpperCase();
+},
+
+teamRoleLabel(u) {
+    // Screen 12's identity line: the system role at a glance.
+    const map = { super_admin: 'Owner', tenant_admin: 'Admin' };
+    return map[u.system_role] || 'Member';
+},
+
+clientEngagements(c) {
+    // Screen 10's Engagements column: the client's projects, newest-first.
+    return (this.projects || []).filter(p => p.client_id === c.id);
+},
+
+get clientsSubtitle() {
+    // Screen 10: "6 clients · 6 projects · 1 with a client portal".
+    const list = this.clients || [];
+    const portal = list.filter(c => c.portal_enabled).length;
+    return list.length + ' clients · ' + (this.projects || []).length + ' projects · ' + portal + ' with a client portal';
+},
+
 openClient(client) {
     this.selectedClient = client;
     this.route = 'client-detail';

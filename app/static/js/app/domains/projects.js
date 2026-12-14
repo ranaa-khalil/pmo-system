@@ -227,9 +227,11 @@ async loadCoverage() {
 
 // ===== User Management =====
 async loadUsers() {
+    this.usersLoading = true;
     try {
         this.users = await this.api('GET', '/users');
     } catch { this.users = []; }
+    this.usersLoading = false;
 },
 
 };

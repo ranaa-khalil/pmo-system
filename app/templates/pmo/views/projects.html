@@ -1,23 +1,12 @@
 <!-- ============ PROJECTS VIEW — screen 09 ============ -->
-<div x-show="route === 'projects'" class="view-enter space-y-6 max-w-[1200px]">
+<div x-show="route === 'projects'" class="view-enter flex flex-col gap-8">
 
-    <!-- Header: Projects + N active across M clients + actions -->
-    <div class="flex flex-wrap items-end justify-between gap-4">
+    <!-- Header: Projects + N active across M clients (screen 09: no header actions —
+         New project lives in the sidebar's Projects group, Copilot in the top bar) -->
+    <div class="flex flex-wrap items-end gap-4">
         <div class="min-w-0 flex-1">
-            <h1 class="text-[30px] font-bold leading-tight tracking-[-0.02em] text-text">Projects</h1>
+            <h1 class="text-[30px] font-bold leading-tight tracking-[-0.02em] text-text sm:text-[34px]">Projects</h1>
             <p class="mt-1.5 text-[15px] text-muted" x-text="projectsSubtitle"></p>
-        </div>
-        <div class="flex items-center gap-2">
-            <button @click="interviewStart('project')"
-                    class="press inline-flex h-9 select-none items-center gap-1.5 whitespace-nowrap rounded-md border border-line bg-bg px-3 text-[13px] font-medium text-text hover:bg-hover">
-                <svg class="h-3.5 w-3.5 text-accent" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M13 10V3L4 14h7v7l9-11h-7z"/></svg>
-                Start with PMO Copilot
-            </button>
-            <button @click="openProjectModal()"
-                    class="press inline-flex h-9 select-none items-center gap-1.5 whitespace-nowrap rounded-md text-[13px] font-medium bg-accent text-on-accent shadow-[inset_0_-1px_0_rgba(0,0,0,0.12)] hover:bg-accent-hover">
-                <svg class="h-3.5 w-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14"/><path d="M12 5v14"/></svg>
-                New project
-            </button>
         </div>
     </div>
 
@@ -101,10 +90,22 @@
                         <div class="truncate font-semibold text-text" x-text="p.name"></div>
                         <div class="truncate text-xs text-muted" x-text="getClientName(p.client_id)"></div>
                     </div>
-                    <span class="inline-flex h-[22px] items-center gap-1 whitespace-nowrap rounded px-2 text-xs font-medium"
-                          :class="p.status === 'Active' ? 'bg-tone-green-bg text-tone-green' : p.status === 'On Hold' ? 'bg-tone-yellow-bg text-tone-yellow' : 'bg-callout text-muted'">
-                        <span class="h-1.5 w-1.5 rounded-full" :class="p.status === 'Active' ? 'bg-fill-green' : p.status === 'On Hold' ? 'bg-fill-orange' : 'bg-tone-gray-bg'"></span>
-                        <span x-text="p.status"></span>
+                    <span class="inline-flex h-[22px] items-center whitespace-nowrap rounded px-2 text-xs font-medium"
+                          :class="p.status === 'Active' ? 'bg-tone-green-bg text-tone-green' : p.status === 'On Hold' ? 'bg-tone-yellow-bg text-tone-yellow' : 'bg-callout text-muted'"
+                          x-text="p.status"></span>
+                    <!-- GitHub + edit + delete (features stay; touch-visible, hover-only on desktop) -->
+                    <span class="flex items-center gap-0.5 opacity-100 md:opacity-0 md:group-hover:opacity-100 transition-opacity" @click.stop>
+                        <template x-if="p.github_repo">
+                            <a :href="'https://github.com/' + p.github_repo" target="_blank" rel="noopener" title="GitHub repo" class="p-1 text-faint hover:text-text">
+                                <svg class="h-3.5 w-3.5" fill="currentColor" viewBox="0 0 24 24"><path d="M12 0C5.37 0 0 5.37 0 12c0 5.31 3.435 9.795 8.205 11.385.6.105.825-.255.825-.57 0-.285-.015-1.23-.015-2.235-3.015.555-3.795-.735-4.035-1.41-.135-.345-.72-1.41-1.23-1.695-.42-.225-1.02-.78-.015-.795.945-.015 1.62.87 1.845 1.23 1.08 1.815 2.805 1.305 3.495.99.105-.78.42-1.305.765-1.605-2.67-.3-5.46-1.335-5.46-5.925 0-1.305.465-2.385 1.23-3.225-.12-.3-.54-1.53.12-3.18 0 0 1.005-.315 3.3 1.23.96-.27 1.98-.405 3-.405s2.04.135 3 .405c2.295-1.56 3.3-1.23 3.3-1.23.66 1.65.24 2.88.12 3.18.765.84 1.23 1.905 1.23 3.225 0 4.605-2.805 5.625-5.475 5.925.435.375.81 1.095.81 2.22 0 1.605-.015 2.895-.015 3.3 0 .315.225.69.825.57A12.02 12.02 0 0024 12c0-6.63-5.37-12-12-12z"/></svg>
+                            </a>
+                        </template>
+                        <button @click.stop="openProjectModal(p)" title="Edit project" class="p-1 text-faint hover:text-accent">
+                            <svg class="h-3.5 w-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z"/></svg>
+                        </button>
+                        <button @click.stop="deleteProject(p)" title="Delete project" class="p-1 text-faint hover:text-tone-red">
+                            <svg class="h-3.5 w-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"/></svg>
+                        </button>
                     </span>
                 </div>
                 <!-- Description -->
@@ -114,9 +115,8 @@
                     <div class="flex items-center justify-between text-xs text-muted">
                         <span class="tabular-nums" x-text="(p.items_shipped ?? 0) + ' of ' + (p.items_total ?? 0) + ' items shipped'"></span>
                         <span x-show="p.health_pct != null" class="inline-flex h-5 items-center whitespace-nowrap rounded px-1.5 text-[11px] font-medium"
-                              :class="projectHealthTone(p.health_pct).bg + ' ' + projectHealthTone(p.health_pct).text">
-                            Health <span x-text="p.health_pct"></span>%
-                        </span>
+                              :class="projectHealthTone(p.health_pct).bg + ' ' + projectHealthTone(p.health_pct).text"
+                              x-text="'Health ' + p.health_pct + '%'"></span>
                     </div>
                     <div x-show="p.items_total > 0" role="progressbar" :aria-label="p.name + ' progress'" aria-valuemin="0" aria-valuemax="100"
                          :aria-valuenow="p.items_total ? Math.round((p.items_shipped || 0) / p.items_total * 100) : 0"
@@ -129,7 +129,7 @@
                 <div class="flex items-center gap-2 border-t border-line pt-3 text-xs text-muted">
                     <span class="min-w-0 flex-1 truncate">
                         <template x-if="p.next_release">
-                            <span><span x-text="p.next_release.version + ' · ' + p.next_release.status + (p.next_release.target ? ' · ' + projectCardDate(p.next_release.target) : '')"></span><span x-show="p.next_release.days_late" class="text-tone-red" x-text="' · ' + p.next_release.days_late + 'd late'"></span></span>
+                            <span><span x-text="'v' + p.next_release.version + ' · ' + p.next_release.status + (p.next_release.target ? ' · ' + projectCardDate(p.next_release.target) : '')"></span><span x-show="p.next_release.days_late" class="text-tone-red" x-text="' · ' + p.next_release.days_late + 'd late'"></span></span>
                         </template>
                         <template x-if="!p.next_release"><span>No release planned</span></template>
                     </span>
@@ -139,20 +139,6 @@
                             <span :title="m.name" class="inline-flex h-5 w-5 shrink-0 items-center justify-center rounded-full text-[9px] font-semibold ring-2 ring-bg"
                                   :class="projectCardTone(i + mi + 1).bg + ' ' + projectCardTone(i + mi + 1).text" x-text="m.initials"></span>
                         </template>
-                    </span>
-                    <!-- GitHub + edit + delete (features stay; touch-visible, hover-only on desktop) -->
-                    <span class="flex items-center gap-0.5 opacity-100 md:opacity-0 md:group-hover:opacity-100 transition-opacity" @click.stop>
-                        <template x-if="p.github_repo">
-                            <a :href="'https://github.com/' + p.github_repo" target="_blank" rel="noopener" title="GitHub repo" class="p-1.5 text-faint hover:text-text">
-                                <svg class="h-3.5 w-3.5" fill="currentColor" viewBox="0 0 24 24"><path d="M12 0C5.37 0 0 5.37 0 12c0 5.31 3.435 9.795 8.205 11.385.6.105.825-.255.825-.57 0-.285-.015-1.23-.015-2.235-3.015.555-3.795-.735-4.035-1.41-.135-.345-.72-1.41-1.23-1.695-.42-.225-1.02-.78-.015-.795.945-.015 1.62.87 1.845 1.23 1.08 1.815 2.805 1.305 3.495.99.105-.78.42-1.305.765-1.605-2.67-.3-5.46-1.335-5.46-5.925 0-1.305.465-2.385 1.23-3.225-.12-.3-.54-1.53.12-3.18 0 0 1.005-.315 3.3 1.23.96-.27 1.98-.405 3-.405s2.04.135 3 .405c2.295-1.56 3.3-1.23 3.3-1.23.66 1.65.24 2.88.12 3.18.765.84 1.23 1.905 1.23 3.225 0 4.605-2.805 5.625-5.475 5.925.435.375.81 1.095.81 2.22 0 1.605-.015 2.895-.015 3.3 0 .315.225.69.825.57A12.02 12.02 0 0024 12c0-6.63-5.37-12-12-12z"/></svg>
-                            </a>
-                        </template>
-                        <button @click.stop="openProjectModal(p)" title="Edit project" class="p-1.5 text-faint hover:text-accent">
-                            <svg class="h-3.5 w-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z"/></svg>
-                        </button>
-                        <button @click.stop="deleteProject(p)" title="Delete project" class="p-1.5 text-faint hover:text-tone-red">
-                            <svg class="h-3.5 w-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"/></svg>
-                        </button>
                     </span>
                 </div>
             </div>

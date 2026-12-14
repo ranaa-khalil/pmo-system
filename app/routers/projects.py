@@ -75,7 +75,15 @@ def _card_metadata_map(db: Session, tenant_id, projects: list[Project]) -> dict[
     ).all()
     rel_by_id = {r.id: r for r in rels}
 
-    items_total: dict[int, int] = {}
+    # Screen 09's "N of M items shipped": M is the project's item count (the
+    # health builder's basis — all items, tenant-scoped), N is the shipped
+    # subset (release-linked, ladder-aware below).
+    items_all: dict[int, int] = {}
+    for i in tenant_scoped(db, BacklogItem, tenant_id).filter(
+        BacklogItem.project_id.in_(pids),
+    ).all():
+        items_all[i.project_id] = items_all.get(i.project_id, 0) + 1
+
     items_shipped: dict[int, int] = {}
     items_overdue: dict[int, int] = {}
     if rels:
@@ -97,7 +105,6 @@ def _card_metadata_map(db: Session, tenant_id, projects: list[Project]) -> dict[
             if item is None or rel is None or item.epic:
                 continue
             pid = item.project_id
-            items_total[pid] = items_total.get(pid, 0) + 1
             shipped = rel.status in done_phases(pid)
             if shipped:
                 items_shipped[pid] = items_shipped.get(pid, 0) + 1
@@ -152,7 +159,7 @@ def _card_metadata_map(db: Session, tenant_id, projects: list[Project]) -> dict[
     gate_aging = {pid: s.get("gate_aging") for pid, s in health_stats.items()}
 
     return {pid: {
-        "items_total": items_total.get(pid, 0),
+        "items_total": items_all.get(pid, 0),
         "items_shipped": items_shipped.get(pid, 0),
         "items_overdue": items_overdue.get(pid, 0),
         "health_pct": health.get(pid),

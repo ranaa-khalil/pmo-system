@@ -843,6 +843,6 @@ class TestStreamStatics:
         app_js = self._read("app/static/js/app/pmo-app.js")
         import re
         versions = set(re.findall(r"from '\./domains/[a-z_]+\.js\?v=([a-z0-9]+)'", app_js))
-        assert versions == {"20261213l"}
+        assert versions == {"20261213m"}
         index = self._read("app/templates/index.html")
-        assert "tailwind.compiled.css?v=20261213l" in index
+        assert "tailwind.compiled.css?v=20261213m" in index

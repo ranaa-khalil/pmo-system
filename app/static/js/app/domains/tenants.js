@@ -575,10 +575,74 @@ async deleteClient(client) {
 async loadProjects() {
     this.projectsLoading = true;
     try {
-        const url = this.projectFilter ? '/projects?client_id=' + this.projectFilter : '/projects';
-        this.projects = await this.api('GET', url);
+        // Full list every time — the Projects page filters client-side
+        // (status pill + client select + search, screen 09), so the old
+        // ?client_id re-fetch is gone.
+        this.projects = await this.api('GET', '/projects');
     } catch (e) { this.showToast('Failed to load projects: ' + e.message, 'error'); }
     this.projectsLoading = false;
+},
+
+// ===== Projects page (screen 09): status pill + client select + search =====
+get projectStatusCounts() {
+    const list = this.projects || [];
+    return {
+        all: list.length,
+        active: list.filter(p => p.status === 'Active').length,
+        onhold: list.filter(p => p.status === 'On Hold').length,
+        completed: list.filter(p => p.status === 'Completed').length,
+    };
+},
+
+get projectsSubtitle() {
+    const counts = this.projectStatusCounts;
+    const clientIds = new Set((this.projects || []).map(p => p.client_id));
+    return counts.active + ' active across ' + clientIds.size + ' client' + (clientIds.size === 1 ? '' : 's');
+},
+
+get filteredProjects() {
+    const status = this.projectStatusFilter || 'all';
+    const q = (this.projectSearch || '').trim().toLowerCase();
+    const client = this.projectFilter ? String(this.projectFilter) : '';
+    return (this.projects || []).filter(p => {
+        if (status === 'active' && p.status !== 'Active') return false;
+        if (status === 'onhold' && p.status !== 'On Hold') return false;
+        if (status === 'completed' && p.status !== 'Completed') return false;
+        if (client && String(p.client_id) !== client) return false;
+        if (q) {
+            const hay = ((p.name || '') + ' ' + (p.description || '') + ' ' + this.getClientName(p.client_id)).toLowerCase();
+            if (!hay.includes(q)) return false;
+        }
+        return true;
+    });
+},
+
+// Card date — "30 Sep" (screen 09's next-release line).
+projectCardDate(dateStr) {
+    if (!dateStr) return '';
+    const d = new Date(dateStr);
+    if (isNaN(d)) return dateStr;
+    return d.getDate() + ' ' + d.toLocaleDateString('en-US', { month: 'short' });
+},
+
+// Card health tag tone — health.py's thresholds (80/60/40).
+projectHealthTone(score) {
+    if (score == null) return { bg: 'bg-callout', text: 'text-muted' };
+    if (score >= 80) return { bg: 'bg-tone-green-bg', text: 'text-tone-green' };
+    if (score >= 60) return { bg: 'bg-tone-yellow-bg', text: 'text-tone-yellow' };
+    if (score >= 40) return { bg: 'bg-tone-orange-bg', text: 'text-tone-orange' };
+    return { bg: 'bg-tone-red-bg', text: 'text-tone-red' };
+},
+
+// Card avatar tone — deterministic cycle by position (screen 09).
+projectCardTone(i) {
+    const tones = [
+        { bg: 'bg-tone-purple-bg', text: 'text-tone-purple' },
+        { bg: 'bg-tone-blue-bg', text: 'text-tone-blue' },
+        { bg: 'bg-tone-pink-bg', text: 'text-tone-pink' },
+        { bg: 'bg-tone-orange-bg', text: 'text-tone-orange' },
+    ];
+    return tones[i % tones.length];
 },
 
 openProjectModal(project = null) {

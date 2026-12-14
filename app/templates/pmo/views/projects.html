@@ -1,88 +1,170 @@
-            <!-- ============ PROJECTS VIEW ============ -->
-            <div x-show="route === 'projects'" class="view-enter space-y-5 max-w-7xl">
-                <div class="flex items-end justify-between">
-                    <div>
-                        <h1 class="text-[28px] font-bold text-text tracking-tight">Projects</h1>
-                        <p class="text-[14px] text-muted mt-1.5">Manage projects and GitHub repositories.</p>
-                    </div>
-                    <div class="flex items-center gap-3">
-                        <div class="relative">
-                            <select x-model="projectFilter" @change="loadProjects()" class="appearance-none input-premium text-[12px] font-medium rounded-[10px] pl-3 pr-8 py-2 bg-white text-muted cursor-pointer">
-                                <option value="">All Clients</option>
-                                <template x-for="c in clients" :key="c.id">
-                                    <option :value="c.id" x-text="c.name"></option>
-                                </template>
-                            </select>
-                            <svg class="absolute right-2.5 top-1/2 -translate-y-1/2 w-3.5 h-3.5 text-faint pointer-events-none" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M19 9l-7 7-7-7"/></svg>
-                        </div>
-                    </div>
-                    <button @click="interviewStart('project')"
-                            class="inline-flex items-center gap-2 text-[13px] font-medium text-text border border-line bg-white px-4 py-2.5 rounded-xl hover:border-brand-300 hover:text-brand-700 transition-all duration-200">
-                        <svg class="w-4 h-4 text-accent" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M13 10V3L4 14h7v7l9-11h-7z"/></svg>
-                        Start with PMO Copilot
-                    </button>
-                    <button @click="openProjectModal()" class="inline-flex items-center gap-2 text-[13px] font-medium text-white btn-primary px-4 py-2.5 rounded-xl shadow-sm hover:shadow-xl hover:shadow-brand-600/25 transition-all duration-200">
-                        <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.5"><path stroke-linecap="round" stroke-linejoin="round" d="M12 4v16m8-8H4"/></svg>
-                        New Project
-                    </button>
-                </div>
+<!-- ============ PROJECTS VIEW — screen 09 ============ -->
+<div x-show="route === 'projects'" class="view-enter space-y-6 max-w-[1200px]">
 
-                <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-                    <template x-if="projects.length === 0">
-                        <div class="col-span-full text-center py-16">
-                            <div class="w-14 h-14 mx-auto mb-3 rounded-2xl bg-accent flex items-center justify-center">
-                                <svg class="w-7 h-7 text-accent" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.5"><path stroke-linecap="round" stroke-linejoin="round" d="M13 10V3L4 14h7v7l9-11h-7z"/></svg>
-                            </div>
-                            <p class="text-[14px] font-semibold text-text mb-1">Start your first project with the PMO Copilot</p>
-                            <p class="text-[12px] text-faint mb-4 max-w-sm mx-auto">Answer a few short questions — the PMO Copilot structures your answers into epics, features, personas, and KPIs for your review. Nothing is created until you apply.</p>
-                            <button @click="interviewStart('project')"
-                                    class="inline-flex items-center gap-2 text-[12.5px] font-semibold text-white bg-accent px-4 py-2 rounded-xl hover:shadow-lg hover:shadow-brand-500/25 transition-all">
-                                <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M13 10V3L4 14h7v7l9-11h-7z"/></svg>
-                                Start with PMO Copilot
-                            </button>
-                        </div>
-                    </template>
-                    <!-- Loading skeleton (the filter re-fetch left the grid stale silently) -->
-                    <template x-if="projectsLoading">
-                        <div class="surface rounded-2xl border border-line p-5 space-y-3">
-                            <div class="h-10 surface rounded-xl border border-line animate-pulse"></div>
-                            <div class="h-10 surface rounded-xl border border-line animate-pulse"></div>
-                            <div class="h-10 surface rounded-xl border border-line animate-pulse"></div>
-                        </div>
-                    </template>
-                    <template x-for="p in projects" :key="p.id">
-                        <div @click="openProject(p)" class="relative surface rounded-2xl border border-line p-5 card-lift overflow-hidden group cursor-pointer">
-                            <div class="absolute top-0 right-0 w-20 h-20 rounded-full blur-2xl opacity-10 bg-accent group-hover:opacity-20 transition-opacity"></div>
-                            <div class="relative flex items-start justify-between mb-4">
-                                <div class="w-11 h-11 rounded-2xl bg-brand-600 flex items-center justify-center shadow-sm">
-                                    <svg class="w-5 h-5 text-white" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.5"><path stroke-linecap="round" stroke-linejoin="round" d="M3 7v10a2 2 0 002 2h14a2 2 0 002-2V9a2 2 0 00-2-2H5a2 2 0 00-2-2z"/></svg>
-                                </div>
-                                <span class="flex items-center gap-1.5 text-[11px] font-semibold px-2.5 py-1 rounded-lg"
-                                      :class="p.status === 'Active' ? 'bg-tone-green-bg text-tone-green' : p.status === 'On Hold' ? 'bg-tone-yellow-bg text-tone-yellow' : 'bg-callout text-muted'">
-                                    <span class="w-1.5 h-1.5 rounded-full" :class="p.status === 'Active' ? 'bg-fill-green' : p.status === 'On Hold' ? 'bg-fill-orange' : 'bg-tone-gray-bg'"></span>
-                                    <span x-text="p.status"></span>
-                                </span>
-                            </div>
-                            <h3 class="relative text-[15px] font-bold text-text tracking-tight mb-0.5" x-text="p.name"></h3>
-                            <p class="relative text-[12px] text-faint mb-3" x-text="getClientName(p.client_id)"></p>
-                            <p class="relative text-[12px] text-muted line-clamp-2 mb-4 min-h-[2rem]" x-text="p.description || ''"></p>
-                            <div class="relative flex items-center gap-2 pt-3 border-t border-line">
-                                <template x-if="p.github_repo">
-                                    <a :href="'https://github.com/' + p.github_repo" target="_blank" class="inline-flex items-center gap-1.5 text-[11px] font-medium text-muted hover:text-text bg-callout hover:bg-callout px-2 py-1 rounded-lg transition-colors">
-                                        <svg class="w-3.5 h-3.5" fill="currentColor" viewBox="0 0 24 24"><path d="M12 0C5.37 0 0 5.37 0 12c0 5.31 3.435 9.795 8.205 11.385.6.105.825-.255.825-.57 0-.285-.015-1.23-.015-2.235-3.015.555-3.795-.735-4.035-1.41-.135-.345-.72-1.41-1.23-1.695-.42-.225-1.02-.78-.015-.795.945-.015 1.62.87 1.845 1.23 1.08 1.815 2.805 1.305 3.495.99.105-.78.42-1.305.765-1.605-2.67-.3-5.46-1.335-5.46-5.925 0-1.305.465-2.385 1.23-3.225-.12-.3-.54-1.53.12-3.18 0 0 1.005-.315 3.3 1.23.96-.27 1.98-.405 3-.405s2.04.135 3 .405c2.295-1.56 3.3-1.23 3.3-1.23.66 1.65.24 2.88.12 3.18.765.84 1.23 1.905 1.23 3.225 0 4.605-2.805 5.625-5.475 5.925.435.375.81 1.095.81 2.22 0 1.605-.015 2.895-.015 3.3 0 .315.225.69.825.57A12.02 12.02 0 0024 12c0-6.63-5.37-12-12-12z"/></svg>
-                                        <span x-text="p.github_repo"></span>
-                                    </a>
-                                </template>
-                                <div class="ml-auto flex items-center gap-1 opacity-100 md:opacity-0 md:group-hover:opacity-100 transition-opacity">
-                                    <button @click="openProjectModal(p)" class="p-2 text-faint hover:text-brand-600 hover:bg-brand-50 rounded-lg transition-colors">
-                                        <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z"/></svg>
-                                    </button>
-                                    <button @click="deleteProject(p)" class="p-2 text-faint hover:text-tone-red hover:bg-tone-red-bg rounded-lg transition-colors">
-                                        <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"/></svg>
-                                    </button>
-                                </div>
-                            </div>
-                        </div>
-                    </template>
+    <!-- Header: Projects + N active across M clients + actions -->
+    <div class="flex flex-wrap items-end justify-between gap-4">
+        <div class="min-w-0 flex-1">
+            <h1 class="text-[30px] font-bold leading-tight tracking-[-0.02em] text-text">Projects</h1>
+            <p class="mt-1.5 text-[15px] text-muted" x-text="projectsSubtitle"></p>
+        </div>
+        <div class="flex items-center gap-2">
+            <button @click="interviewStart('project')"
+                    class="press inline-flex h-9 select-none items-center gap-1.5 whitespace-nowrap rounded-md border border-line bg-bg px-3 text-[13px] font-medium text-text hover:bg-hover">
+                <svg class="h-3.5 w-3.5 text-accent" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M13 10V3L4 14h7v7l9-11h-7z"/></svg>
+                Start with PMO Copilot
+            </button>
+            <button @click="openProjectModal()"
+                    class="press inline-flex h-9 select-none items-center gap-1.5 whitespace-nowrap rounded-md text-[13px] font-medium bg-accent text-on-accent shadow-[inset_0_-1px_0_rgba(0,0,0,0.12)] hover:bg-accent-hover">
+                <svg class="h-3.5 w-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14"/><path d="M12 5v14"/></svg>
+                New project
+            </button>
+        </div>
+    </div>
+
+    <!-- Filter row: status pills + client select + search (all client-side) -->
+    <div class="flex flex-wrap items-center gap-2">
+        <button type="button" @click="projectStatusFilter = 'all'" :aria-pressed="(projectStatusFilter || 'all') === 'all'"
+                class="press h-7 shrink-0 rounded-full border px-2.5 text-[13px]"
+                :class="(projectStatusFilter || 'all') === 'all' ? 'border-text bg-text text-bg' : 'border-line text-muted hover:bg-hover hover:text-text'">
+            All <span x-text="projectStatusCounts.all"></span>
+        </button>
+        <button type="button" @click="projectStatusFilter = 'active'" :aria-pressed="projectStatusFilter === 'active'"
+                class="press h-7 shrink-0 rounded-full border px-2.5 text-[13px]"
+                :class="projectStatusFilter === 'active' ? 'border-text bg-text text-bg' : 'border-line text-muted hover:bg-hover hover:text-text'">
+            Active <span x-text="projectStatusCounts.active"></span>
+        </button>
+        <button type="button" @click="projectStatusFilter = 'onhold'" :aria-pressed="projectStatusFilter === 'onhold'"
+                class="press h-7 shrink-0 rounded-full border px-2.5 text-[13px]"
+                :class="projectStatusFilter === 'onhold' ? 'border-text bg-text text-bg' : 'border-line text-muted hover:bg-hover hover:text-text'">
+            On hold <span x-text="projectStatusCounts.onhold"></span>
+        </button>
+        <button type="button" @click="projectStatusFilter = 'completed'" :aria-pressed="projectStatusFilter === 'completed'"
+                class="press h-7 shrink-0 rounded-full border px-2.5 text-[13px]"
+                :class="projectStatusFilter === 'completed' ? 'border-text bg-text text-bg' : 'border-line text-muted hover:bg-hover hover:text-text'">
+            Completed <span x-text="projectStatusCounts.completed"></span>
+        </button>
+        <div class="relative">
+            <select x-model="projectFilter" aria-label="Client"
+                    class="h-8 w-auto cursor-pointer appearance-none rounded-md border border-line bg-bg py-0 pl-2.5 pr-7 text-sm text-text transition-[border-color,box-shadow] duration-150 hover:border-faint focus:border-accent focus:shadow-[0_0_0_3px_color-mix(in_srgb,var(--accent)_14%,transparent)] focus:outline-none">
+                <option value="">All clients</option>
+                <template x-for="c in clients" :key="c.id">
+                    <option :value="c.id" x-text="c.name"></option>
+                </template>
+            </select>
+            <svg class="pointer-events-none absolute right-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-faint" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M19 9l-7 7-7-7"/></svg>
+        </div>
+        <label class="relative">
+            <span class="sr-only">Search projects</span>
+            <svg class="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-faint" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.34-4.34"/></svg>
+            <input x-model="projectSearch" placeholder="Search" type="search"
+                   class="h-8 w-44 rounded-md border border-line bg-bg pl-8 pr-2.5 text-sm text-text placeholder:text-faint transition-[border-color,box-shadow] duration-150 hover:border-faint focus:border-accent focus:shadow-[0_0_0_3px_color-mix(in_srgb,var(--accent)_14%,transparent)] focus:outline-none">
+        </label>
+    </div>
+
+    <!-- Cards: screen 09's project card grid -->
+    <div class="stagger grid grid-cols-1 gap-3 md:grid-cols-2 xl:grid-cols-3">
+        <!-- Empty state (Copilot start — feature stays) -->
+        <template x-if="projects.length === 0 && !projectsLoading">
+            <div class="col-span-full rounded-lg border border-line p-10 text-center">
+                <div class="mx-auto mb-3 flex h-12 w-12 items-center justify-center rounded-lg bg-tone-purple-bg">
+                    <svg class="h-6 w-6 text-tone-purple" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M13 10V3L4 14h7v7l9-11h-7z"/></svg>
+                </div>
+                <p class="mb-1 text-[14px] font-semibold text-text">Start your first project with the PMO Copilot</p>
+                <p class="mx-auto mb-4 max-w-sm text-[12px] text-faint">Answer a few short questions — the PMO Copilot structures your answers into epics, features, personas, and KPIs for your review. Nothing is created until you apply.</p>
+                <button @click="interviewStart('project')"
+                        class="press inline-flex h-9 select-none items-center gap-1.5 whitespace-nowrap rounded-md text-[13px] font-medium bg-accent text-on-accent shadow-[inset_0_-1px_0_rgba(0,0,0,0.12)] hover:bg-accent-hover">
+                    <svg class="h-3.5 w-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M13 10V3L4 14h7v7l9-11h-7z"/></svg>
+                    Start with PMO Copilot
+                </button>
+            </div>
+        </template>
+        <!-- Filtered-empty row (filters active, no matches) -->
+        <template x-if="projects.length > 0 && filteredProjects.length === 0 && !projectsLoading">
+            <div class="col-span-full rounded-lg border border-dashed border-line py-10 text-center text-[13px] text-muted">No projects match your filters.</div>
+        </template>
+        <!-- Loading skeleton (the filter re-fetch left the grid stale silently) -->
+        <template x-if="projectsLoading">
+            <div class="col-span-full space-y-3 rounded-lg border border-line p-5">
+                <div class="h-10 animate-pulse rounded-xl border border-line bg-side"></div>
+                <div class="h-10 animate-pulse rounded-xl border border-line bg-side"></div>
+                <div class="h-10 animate-pulse rounded-xl border border-line bg-side"></div>
+            </div>
+        </template>
+        <template x-for="(p, i) in filteredProjects" :key="p.id">
+            <div @click="openProject(p)" class="card-lift group relative flex cursor-pointer flex-col gap-3 rounded-lg border border-line p-4 hover:border-faint">
+                <!-- Avatar + name + client + status -->
+                <div class="flex items-center gap-3">
+                    <span aria-hidden="true" class="inline-flex h-8 w-8 shrink-0 items-center justify-center text-[18px] font-semibold"
+                          :class="projectCardTone(i).bg + ' ' + projectCardTone(i).text"
+                          x-text="(p.name || '?').charAt(0).toUpperCase()"></span>
+                    <div class="min-w-0 flex-1">
+                        <div class="truncate font-semibold text-text" x-text="p.name"></div>
+                        <div class="truncate text-xs text-muted" x-text="getClientName(p.client_id)"></div>
+                    </div>
+                    <span class="inline-flex h-[22px] items-center gap-1 whitespace-nowrap rounded px-2 text-xs font-medium"
+                          :class="p.status === 'Active' ? 'bg-tone-green-bg text-tone-green' : p.status === 'On Hold' ? 'bg-tone-yellow-bg text-tone-yellow' : 'bg-callout text-muted'">
+                        <span class="h-1.5 w-1.5 rounded-full" :class="p.status === 'Active' ? 'bg-fill-green' : p.status === 'On Hold' ? 'bg-fill-orange' : 'bg-tone-gray-bg'"></span>
+                        <span x-text="p.status"></span>
+                    </span>
+                </div>
+                <!-- Description -->
+                <p class="line-clamp-2 min-h-[2.5em] text-[13px] text-muted" x-text="p.description || ''"></p>
+                <!-- Items shipped + health % + progress -->
+                <div class="flex flex-col gap-1.5">
+                    <div class="flex items-center justify-between text-xs text-muted">
+                        <span class="tabular-nums" x-text="(p.items_shipped ?? 0) + ' of ' + (p.items_total ?? 0) + ' items shipped'"></span>
+                        <span x-show="p.health_pct != null" class="inline-flex h-5 items-center whitespace-nowrap rounded px-1.5 text-[11px] font-medium"
+                              :class="projectHealthTone(p.health_pct).bg + ' ' + projectHealthTone(p.health_pct).text">
+                            Health <span x-text="p.health_pct"></span>%
+                        </span>
+                    </div>
+                    <div x-show="p.items_total > 0" role="progressbar" :aria-label="p.name + ' progress'" aria-valuemin="0" aria-valuemax="100"
+                         :aria-valuenow="p.items_total ? Math.round((p.items_shipped || 0) / p.items_total * 100) : 0"
+                         class="h-1.5 overflow-hidden rounded-full bg-tone-gray-bg">
+                        <div class="anim-grow h-full rounded-full bg-fill-green transition-[width] duration-500 ease-out"
+                             :style="'width:' + (p.items_total ? (p.items_shipped || 0) / p.items_total * 100 : 0) + '%'"></div>
+                    </div>
+                </div>
+                <!-- Next release + overdue + team -->
+                <div class="flex items-center gap-2 border-t border-line pt-3 text-xs text-muted">
+                    <span class="min-w-0 flex-1 truncate">
+                        <template x-if="p.next_release">
+                            <span><span x-text="p.next_release.version + ' · ' + p.next_release.status + (p.next_release.target ? ' · ' + projectCardDate(p.next_release.target) : '')"></span><span x-show="p.next_release.days_late" class="text-tone-red" x-text="' · ' + p.next_release.days_late + 'd late'"></span></span>
+                        </template>
+                        <template x-if="!p.next_release"><span>No release planned</span></template>
+                    </span>
+                    <span x-show="p.items_overdue > 0" class="inline-flex h-5 items-center whitespace-nowrap rounded bg-tone-orange-bg px-1.5 text-[11px] font-medium text-tone-orange" x-text="p.items_overdue + ' overdue'"></span>
+                    <span class="flex -space-x-1.5">
+                        <template x-for="(m, mi) in (p.team || [])" :key="mi">
+                            <span :title="m.name" class="inline-flex h-5 w-5 shrink-0 items-center justify-center rounded-full text-[9px] font-semibold ring-2 ring-bg"
+                                  :class="projectCardTone(i + mi + 1).bg + ' ' + projectCardTone(i + mi + 1).text" x-text="m.initials"></span>
+                        </template>
+                    </span>
+                    <!-- GitHub + edit + delete (features stay; touch-visible, hover-only on desktop) -->
+                    <span class="flex items-center gap-0.5 opacity-100 md:opacity-0 md:group-hover:opacity-100 transition-opacity" @click.stop>
+                        <template x-if="p.github_repo">
+                            <a :href="'https://github.com/' + p.github_repo" target="_blank" rel="noopener" title="GitHub repo" class="p-1.5 text-faint hover:text-text">
+                                <svg class="h-3.5 w-3.5" fill="currentColor" viewBox="0 0 24 24"><path d="M12 0C5.37 0 0 5.37 0 12c0 5.31 3.435 9.795 8.205 11.385.6.105.825-.255.825-.57 0-.285-.015-1.23-.015-2.235-3.015.555-3.795-.735-4.035-1.41-.135-.345-.72-1.41-1.23-1.695-.42-.225-1.02-.78-.015-.795.945-.015 1.62.87 1.845 1.23 1.08 1.815 2.805 1.305 3.495.99.105-.78.42-1.305.765-1.605-2.67-.3-5.46-1.335-5.46-5.925 0-1.305.465-2.385 1.23-3.225-.12-.3-.54-1.53.12-3.18 0 0 1.005-.315 3.3 1.23.96-.27 1.98-.405 3-.405s2.04.135 3 .405c2.295-1.56 3.3-1.23 3.3-1.23.66 1.65.24 2.88.12 3.18.765.84 1.23 1.905 1.23 3.225 0 4.605-2.805 5.625-5.475 5.925.435.375.81 1.095.81 2.22 0 1.605-.015 2.895-.015 3.3 0 .315.225.69.825.57A12.02 12.02 0 0024 12c0-6.63-5.37-12-12-12z"/></svg>
+                            </a>
+                        </template>
+                        <button @click.stop="openProjectModal(p)" title="Edit project" class="p-1.5 text-faint hover:text-accent">
+                            <svg class="h-3.5 w-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z"/></svg>
+                        </button>
+                        <button @click.stop="deleteProject(p)" title="Delete project" class="p-1.5 text-faint hover:text-tone-red">
+                            <svg class="h-3.5 w-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"/></svg>
+                        </button>
+                    </span>
                 </div>
             </div>
+        </template>
+    </div>
+
+    <!-- Grid-end action (screen 09) -->
+    <div x-show="filteredProjects.length > 0 && !projectsLoading" class="flex justify-center">
+        <button @click="openProjectModal()"
+                class="press inline-flex h-9 select-none items-center gap-1.5 whitespace-nowrap rounded-md text-[13px] font-medium bg-accent text-on-accent shadow-[inset_0_-1px_0_rgba(0,0,0,0.12)] hover:bg-accent-hover">
+            <svg class="h-3.5 w-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14"/><path d="M12 5v14"/></svg>
+            New project
+        </button>
+    </div>
+</div>

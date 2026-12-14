@@ -55,4 +55,15 @@ class ProjectResponse(ProjectBase):
     project_manager_id: int | None = None
     created_at: datetime
 
+    # Card metadata (Projects page, screen 09) — computed per request in
+    # list_projects and never stored (health.py's rule: derived from real
+    # rows). Optional with None defaults, so create/update/detail responses
+    # keep their exact shape and existing consumers see no change.
+    items_total: int | None = None
+    items_shipped: int | None = None
+    items_overdue: int | None = None
+    health_pct: int | None = None
+    next_release: dict | None = None
+    team: list[dict] | None = None
+
     model_config = {"from_attributes": True}

@@ -50,7 +50,9 @@ HOT_FILES = [
 # that silently un-migrates a query drops the count with it).
 SEAM_SITES = {
     "app/routers/dashboard.py": 3,
-    "app/routers/projects.py": 6,
+    # card-metadata wave (screen 09): the release/item/stakeholder reads for
+    # the Projects page cards joined the seam (6 + 4)
+    "app/routers/projects.py": 10,
     "app/routers/backlog.py": 27,
     # releases split (2026-11-29): the family's 29 seam sites distributed
     # across the sub-routers (13 + 3 + 10 + 3)

@@ -854,19 +854,19 @@ buildWorkBoard() {
         if (stragglers.length && this.workBoardColumns.length) {
             this.workBoardColumns[this.workBoardColumns.length - 1].items.push(...stragglers);
         }
-        // Blocked lane (handoff 05's 6th column): blocked items leave their
-        // phase lane and gather in a dedicated red-badged lane at the end
+        // Blocked lane (handoff 05's standing 6th column): blocked items leave
+        // their phase lane and gather in a dedicated red-badged lane at the end.
+        // Always rendered, like the phase lanes — an empty Blocked lane is real
+        // state, not an omission.
         const blockedItems = pool.filter(i => i.blocked);
-        if (blockedItems.length) {
-            const bset = new Set(blockedItems.map(i => i.id));
-            for (const lane of this.workBoardColumns) {
-                if (lane.kind === 'phase') lane.items = lane.items.filter(i => !bset.has(i.id));
-            }
-            this.workBoardColumns.push({
-                key: 'blocked', label: 'Blocked', kind: 'blocked',
-                items: blockedItems.sort((a, b) => this.boardItemCompare(a, b)),
-            });
+        const bset = new Set(blockedItems.map(i => i.id));
+        for (const lane of this.workBoardColumns) {
+            if (lane.kind === 'phase') lane.items = lane.items.filter(i => !bset.has(i.id));
         }
+        this.workBoardColumns.push({
+            key: 'blocked', label: 'Blocked', kind: 'blocked',
+            items: blockedItems.sort((a, b) => this.boardItemCompare(a, b)),
+        });
         return;
     }
     this.workBoardColumns = this.workGroupLanes(pool, groupBy);

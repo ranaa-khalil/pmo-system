@@ -137,10 +137,10 @@
                         <span aria-hidden="true"
                               class="inline-flex shrink-0 items-center justify-center rounded-full font-semibold bg-tone-purple-bg text-tone-purple"
                               style="width: 26px; height: 26px; font-size: 10px;"
-                              x-text="userInitials()"></span>
+                              x-text="userInitials(currentUser?.full_name || currentUser?.name)"></span>
                         <span class="min-w-0 flex-1">
                             <span class="block truncate text-[13px] font-medium" x-text="currentUser ? (currentUser.full_name || currentUser.name) : 'Loading…'"></span>
-                            <span class="block truncate text-xs text-muted" x-text="currentUser ? (currentUser.role || currentUser.job_title || '') : ''"></span>
+                            <span class="block truncate text-xs text-muted" x-text="currentUser ? teamRoleLabel(currentUser) : ''"></span>
                         </span>
                     </button>
                     <!-- User menu popover -->

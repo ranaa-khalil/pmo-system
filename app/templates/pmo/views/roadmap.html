@@ -1,5 +1,5 @@
 <!-- ============ ROADMAP VIEW — screen 06 (multi-project timeline, markers
-     verbatim) + the Item Gantt (kept, token-restyled) ============ -->
+     verbatim) + the handoff footnote ============ -->
 <div x-show="route === 'roadmap'" x-cloak>
     <div class="anim-enter flex flex-col gap-8">
 
@@ -81,85 +81,8 @@
             </div>
         </div>
 
-        <!-- Item Gantt (kept from Rethink: day grid, drag to move, critical path) -->
-        <div x-show="projects.length > 0" class="overflow-hidden rounded-lg border border-line bg-bg">
-            <div class="flex items-center justify-between gap-4 border-b border-line px-5 py-4">
-                <div class="flex items-center gap-3">
-                    <h2 class="text-lg font-semibold">Item Gantt</h2>
-                    <select x-model="ganttProjectId" @change="loadGantt()" aria-label="Gantt project" class="h-8 max-w-[220px] cursor-pointer rounded-md border border-line bg-bg px-2.5 text-sm text-text transition-[border-color,box-shadow] duration-150 hover:border-faint focus:border-accent focus:outline-none">
-                        <option :value="null">Choose a project</option>
-                        <template x-for="p in projects" :key="p.id">
-                            <option :value="p.id" x-text="p.name"></option>
-                        </template>
-                    </select>
-                </div>
-                <div class="flex items-center gap-3">
-                    <span x-show="ganttData && ganttData.unscheduled_count > 0" class="text-[13px] text-muted"><span x-text="ganttData?.unscheduled_count || 0"></span> unscheduled</span>
-                    <span x-show="ganttData && ganttData.critical_count > 0" class="text-[13px] font-medium text-tone-red"><span x-text="ganttData?.critical_count || 0"></span> on critical path</span>
-                </div>
-            </div>
-            <div x-show="ganttLoading" class="flex h-24 items-center justify-center">
-                <svg class="h-5 w-5 animate-spin text-faint" fill="none" viewBox="0 0 24 24"><circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"/><path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z"/></svg>
-            </div>
-            <div x-show="ganttData && !ganttLoading && ganttDayList().length === 0" class="px-5 py-8 text-center text-[13px] text-muted">
-                No scheduled items yet — set start/end dates on backlog items to build the Gantt.
-            </div>
-            <div x-show="ganttData && !ganttLoading && ganttDayList().length > 0" class="overflow-x-auto">
-                <div :style="'min-width: ' + (240 + ganttDayList().length * 28) + 'px'">
-                    <div class="sticky top-0 z-10 flex border-b border-line bg-bg">
-                        <div class="sticky left-0 z-20 w-[240px] shrink-0 border-r border-line bg-bg px-4 py-2">
-                            <span class="text-[10px] font-semibold uppercase tracking-wider text-muted">Items</span>
-                        </div>
-                        <div class="flex">
-                            <template x-for="d in ganttDayList()" :key="d.iso">
-                                <div class="shrink-0 border-r border-[color-mix(in_srgb,var(--line)_60%,transparent)] py-2 text-center" :class="d.isToday ? 'bg-callout' : ''" style="width: 28px">
-                                    <div class="text-[9px] font-medium" :class="d.isToday ? 'font-bold text-tone-red' : 'text-muted'" x-text="d.day"></div>
-                                </div>
-                            </template>
-                        </div>
-                    </div>
-                    <template x-for="it in (ganttData?.items || [])" :key="it.id">
-                        <div class="group flex border-b border-[color-mix(in_srgb,var(--line)_60%,transparent)] transition-colors hover:bg-hover">
-                            <div class="sticky left-0 z-10 w-[240px] shrink-0 border-r border-line bg-bg px-4 py-2.5 group-hover:bg-hover">
-                                <div class="truncate text-[12px] font-medium" x-text="'#' + it.id + ' ' + it.title"></div>
-                                <div class="mt-0.5 flex flex-wrap items-center gap-1.5 text-[10px] text-muted">
-                                    <span x-text="it.current_phase"></span>
-                                    <span x-show="it.depends_on.length" class="text-accent" x-text="'← ' + it.depends_on.map(id => '#' + id).join(', ')"></span>
-                                    <span x-show="it.is_critical" class="font-semibold text-tone-red">critical</span>
-                                </div>
-                            </div>
-                            <div class="relative py-1.5" :style="'width: ' + (ganttDayList().length * 28) + 'px; min-height: 44px'">
-                                <div class="pointer-events-none absolute inset-0 flex">
-                                    <template x-for="d in ganttDayList()" :key="'c-' + d.iso">
-                                        <div class="h-full shrink-0 border-r border-[color-mix(in_srgb,var(--line)_60%,transparent)]" :class="d.isToday ? 'bg-callout' : ''" style="width: 28px"></div>
-                                    </template>
-                                </div>
-                                <template x-if="it.start_date">
-                                    <div class="absolute top-2 flex h-6 cursor-grab items-center rounded-lg px-2 transition-shadow hover:shadow-md"
-                                         :class="it.is_critical ? 'bg-fill-red' : 'bg-fill-blue'"
-                                         :style="'left: ' + (ganttDayIndex(it.start_date) * 28 + 1) + 'px; width: ' + Math.max(it.duration * 28 - 2, 24) + 'px'"
-                                         draggable="true"
-                                         @dragstart="ganttDragging = it; $event.dataTransfer.effectAllowed = 'move'"
-                                         @dragover.prevent
-                                         @drop.prevent="onGanttDrop(ganttDragging, it.start_date)"
-                                         :title="it.title + ' — ' + it.start_date + ' → ' + it.end_date + (it.is_critical ? ' (critical path)' : ' (float: ' + it.float + 'd)')">
-                                        <span class="pointer-events-none truncate text-[9px] font-semibold text-bg" x-text="it.title"></span>
-                                        <span x-show="!it.is_critical && it.float > 0" class="pointer-events-none ml-auto text-[9px] font-semibold text-[color-mix(in_srgb,var(--bg)_80%,transparent)]" x-text="'+' + it.float + 'd'"></span>
-                                    </div>
-                                </template>
-                                <template x-if="!it.start_date">
-                                    <div class="absolute left-2 top-2.5 text-[10px] italic text-faint">no dates — schedule the item to place it</div>
-                                </template>
-                            </div>
-                        </div>
-                    </template>
-                </div>
-            </div>
-            <div class="flex flex-wrap items-center gap-x-4 gap-y-1.5 border-t border-line px-5 py-3">
-                <div class="flex items-center gap-1.5"><div class="h-2.5 w-4 rounded-sm bg-fill-red"></div><span class="text-[10px] text-muted">Critical path</span></div>
-                <div class="flex items-center gap-1.5"><div class="h-2.5 w-4 rounded-sm bg-fill-blue"></div><span class="text-[10px] text-muted">Scheduled</span></div>
-                <span class="text-[10px] text-faint">Drag a bar to move it. Float shows slack in days.</span>
-            </div>
-        </div>
+        <p class="text-xs text-muted" x-text="'The red line is today, '
+            + new Date().toLocaleDateString('en-GB', {day: 'numeric', month: 'short', year: 'numeric'})
+            + '. Diamonds are milestones; dots are release targets.'"></p>
     </div>
 </div>

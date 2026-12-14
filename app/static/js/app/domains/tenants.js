@@ -536,8 +536,9 @@ getUserName(id) {
 },
 
 userInitials(name) {
-    const parts = (name || '').split();
-    return parts.length >= 2 ? (parts[0][0] + parts[1][0]).toUpperCase() : (name || '?').slice(0, 2).toUpperCase();
+    const n = name || (this.currentUser && (this.currentUser.full_name || this.currentUser.name)) || '';
+    const parts = n.split ? n.split(' ').filter(Boolean) : [];
+    return parts.length >= 2 ? (parts[0][0] + parts[1][0]).toUpperCase() : n.slice(0, 2).toUpperCase();
 },
 
 teamRoleLabel(u) {

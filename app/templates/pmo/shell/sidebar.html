@@ -3,26 +3,29 @@
          collapses via ⌘\ (persisted); mobile drawer via the topbar menu button. -->
     <aside class="sticky top-0 hidden h-dvh shrink-0 border-r border-line bg-side transition-[width] duration-200 ease-out lg:block w-60"
            :style="mobileSidebarOpen
-               ? 'display:flex; position:fixed; inset:0 auto 0 0; z-index:40; width:15rem; max-width:85vw; box-shadow:var(--shadow-pop)'
+               ? 'display:flex; position:fixed; inset:0 auto 0 0; z-index:40; width:18rem; max-width:85vw; box-shadow:var(--shadow-pop)'
                : (sidebarCollapsed ? 'width:0; overflow:hidden; border-right-width:0' : '')"
            aria-label="Sidebar">
         <nav aria-label="Main" class="flex h-full flex-col">
             <!-- Logo + collapse -->
             <div class="flex h-12 shrink-0 items-center gap-1 pl-3 pr-1.5">
-                <a aria-label="PMO home" class="flex-1 rounded-md" href="/" @click.prevent="navigate('today'); mobileSidebarOpen = false">
+                <a aria-label="Obelion PMO home" class="flex-1 rounded-md" href="/" @click.prevent="navigate('today'); mobileSidebarOpen = false">
                     <span class="inline-flex shrink-0" style="height: 28px; width: 131px;">
                         <template x-if="tenantBranding && tenantBranding.logo_url">
-                            <img :src="tenantBranding.logo_url" class="block h-full w-auto" :alt="tenantBranding.app_name || 'Logo'"
-                                 @error="if (!$el.dataset.fb) { $el.dataset.fb = '1'; $el.src = '/static/logos/Obelion logo H.svg'; }"/>
+                            <img :src="tenantBranding.logo_url" class="block h-full w-auto" :alt="tenantBranding.app_name || 'Obelion PMO'"
+                                 @error="if (!$el.dataset.fb) { $el.dataset.fb = '1'; if (tenantBranding) tenantBranding.logo_url = null; }"/>
                         </template>
                         <template x-if="!tenantBranding || !tenantBranding.logo_url">
-                            <img src="/static/logos/Obelion logo H.svg" class="block h-full w-auto" alt="Obelion"/>
+                            <img src="/static/logos/obelion-pmo-light.svg" class="block h-full w-auto dark:hidden" alt="Obelion PMO"/>
+                        </template>
+                        <template x-if="!tenantBranding || !tenantBranding.logo_url">
+                            <img src="/static/logos/obelion-pmo-dark.svg" class="hidden h-full w-auto dark:block" alt="Obelion PMO"/>
                         </template>
                     </span>
                 </a>
-                <button type="button" aria-label="Collapse sidebar (⌘\)" title="Collapse sidebar (⌘\)"
+                <button type="button" :aria-label="mobileSidebarOpen ? 'Close menu' : 'Collapse sidebar (⌘\\)'" :title="mobileSidebarOpen ? 'Close menu' : 'Collapse sidebar (⌘\\)'"
                         class="press relative inline-flex size-7 shrink-0 items-center justify-center rounded-md text-muted after:absolute after:-inset-1 after:content-[''] hover:bg-hover hover:text-text disabled:opacity-40"
-                        @click="toggleSidebarCollapsed()">
+                        @click="mobileSidebarOpen ? (mobileSidebarOpen = false) : toggleSidebarCollapsed()">
                     <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect width="18" height="18" x="3" y="3" rx="2"></rect><path d="M9 3v18"></path><path d="m16 15-3-3 3-3"></path></svg>
                 </button>
             </div>

@@ -98,23 +98,23 @@
                         </template>
                     </div>
                 </div>
-                <!-- Cockpit tab (Rethink v2 Phase D2) — the DEFAULT landing: one viewport
-                     of decision inputs. The verdict bar (health-with-why, next release,
-                     open gates, open RAID, coverage — each number a button into its
-                     surface), what-needs-you, the narrative line, and the four action
-                     cards. The 9 deep-admin tabs load lazily on first show
-                     (projectTabLoaders in planning.js). Rethink v2 Phase E: the
-                     Overview/Vision/Backlog/Time/Approvals tabs folded away — Backlog
-                     and Time deep-link into the ONE Work view, Approvals into the ONE
-                     approvals inbox (Today), Vision into Plan depth (Docs), the
-                     Overview into the cockpit + the KPIs tab's Traceability Matrix. -->
+                <!-- Cockpit tab (handoff 15) — the Overview group's default landing: the 6
+                     stat cards, the health why-chips row, the SoD callout, the Next
+                     release section (phase track + gate line), What needs you, the
+                     narrative line, and the four action cards. The deep-admin tabs
+                     load lazily on first show (projectTabLoaders in planning.js).
+                     Rethink v2 Phase E: the Overview/Vision/Backlog/Time/Approvals
+                     tabs folded away — Backlog and Time deep-link into the ONE Work
+                     view, Approvals into the ONE approvals inbox (Today), Vision
+                     into Plan depth (Docs), the Overview into the cockpit + the
+                     KPIs tab's Traceability Matrix. -->
                 <div x-show="projectTab==='cockpit'" class="max-w-5xl space-y-4">
                     <!-- 6 stat cards (handoff 15): Health / Items shipped /
                          Overdue / Blocked / KPIs on target / Open RAID -->
                     <div class="stagger grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6">
                         <div class="block rounded-lg border border-line px-4 py-3.5 text-left">
                             <div class="text-xs text-muted" title="A 0-100% score from overdue work, blockers, open high risks and KPIs off target.">Health</div>
-                            <div class="mt-1 text-2xl font-semibold tabular-nums" x-text="projectHealth ? projectHealth.health_score + '%' : '—'"></div>
+                            <div class="mt-1 text-2xl font-semibold tabular-nums" :class="projectHealth ? healthColor(projectHealth?.health_score).split(' ')[0] : ''" x-text="projectHealth ? projectHealth.health_score + '%' : '—'"></div>
                             <div class="mt-0.5 truncate text-xs text-muted" x-text="projectHealth?.status || 'Not measured'"></div>
                         </div>
                         <button type="button" @click="setProjectTab('kpis')" class="block rounded-lg border border-line px-4 py-3.5 text-left lift w-full hover:border-faint">
@@ -143,56 +143,53 @@
                             <div class="mt-0.5 truncate text-xs text-muted" x-text="projectOpenRaidCount === 0 ? 'nothing open' : 'risks · issues · deps'"></div>
                         </button>
                     </div>
-                    <!-- Verdict bar -->
-                    <div class="surface rounded-2xl border border-line p-5">
-                        <div class="flex items-center justify-between mb-3">
-                            <h3 class="text-[14px] font-semibold text-text">Verdict</h3>
-                            <div class="flex items-center gap-2" x-show="projectHealth">
-                                <span class="text-[11px] text-faint">Health</span>
-                                <span class="text-[20px] font-bold" :class="healthColor(projectHealth?.health_score).split(' ')[0]"
-                                      x-text="projectHealth?.health_score + '%'"></span>
-                                <span class="text-[11px] font-semibold px-2 py-0.5 rounded-full" :class="healthColor(projectHealth?.health_score)"
-                                      x-text="projectHealth?.status"></span>
+                    <!-- Health why-chips (B2 feature kept): one compact row of reasons -->
+                    <div class="flex flex-wrap items-center gap-1.5" x-show="projectVerdictChips.length || (projectHealth && projectHealth.gate_aging > 0)">
+                        <template x-for="(chip, ci) in projectVerdictChips" :key="'why-chip-' + ci">
+                            <span class="text-[11px] font-medium px-2 py-0.5 rounded-full"
+                                  :class="chip.warn ? 'bg-tone-yellow-bg text-tone-yellow border border-line' : 'bg-callout text-muted'"
+                                  x-text="chip.label"></span>
+                        </template>
+                        <span class="text-[11px] font-medium px-2 py-0.5 rounded-full bg-tone-yellow-bg text-tone-yellow border border-line"
+                              x-show="projectHealth?.gate_aging > 0" x-text="'oldest gate ' + projectHealth?.gate_aging + 'd'"></span>
+                        <span class="text-[11px] font-medium px-2 py-0.5 rounded-full bg-tone-green-bg text-tone-green"
+                              x-show="projectHealth && projectHealth?.pending_approvals === 0 && projectHealth?.overdue_tasks === 0 && projectHealth?.kpis_below_target === 0"
+                              x-text="'All clear'"></span>
+                    </div>
+
+                    <!-- SoD callout (handoff 15): the user would approve their own work -->
+                    <div class="flex items-center gap-2 rounded-lg border border-line px-4 py-2.5 text-[13px]" x-show="projectSod" x-cloak>
+                        <svg xmlns="http://www.w3.org/2000/svg" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="shrink-0 text-tone-yellow" aria-hidden="true"><path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3"></path><path d="M12 9v4"></path><path d="M12 17h.01"></path></svg>
+                        <span>You approve your own work on <strong class="font-semibold" x-text="projectSod?.project"></strong>. Give those roles to someone else.</span>
+                        <button type="button" class="press inline-flex select-none items-center justify-center whitespace-nowrap rounded-md font-medium disabled:cursor-not-allowed h-7 px-2.5 text-xs disabled:opacity-50 border border-line bg-bg text-text hover:bg-hover ml-auto" @click="openProjectRef(projectSod?.project_id, projectSod?.project)">Fix roles</button>
+                    </div>
+
+                    <!-- Next release (handoff 15): phase track + gate line -->
+                    <div class="surface rounded-2xl border border-line p-5" x-show="projectNextRelease">
+                        <div class="flex flex-wrap items-center gap-x-3 gap-y-1 border-b border-line pb-2.5 mb-4">
+                            <h3 class="text-[14px] font-semibold text-text">Next release</h3>
+                            <span class="flex-1"></span>
+                            <button type="button" class="text-[13px] text-link hover:underline" @click="setProjectTab('releases')">All releases</button>
+                        </div>
+                        <button type="button" class="lift flex w-full flex-col gap-3 rounded-lg border border-line p-4 text-left hover:border-faint" @click="setProjectTab('releases')">
+                            <div class="flex flex-wrap items-baseline gap-2">
+                                <span class="text-base font-semibold" x-text="projectNextRelease ? 'v' + projectNextRelease.version : ''"></span>
+                                <span class="text-muted" x-text="projectNextRelease?.name || ''"></span>
+                                <span class="inline-flex h-[22px] items-center gap-1 whitespace-nowrap rounded px-2 text-xs font-medium bg-tone-blue-bg text-tone-blue" x-text="projectReleaseTrack?.status"></span>
+                                <span class="flex-1"></span>
+                                <span class="text-[13px] text-muted">Target <span x-text="projectNextRelease?.target_date || 'TBD'"></span><span class="text-tone-red" x-show="projectNextReleaseLate" x-text="' · ' + projectNextReleaseLate + ' days late'"></span></span>
                             </div>
-                        </div>
-                        <!-- why chips (B2's rendering) + gate aging — one compact row -->
-                        <div class="flex flex-wrap items-center gap-1.5 mb-4">
-                            <template x-for="(chip, ci) in projectVerdictChips" :key="'verdict-chip-' + ci">
-                                <span class="text-[11px] font-medium px-2 py-0.5 rounded-full"
-                                      :class="chip.warn ? 'bg-tone-yellow-bg text-tone-yellow border border-line' : 'bg-callout text-muted'"
-                                      x-text="chip.label"></span>
-                            </template>
-                            <!-- gate aging (B2): the oldest pending gate's age -->
-                            <span class="text-[11px] font-medium px-2 py-0.5 rounded-full bg-tone-yellow-bg text-tone-yellow border border-line"
-                                  x-show="projectHealth?.gate_aging > 0" x-text="'oldest gate ' + projectHealth?.gate_aging + 'd'"></span>
-                            <span class="text-[11px] font-medium px-2 py-0.5 rounded-full bg-tone-green-bg text-tone-green"
-                                  x-show="projectHealth && projectHealth?.pending_approvals === 0 && projectHealth?.overdue_tasks === 0 && projectHealth?.kpis_below_target === 0"
-                                  x-text="'All clear'"></span>
-                        </div>
-                        <!-- Each number is a button into its surface -->
-                        <div class="grid grid-cols-4 gap-3">
-                            <button @click="setProjectTab('releases')" class="text-center p-3 rounded-xl bg-callout hover:bg-callout transition-colors cursor-pointer">
-                                <div class="text-[16px] font-bold text-text truncate" x-text="projectNextRelease ? 'v' + projectNextRelease.version : '—'"></div>
-                                <div class="text-[9px] text-faint uppercase tracking-wide mt-0.5">Next release</div>
-                                <div class="text-[10px] text-muted mt-0.5 truncate" x-text="projectNextRelease ? (projectNextRelease.target_date || 'TBD') : 'No releases yet'"></div>
-                            </button>
-                            <button @click="openApprovalInbox()" class="text-center p-3 rounded-xl bg-callout hover:bg-callout transition-colors cursor-pointer">
-                                <div class="text-[16px] font-bold text-text" x-text="projectPendingGates.length"></div>
-                                <div class="text-[9px] text-faint uppercase tracking-wide mt-0.5">Open gates</div>
-                                <div class="text-[10px] text-muted mt-0.5" x-text="projectHealth?.gate_aging > 0 ? ('oldest ' + projectHealth?.gate_aging + 'd') : 'none waiting'"></div>
-                            </button>
-                            <button @click="setProjectTab('risks')" class="text-center p-3 rounded-xl bg-callout hover:bg-callout transition-colors cursor-pointer">
-                                <div class="text-[16px] font-bold text-text" x-text="projectOpenRaidCount"></div>
-                                <div class="text-[9px] text-faint uppercase tracking-wide mt-0.5">Open RAID</div>
-                                <div class="text-[10px] text-muted mt-0.5" x-text="projectOpenRaidCount === 0 ? 'nothing open' : 'risks · issues · deps'"></div>
-                            </button>
-                            <button @click="setProjectTab('kpis')" class="text-center p-3 rounded-xl bg-callout hover:bg-callout transition-colors cursor-pointer">
-                                <div class="text-[16px] font-bold" :class="projectCoverage?.coverage_pct == null ? 'text-faint' : projectCoverage.coverage_pct >= 80 ? 'text-tone-green' : projectCoverage.coverage_pct >= 50 ? 'text-tone-yellow' : 'text-tone-red'"
-                                     x-text="projectCoverage?.coverage_pct == null ? '—' : projectCoverage.coverage_pct + '%'"></div>
-                                <div class="text-[9px] text-faint uppercase tracking-wide mt-0.5">Coverage</div>
-                                <div class="text-[10px] text-muted mt-0.5" x-text="projectCoverage?.coverage_pct == null ? 'No KPIs yet' : ((projectCoverage?.kpis_with_work ?? 0) + ' of ' + (projectCoverage?.kpi_total ?? 0) + ' KPIs')"></div>
-                            </button>
-                        </div>
+                            <div class="grid grid-cols-7 gap-1">
+                                <template x-for="(seg, si) in (projectReleaseTrack?.stages || [])" :key="'seg-' + si">
+                                    <span :title="seg" class="h-1.5 rounded-full"
+                                          :class="si < projectReleaseTrack?.currentIdx ? 'bg-fill-green' : (si === projectReleaseTrack?.currentIdx ? 'bg-accent' : 'bg-tone-gray-bg')"></span>
+                                </template>
+                            </div>
+                            <div class="flex flex-wrap items-center gap-2 text-[12px] text-muted">
+                                <span class="inline-flex h-[20px] items-center gap-1 whitespace-nowrap rounded px-2 text-[11px] font-medium bg-callout text-muted" x-text="'Gate'"></span>
+                                <span x-text="projectPendingGates.length ? (projectPendingGates.length + ' gate(s) waiting' + (projectHealth?.gate_aging > 0 ? ' · oldest ' + projectHealth?.gate_aging + 'd' : '')) : 'No gates waiting · ' + (projectReleaseTrack?.status || '')"></span>
+                            </div>
+                        </button>
                     </div>
 
                     <!-- What needs you — gates waiting on you, blocked/overdue items,
@@ -1390,7 +1387,7 @@
                     </div>
                 </div>
                 <div class="text-[14px] text-text mb-4 leading-relaxed" x-html="renderMarkdown(vision?.statement)"></div>
-                <h4 class="text-[12px] font-semibold text-muted uppercase tracking-wider mb-2">Strategic Objectives</h4>
+                <h4 class="text-[12px] font-semibold text-muted mb-2">Strategic objectives</h4>
                 <div class="text-[13px] text-muted leading-relaxed" x-html="renderMarkdown(vision?.strategic_objectives)"></div>
             </div>
         </template>

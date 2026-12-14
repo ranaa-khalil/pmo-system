@@ -6,7 +6,7 @@
                 </div>
 
                 <!-- Tab bar (handoff 13: iconed pills) -->
-                <div class="flex items-center gap-1 border-b border-line">
+                <div class="no-scrollbar relative flex items-end gap-0.5 overflow-x-auto border-b border-line -mb-px">
                     <button @click="settingsTab = 'workspace'"
                             class="press flex items-center gap-1.5 px-4 py-2.5 text-[13px] font-medium transition-all border-b-2 -mb-px"
                             :class="settingsTab === 'workspace' ? 'border-text text-text' : 'border-transparent text-faint hover:text-muted'">

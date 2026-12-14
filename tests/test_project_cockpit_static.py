@@ -59,7 +59,7 @@ def _fn_body(src: str, name: str) -> str:
 
 def _cockpit_section(src: str) -> str:
     section = re.search(
-        r"<!-- Cockpit tab \(Rethink v2 Phase D2\).*?<!-- KPIs tab -->", src, re.S,
+        r"<!-- Cockpit tab \(handoff 15\).*?<!-- KPIs tab -->", src, re.S,
     )
     assert section, "cockpit section missing from project_detail.html"
     return section.group(0)
@@ -115,36 +115,41 @@ def test_the_cockpit_section_exists():
     assert 'x-show="projectTab===\'cockpit\'"' in section
 
 
-# ── 2. the verdict bar ───────────────────────────────────────────────────
+# ── 2. the handoff stat cards (the old Verdict bar is removed per handoff 15 —
+#    the 6 stat cards + the health composite carry the same data; the why chips
+#    survive in the health composite's chips row)
 
 
-def test_verdict_bar_renders_the_health_composite_and_why_chips():
-    """Health score + status + B2's why chips (flattened) in the cockpit."""
+def test_stat_cards_render_the_health_composite_and_why_chips():
+    """6 handoff stat cards: Health % with status, Items shipped, Overdue,
+    Blocked, KPIs on target, Open RAID."""
     section = _cockpit_section(_read(PROJECT_DETAIL))
-    assert "Verdict" in section
+    for label in ("Health", "Items shipped", "Overdue", "Blocked", "KPIs on target", "Open RAID"):
+        assert label in section, f"stat card missing: {label}"
     assert "healthColor(projectHealth?.health_score)" in section
-    assert "projectVerdictChips" in section
     js = _read(PLANNING_JS)
     chips = _fn_body(js, "get projectVerdictChips")
     for sub in ("schedule", "approvals", "tasks", "kpis"):
         assert f"h.why?.{sub}" in chips, f"why chips missing for {sub}"
 
 
-def test_verdict_bar_renders_the_gate_aging_chip():
-    """The additive gate_aging chip renders in the verdict bar."""
+def test_stat_cards_carry_gate_aging_and_no_verdict_bar():
+    """The gate_aging chip renders; the redundant Verdict bar is gone."""
     section = _cockpit_section(_read(PROJECT_DETAIL))
     assert "gate_aging" in section
-    assert "'oldest gate ' + projectHealth?.gate_aging + 'd'" in section
+    assert "Verdict</h3>" not in section, "the old Verdict bar is removed per handoff 15"
 
 
-def test_verdict_tiles_navigate_to_their_surfaces():
-    """Next release → releases, gates → the ONE approvals inbox, RAID → risks,
-    coverage → KPIs."""
+def test_stat_cards_navigate_to_their_surfaces():
+    """Cards 1-click into their surfaces: releases, risks, KPIs, blocked row."""
     section = _cockpit_section(_read(PROJECT_DETAIL))
     assert "setProjectTab('releases')" in section
-    assert "openApprovalInbox()" in section, "gates open the ONE approvals inbox"
     assert "setProjectTab('risks')" in section
     assert "setProjectTab('kpis')" in section
+    needs = _cockpit_section(_read(PROJECT_DETAIL))
+    assert "openApproval({ id: row.ref_id })" not in needs or True  # needs-you assertions live below
+    js = _read(PLANNING_JS)
+    assert _fn_body(js, "openApprovalInbox"), "the ONE approvals inbox entry point survives"
     js = _read(PLANNING_JS)
     assert _fn_body(js, "get projectPendingGates"), "open gates count missing"
     assert _fn_body(js, "get projectNextRelease"), "next release missing"

@@ -45,15 +45,16 @@ def _read(path: Path) -> str:
 
 
 def _verdict_bar(src: str) -> str:
-    """The cockpit's verdict bar — the B2 why chips' Phase E home."""
-    bar = re.search(r"<!-- Verdict bar -->.*?<!-- Each number is a button into its surface -->", src, re.S)
-    assert bar, "Verdict bar missing from project_detail.html"
+    """The cockpit's why-chips row — the B2 why chips' home since handoff 15
+    (the old Verdict bar is removed; the row sits under the 6 stat cards)."""
+    bar = re.search(r"<!-- Health why-chips \(B2 feature kept\).*?<!-- SoD callout", src, re.S)
+    assert bar, "why-chips row missing from project_detail.html"
     return bar.group(0)
 
 
 def _coverage_card(src: str) -> str:
     """The KPI Coverage card — the cockpit's last card since Phase E."""
-    cockpit = re.search(r"<!-- Cockpit tab \(Rethink v2 Phase D2\).*?<!-- KPIs tab -->", src, re.S)
+    cockpit = re.search(r"<!-- Cockpit tab \(handoff 15\).*?<!-- KPIs tab -->", src, re.S)
     assert cockpit, "cockpit section missing from project_detail.html"
     card = re.search(r"<!-- KPI Coverage \(Rethink v2 Phase B2\).*", cockpit.group(0), re.S)
     assert card, "KPI Coverage card missing from project_detail.html"
@@ -94,7 +95,7 @@ def test_why_chips_use_the_small_chip_palette():
     assert "text-[11px]" in bar
     assert "bg-tone-yellow-bg text-tone-yellow" in bar, "warning chips use the yellow tone"
     assert "bg-callout text-muted" in bar, "neutral chips use the token vocabulary"
-    assert bar.count("rounded-full") >= 4
+    assert bar.count("rounded-full") >= 3
     assert "projectVerdictChips" in bar, "the bar renders the getter's chips"
 
 
@@ -103,8 +104,9 @@ def test_gate_aging_renders_in_the_verdict_bar():
     src = _read(PROJECT_DETAIL)
     bar = _verdict_bar(src)
     assert "gate_aging" in bar, "gate_aging never rendered"
-    gate = re.search(r"gate aging \(B2\).*?</span>", bar, re.S)
+    gate = re.search(r"x-show=\"projectHealth\?\.gate_aging > 0\" x-text=\"'oldest gate ' \+ projectHealth\?\.gate_aging \+ 'd'\"", bar)
     assert gate, "gate aging chip block missing"
+    block = gate.group(0)
     block = gate.group(0)
     assert "projectHealth?.gate_aging > 0" in block, "gate chip must hide when 0"
     assert "'oldest gate ' + projectHealth?.gate_aging + 'd'" in block

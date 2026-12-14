@@ -950,7 +950,7 @@ openProfileFromMenu() {
 
 get pageTitle() {
     if (this.route === 'project-detail' && this.selectedProject) return this.selectedProject.name;
-    return { today: 'Home', work: 'Work board', decisions: 'Decisions', dashboard: 'Dashboard', clients: 'Clients', 'client-detail': 'Client Detail', projects: 'All projects', 'project-detail': 'Project Detail', tasks: 'Tasks', roadmap: 'Roadmap', docs: 'Documentation', settings: 'Settings' }[this.route] || '';
+    return { today: 'Home', work: 'Work board', decisions: 'Decisions', dashboard: 'Dashboard', clients: 'Clients', 'client-detail': 'Client Detail', projects: 'All projects', 'project-detail': 'Project Detail', tasks: 'Tasks', roadmap: 'Roadmap', docs: 'Documentation', settings: 'Settings', team: 'Team', profile: 'Profile' }[this.route] || '';
 },
 get stats() {
     const ds = this.dashStats || {};
@@ -1392,6 +1392,34 @@ get projectNextRelease() {
     return upcoming[0] || rels[0] || null;
 },
 
+get projectReleaseTrack() {
+    // Handoff 15's next-release card: the rail's release stages as a
+    // 7-segment track with the release's status as the current segment.
+    const rel = this.projectNextRelease;
+    if (!rel) return null;
+    const rail = this.railForProject(this.selectedProject?.id);
+    const stages = rail ? rail.phases.filter(p => p.is_release_stage).map(p => p.name)
+                        : ['Planning', 'In Progress', 'Testing', 'UAT', 'Pre-Release', 'Released', 'Post-Release'];
+    const idx = stages.indexOf(rel.status);
+    return { stages, currentIdx: idx >= 0 ? idx : 0, status: rel.status };
+},
+
+get projectNextReleaseLate() {
+    // Red late segment: the target date has passed and the release isn't out.
+    const rel = this.projectNextRelease;
+    if (!rel || !rel.target_date || rel.status === 'Released') return null;
+    const days = Math.floor((Date.now() - new Date(rel.target_date + 'T00:00:00')) / 86400000);
+    return days > 0 ? days : null;
+},
+
+get projectSod() {
+    // Handoff 15's separation-of-duties callout: the user would approve
+    // their own work on this project (the /today aggregate's self_approval).
+    const sa = this.today?.self_approval;
+    if (!sa || !this.selectedProject || sa.project_id !== this.selectedProject.id) return null;
+    return sa;
+},
+
 get projectOpenRaidCount() {
     return (this.projectRisks || []).filter(r => (r.status || '') !== 'Closed').length;
 },
@@ -1403,7 +1431,7 @@ projectTabGroup(tab) {
 },
 projectGroupMembers(group) {
     const M = {
-        plan: [ { tab: 'kpis', label: 'KPIs' }, { tab: 'roadmap', label: 'Roadmap' } ],
+        plan: [ { tab: 'kpis', label: 'Strategy' }, { tab: 'roadmap', label: 'Roadmap' } ],
         governance: [ { tab: 'risks', label: 'RAID' }, { tab: 'docs', label: 'Docs' }, { tab: 'approvals', label: 'Approvals' } ],
         team: [ { tab: 'stakeholders', label: 'Stakeholders' }, { tab: 'infrastructure', label: 'Infrastructure' }, { tab: 'github', label: 'GitHub Board' }, { tab: 'env', label: 'Env & Personas' } ],
     };

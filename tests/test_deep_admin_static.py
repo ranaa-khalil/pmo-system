@@ -188,7 +188,10 @@ def test_approvals_fold_into_the_one_inbox():
     inbox = _fn_body(js, "openApprovalInbox")
     assert "this.navigate('today')" in inbox, "the inbox is Today's needs-you queue"
     src = _read(PROJECT_DETAIL)
-    assert "openApprovalInbox()" in src, "the verdict bar's gates tile opens the inbox"
+    assert "openCockpitRow" in src, "the cockpit's needs-you rows 1-click into their surface"
+    js = _read(PLANNING_JS)
+    assert _fn_body(js, "openApprovalInbox"), "the ONE approvals inbox entry point survives"
+    assert "openApproval({ id: row.ref_id })" in _fn_body(js, "openCockpitRow"), "gates open the approval detail"
 
 
 def test_no_second_approvals_surface():
@@ -219,14 +222,17 @@ def test_approval_rows_open_the_detail_in_one_click():
     assert "this.navigate('projects')" not in today_row, "no legacy projects-list hack"
 
 
-def test_gates_stay_first_class_in_the_verdict_bar():
-    """The verdict bar keeps the gates queue (count + aging) — no duplicate."""
+def test_gates_stay_first_class_in_the_cockpit():
+    """The cockpit keeps the gates queue (count + aging) — no duplicate.
+    (The old Verdict bar is removed per handoff 15; the stat cards + the
+    health composite carry the gates count and gate aging.)"""
     src = _read(PROJECT_DETAIL)
     section = re.search(r"<!-- Cockpit tab.*?<!-- KPIs tab -->", src, re.S)
     assert section, "cockpit section missing"
     section = section.group(0)
     assert "projectPendingGates.length" in section, "the open-gates count stays"
     assert "projectHealth?.gate_aging" in section, "the gate-aging chip stays"
+    assert "Verdict</h3>" not in section, "the redundant Verdict bar is gone"
 
 
 def test_approval_data_still_loads():

@@ -5,22 +5,37 @@
                     <p class="mt-1.5 text-[15px] text-muted">Workspace, integrations, automations and how the app looks. Your own details are on your <button type="button" class="font-medium text-accent hover:underline" @click="navigate('profile')">Profile</button>.</p>
                 </div>
 
-                <!-- Tab bar -->
+                <!-- Tab bar (handoff 13: iconed pills) -->
                 <div class="flex items-center gap-1 border-b border-line">
-                    <button @click="settingsTab = 'personal'"
-                            class="px-4 py-2.5 text-[13px] font-medium transition-all border-b-2 -mb-px"
-                            :class="settingsTab === 'personal' ? 'border-brand-600 text-brand-600' : 'border-transparent text-faint hover:text-muted'">
-                        Personal
+                    <button @click="settingsTab = 'workspace'"
+                            class="press flex items-center gap-1.5 px-4 py-2.5 text-[13px] font-medium transition-all border-b-2 -mb-px"
+                            :class="settingsTab === 'workspace' ? 'border-brand-600 text-brand-600' : 'border-transparent text-faint hover:text-muted'">
+                        <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect width="18" height="18" x="3" y="3" rx="2"></rect><path d="M3 9h18"></path><path d="M9 21V9"></path></svg>
+                        Workspace
                     </button>
-                    <button x-show="canManageUsers" @click="settingsTab = 'users'"
-                            class="px-4 py-2.5 text-[13px] font-medium transition-all border-b-2 -mb-px"
-                            :class="settingsTab === 'users' ? 'border-brand-600 text-brand-600' : 'border-transparent text-faint hover:text-muted'">
-                        Users
+                    <button @click="settingsTab = 'integrations'"
+                            class="press flex items-center gap-1.5 px-4 py-2.5 text-[13px] font-medium transition-all border-b-2 -mb-px"
+                            :class="settingsTab === 'integrations' ? 'border-brand-600 text-brand-600' : 'border-transparent text-faint hover:text-muted'">
+                        <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"></path><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"></path></svg>
+                        Integrations
                     </button>
-                    <button x-show="canManageUsers" @click="settingsTab = 'tenant'"
-                            class="px-4 py-2.5 text-[13px] font-medium transition-all border-b-2 -mb-px"
-                            :class="settingsTab === 'tenant' ? 'border-brand-600 text-brand-600' : 'border-transparent text-faint hover:text-muted'">
-                        Tenant Settings
+                    <button x-show="canManageUsers" @click="settingsTab = 'automations'"
+                            class="press flex items-center gap-1.5 px-4 py-2.5 text-[13px] font-medium transition-all border-b-2 -mb-px"
+                            :class="settingsTab === 'automations' ? 'border-brand-600 text-brand-600' : 'border-transparent text-faint hover:text-muted'">
+                        <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 2v4"></path><path d="m16.2 7.8 2.9-2.9"></path><path d="M18 12h4"></path><path d="m16.2 16.2 2.9 2.9"></path><path d="M12 18v4"></path><path d="m4.9 19.1 2.9-2.9"></path><path d="M2 12h4"></path><path d="m4.9 4.9 2.9 2.9"></path><circle cx="12" cy="12" r="3"></circle></svg>
+                        Automations
+                    </button>
+                    <button x-show="canManageUsers" @click="settingsTab = 'lifecycle'"
+                            class="press flex items-center gap-1.5 px-4 py-2.5 text-[13px] font-medium transition-all border-b-2 -mb-px"
+                            :class="settingsTab === 'lifecycle' ? 'border-brand-600 text-brand-600' : 'border-transparent text-faint hover:text-muted'">
+                        <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M11 20A7 7 0 0 1 9.8 6.1C15.5 5 17 4.48 19 2c1 2 2 4.18 2 8 0 5.5-4.78 10-10 10Z"></path><path d="M2 21c0-3 1.85-5.36 5.08-6C9.5 14.52 12 13 13 12"></path></svg>
+                        Lifecycle
+                    </button>
+                    <button x-show="canManageUsers" @click="settingsTab = 'appearance'"
+                            class="press flex items-center gap-1.5 px-4 py-2.5 text-[13px] font-medium transition-all border-b-2 -mb-px"
+                            :class="settingsTab === 'appearance' ? 'border-brand-600 text-brand-600' : 'border-transparent text-faint hover:text-muted'">
+                        <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="13.5" cy="6.5" r=".5" fill="currentColor"></circle><circle cx="17.5" cy="10.5" r=".5" fill="currentColor"></circle><circle cx="8.5" cy="7.5" r=".5" fill="currentColor"></circle><circle cx="6.5" cy="12.5" r=".5" fill="currentColor"></circle><path d="M12 2C6.5 2 2 6.5 2 12s4.5 10 10 10c.926 0 1.648-.746 1.648-1.688 0-.437-.18-.835-.437-1.125-.29-.289-.438-.652-.438-1.125a1.64 1.64 0 0 1 1.668-1.668h1.996c3.051 0 5.555-2.503 5.555-5.554C21.965 6.012 17.461 2 12 2z"></path></svg>
+                        Appearance
                     </button>
                 </div>
 

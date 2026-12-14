@@ -460,12 +460,14 @@ class TestSingleAskSurface:
         assert results_body.index("aiCommands") < results_body.index("const views")
 
     def test_today_brief_frontend(self):
-        """The Today card keeps the deterministic shell + gains the ONE
-        narrative call; loadTodayNarrative fires wherever the card renders."""
+        """The burst card (screen 02) replaces the Rethink narrative: the
+        deterministic insights + 'Ask Copilot a follow-up'; no auto narrative
+        call fires on Home load — the narrative lives on-demand in Copilot."""
         today = self._read(TODAY_HTML)
         assert "Your briefing" in today  # redesign truth (screen 02 header)
-        assert "todayNarrative" in today
+        assert "homeInsights" in today  # the 4 insight rows (screen 02)
+        assert "Ask Copilot a follow-up" in today
+        assert "todayNarrative" not in today  # no auto narrative line (screen 02)
         planning = self._read(PLANNING_JS)
-        assert "loadTodayNarrative" in planning
-        load_body = planning.split("async loadToday()")[1].split("async loadTodayNarrative")[0]
-        assert "this.loadTodayNarrative()" in load_body
+        assert "loadTodayNarrative" not in planning  # dead mechanism removed
+        assert "async loadToday()" in planning  # the deterministic load stays

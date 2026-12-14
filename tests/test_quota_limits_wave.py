@@ -22,7 +22,7 @@ import pytest
 from fastapi.testclient import TestClient
 
 import app.models  # noqa: F401 — register all models with Base
-from app.database import Base, get_db
+from app.database import get_db
 from app.main import app
 from app.models.tenant import Tenant, TenantMembership
 from app.models.user import User

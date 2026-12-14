@@ -1,17 +1,59 @@
-# REDESIGN-PLAN.md — Obelion PMO → UX redesign (13 Dec 2026)
+# REDESIGN-PLAN.md — Obelion PMO → UX redesign
 
-Phase 0 output (no code changed). Source of truth: `obelion-pmo-redesign/` (handoff, gitignored) —
-`docs/` for rules, `screens/*.html` + `screenshots/*.png` for visuals, `tokens/` for colour,
-`reference-source/` for rule behaviour. Done = every line of `docs/ACCEPTANCE-CHECKLIST.md` passes.
+Phase 0 output (refreshed 14 Dec 2026; original 13 Dec, commit 8640037 — approved, work
+followed). Source of truth: `obelion-pmo-redesign/` (handoff, gitignored, byte-identical to
+the supplied folder — diff-verified) — `docs/` for rules, `screens/*.html` + `screenshots/*.png`
+for visuals, `tokens/` for colour, `reference-source/` for rule behaviour (Next.js prototype at
+https://obelion-pmo.vercel.app, repo Sohil1996/obelion-pmo). Done = every line of
+`docs/ACCEPTANCE-CHECKLIST.md` passes.
+
+## 0. Status at this refresh (14 Dec 2026)
+
+**Phases 0–2 complete · Phase 3 mostly done · Phases 4–8 not started.** Prior sessions
+(13 Dec) implemented on `refactor/modular-frontend` — 10 commits, unpushed:
+
+| Prompt phase | State | Commits |
+|---|---|---|
+| 0 Discovery + plan | done | 8640037 |
+| 1 Foundations (tokens, Inter Variable, Light/Dark/Match pre-paint, base components, `/dev/components`) | done | 09e9fe4 |
+| 2 Shell + navigation (grouped sidebar, topbar, ⌘K palette, ⌘J Copilot, theme, bell, ? sheet) | done | e41d73c |
+| 3 Restyle existing screens | mostly done | 3b9653f + 92bab89 (Home 02–03, Today+Dashboard merged), e8ebdf9 (shell nav + view migrations), d8d24ba (deep-check 04–08), 36ddc71 (palette → handoff tokens, light + dark = 41–44), dda2848 + 5748925 (fix rounds: sidebar badges, burst card, board controls, FAB chrome, SoD banner, capture wording) |
+| 4 Project workspace 16 → 6 tabs | not started | — (`project_detail.html` untouched, `projectTab: 'cockpit'`) |
+| 5 Requirement indicators | not started | — (`ready_override` / `req_validation` absent) |
+| 6 Decision lifecycle | not started | — (decisions PUT/DELETE still exist; no number / notified) |
+| 7 Client portal | not started | — (`portal_passcode_hash` flow unchanged; no `portal_codes`) |
+| 8 Final check | not started | — |
+
+**Phase 3 remainder:** Login 01 (client-portal link, user menu), Projects 09, Clients 10–11,
+Team 12, Settings 13, Profile 14, admin console, and the restyle-only areas (guest links,
+share view, branding, portal shell).
+
+**Interrupted tail — resolved 14 Dec (Phase 3 resume fix round):** the 4 files were completed
+and verified — `app/templates/components/capture_box.html` (screen 03 capture form: zap icon →
+borderless input → Capture-as radios → project select → Add; Skip-AI chrome removed),
+`app/templates/index.html` (handoff scroll model: the page scrolls, `min-h-dvh` flex row,
+sticky sidebar + topbar), `tests/test_work_drawer_static.py` (Skip-AI assert),
+`app/static/css/tailwind.compiled.css` (recompiled).
+
+**Tree health (verified 14 Dec, post-resume-fix):**
+- Suite: 1453 passed / 0 failed / 8 skipped (236 s, PMO_ENV=development) — green. The stale
+  `test_today_brief_frontend` assert was updated to the redesign truth: the burst card
+  (screen 02) replaces the Rethink narrative, so the dead `todayNarrative` mechanism
+  (store fields + `loadTodayNarrative` + the auto `POST /ai/today-brief/narrative` call on
+  every Home load) was removed from planning.js; the backend endpoint stays (contract kept) —
+  the narrative lives on-demand in Copilot (burst card → "Ask Copilot a follow-up").
+- JS syntax: all modules pass (`node --check`).
+- Ruff: 4 pre-existing (auth.py E402 ×3, encryption.py B028) — the test-file F401 fixed.
+- Live smoke: home 200; the new capture form and `v=20261213l` served.
 
 ## 1. Existing stack (kept — no rewrite)
 
 | Layer | What runs today |
 |---|---|
 | Backend | FastAPI + SQLAlchemy, Postgres (Docker `pmo-postgres`), alembic (frozen `migrate.py` + revisions), JWT auth (8h, `token_version`), rate limiting, tenant scoping via `services/scope.tenant_scoped`, RLS policies (dormant until non-superuser owner), artifact chain, activity/notifications, usage quotas |
-| Frontend | Jinja templates (`app/templates/`: shell sidebar/topbar, 18 views, 13 modals) + Alpine.js store merged from 12 domain modules (`app/static/js/app/domains/*.js` via `pmo-app.js`) + Tailwind v3 compiled CSS (ADR-07, `npm run build:css`, gated by `tests/test_css_coverage.py`) + Chart.js |
+| Frontend | Jinja templates (`app/templates/`: shell sidebar/topbar, 18 views, 13 modals, `/dev/components` gallery) + Alpine.js store merged from 13 domain modules (`app/static/js/app/domains/*.js` via `pmo-app.js`) + Tailwind v3 compiled CSS carrying the handoff tokens (ADR-07, `npm run build:css`, gated by `tests/test_css_coverage.py`) + hand-written `components.css` + Chart.js |
 | Routing | In-memory Alpine `route` state — **no URL sync** except: reset-token query param (backlog.js init), project hash `#/p/{id}/{tab}` (planning.js). Server routes serve the SPA shell (`app/frontend.py`) |
-| Nav | Two modes: `workspace` (Today, Work, Decisions) vs `consultant` (Dashboard, Clients, Projects, Tasks) groups toggled by `consultantView` localStorage; plus `planning` (Roadmaps, Docs, Settings) and `admin` groups |
+| Nav | Redesigned sidebar (Work · Govern · Organisation · Projects groups, collapsible) shipped in Phase 2 |
 | Server | launchd `com.obelion.pmo-server` on :8000 (frozen Python, prod env — restart with `launchctl kickstart -k gui/501/com.obelion.pmo-server` after backend changes) |
 | Tests | 58 files / ~1453 tests; gates: pytest (PMO_ENV=development), ruff, `node --check` per JS module, live smoke, data sanity |
 | Email | `services/email.py` (Resend → SMTP → dev-log). **No `RESEND_API_KEY`/SMTP in .env today** — portal invite/code emails will dev-log until configured |
@@ -51,13 +93,18 @@ Phase 0 output (no code changed). Source of truth: `obelion-pmo-redesign/` (hand
 | stakeholders | Stakeholders (6) | **Team & setup · People & roles** (RACI gate roles, SoD callout) | 28 |
 | infrastructure, env (environments part), github | Infrastructure (9) + GitHub Board (7) | **Team & setup · Setup** (details, GitHub, environments, resources) | 29 |
 
-Old `?tab=` links redirect: backlog→work&view=list · board→work&view=board · strategy|vision|kpis|traceability→plan&view=strategy · roadmap→plan&view=roadmap · raid→governance&view=raid · decisions→governance&view=decisions · people|stakeholders→team&view=people · setup|infrastructure|github→team&view=setup · health|verdict→overview.
+Old `?tab=` links redirect: backlog→work&view=list · board→work&view=board ·
+strategy|vision|kpis|traceability→plan&view=strategy · roadmap→plan&view=roadmap ·
+raid→governance&view=raid · decisions→governance&view=decisions ·
+people|stakeholders→team&view=people · setup|infrastructure|github→team&view=setup ·
+health|verdict→overview.
 
 ## 3. Data-model + API changes (migration plan)
 
-Schema ships as **alembic revisions chained on the current head, one per phase**; new tables guarded
-with `inspector.has_table` (bootstrap-collision pitfall); fresh `pg_dump` before every live apply;
-RLS policies added for new tenant-scoped tables following f7a3e9c1d5b8.
+Schema ships as **alembic revisions chained on the current head (`f7a3e9c1d5b8`), one per
+phase** — all four pending at this refresh; new tables guarded with `inspector.has_table`
+(bootstrap-collision pitfall); fresh `pg_dump` before every live apply; RLS policies added
+for new tenant-scoped tables following f7a3e9c1d5b8.
 
 ### Revision A — with Phase 4 (workspace + strategy visuals)
 - `backlog_items`: `source VARCHAR NOT NULL DEFAULT 'Internal'` (Internal | Client request | Copilot)
@@ -79,30 +126,31 @@ RLS policies added for new tenant-scoped tables following f7a3e9c1d5b8.
 
 ### Server-enforced rules (no schema)
 1. **Gate checks** (release_gates.py): computed per BEHAVIOUR §2 — Planning adds "**All requirements ready and validated**"; approve_step 422s unless every check passes **and** the caller holds the phase's gate-keeper role (Planning→Product Owner, In Progress→Tech Lead, Testing→QA Lead, UAT→Product Manager, Pre-Release/Released→DevOps Lead); locked button explains why (UI). Approve/send-back **creates a Decision** (source=gate, phase from/to, notified audience) — today the advance path creates only an ApprovalRequest, never a decision.
-2. **Requirement validation permissions** (backlog routes): new `PATCH /api/backlog/{id}/validation {which: req|ac, on}` — 403 unless the caller holds **Product Owner** on that project (role_assignments); `PATCH /api/backlog/{id}/ready-override`; the `client` stamp is settable only via the portal API. Editing description/AC clears the matching stamps — **pending Rana's approval** (spec recommends asking first).
+2. **Requirement validation permissions** (backlog routes): new `PATCH /api/backlog/{id}/validation {which: req|ac, on}` — 403 unless the caller holds **Product Owner** on that project (role_assignments); `PATCH /api/backlog/{id}/ready-override`; the `client` stamp is settable only via the portal API. Editing description/AC clears the matching stamps — per the recorded 13 Dec answer (§5 Q4).
 3. **Decision immutability + numbering + notified**: sequential `number`, `notified` computed (project lead + gate-role holders + item owners − recorder) and notifications sent; no edit/delete.
 4. **Portal scoping + share flags**: every portal API call re-checks `portal_enabled` + the section's share flag; portal sessions stay separate from staff JWT (existing scope="portal" mutual exclusion kept); activity actor `client:{name}` rendered "{name} (client)".
 5. New endpoints (adapted to existing style): `POST /api/portal/code`, `POST /api/portal/verify`, `GET /api/portal/me`, `GET /api/portal/projects`, `POST /api/portal/releases/{id}/uat`, `POST /api/portal/items/{id}/validate`, `POST /api/portal/requests`; staff `PATCH /api/clients/{id}/portal` (enabled + share), `POST /api/clients/{id}/portal/invite`.
 
 ## 4. Risks
 
-1. **Token replacement vs compiled Tailwind**: the repo `tokens.css` (Unified System v2, brand scale) is replaced by the handoff tokens; the UI heavily uses `ink-*`/`brand-*` classes and `tests/test_css_coverage.py` fails on new utility classes until `npm run build:css`. Plan: map the new token names into `tailwind.config.js` additively, recompile per phase, sweep hex/old classes screen by screen. macOS Docker npm hang pitfall: tar-pipe the repo in.
-2. **Nav merge** (two modes → one sidebar): `consultantView` localStorage key retired (clean up), route ids `today`+`dashboard` merge into Home — bookmarks/links to `#dashboard` stop resolving; old `?tab=` project links need the redirect map above.
-3. **In-memory routing**: the app has no URL sync except project hash + reset token. Drawer URLs (`?item=`, `?decision=`), theme-before-first-paint, and remembered filters all need new URL/localStorage machinery — keep it minimal and centralized in core.js.
-4. **Gate strictness**: today `approve_step` 422s only on blocking readiness checklist items; the new rule requires ALL checks + gate-keeper role. Approvals already in flight (live DB has release approvals) may become unapprovable — need a policy for pre-existing Pending approvals.
-5. **Decisions become immutable**: removing PUT/DELETE is an API contract change (clients may call them). Flagged for approval; alternative is 405 with explanation.
-6. **Portal auth swap**: passcode login (POST /api/portal/login) replaced by one-time codes. `get_portal_client` currently requires `portal_passcode_hash` — must relax to `portal_enabled` alone. Existing enabled clients (live DB: some of 4 clients) lose nothing (codes are per-sign-in); question: retire the passcode endpoints or keep both.
+1. **Token replacement vs compiled Tailwind**: handoff tokens now live in the compiled CSS (Phase 1 did the migration); remaining restyle work must sweep hex/old classes screen by screen and recompile (`npm run build:css`; macOS Docker npm hang pitfall: tar-pipe the repo in). `tests/test_css_coverage.py` fails on new utility classes until recompiled.
+2. **Nav merge** (two modes → one sidebar): shipped in Phase 2; `consultantView` localStorage retired. Remaining: bookmarks/links to `#dashboard` (route ids merged into Home) and the old `?tab=` project links — the redirect map in §2 covers Phase 4.
+3. **In-memory routing**: no URL sync except project hash + reset token. Drawer URLs (`?item=`, `?decision=`), and remembered filters need new URL/localStorage machinery — keep it minimal and centralized in core.js.
+4. **Gate strictness**: today `approve_step` 422s only on blocking readiness checklist items; the new rule requires ALL checks + gate-keeper role. Approvals already in flight (live DB has release approvals) may become unapprovable — policy for pre-existing Pending approvals in §5 Q5.
+5. **Decisions become immutable**: removing PUT/DELETE is an API contract change (clients may call them). Flagged; alternative is 405 with explanation.
+6. **Portal auth swap**: passcode login (POST /api/portal/login) replaced by one-time codes. `get_portal_client` currently requires `portal_passcode_hash` — must relax to `portal_enabled` alone. Question: retire the passcode endpoints or keep both (§5 Q3).
 7. **Live-server skew**: launchd runs frozen Python; after each backend phase the server must be restarted and the frontend pin nonce bumped across 6 files (pmo-app.js imports + templates/index.html + 4 pin tests) or the served HTML and JS diverge.
-8. **Suite discipline**: ~1453 tests must stay green per phase; expect test_css_coverage, pin tests, route-table pins, and any test asserting removed endpoints (decisions PUT/DELETE) to need updates. Lint with the configured baseline (`ruff check app/ tests/`).
+8. **Suite discipline**: ~1453 tests must stay green per phase; expect test_css_coverage, pin tests, route-table pins, and any test asserting removed endpoints (decisions PUT/DELETE) to need updates. Lint with the configured baseline (`ruff check app/ tests/`). Known red at this refresh: `test_today_brief_frontend` (stale `todayNarrative` assert — test-only).
 9. **Surface size**: 52 screens × (light/dark) × (1440/390/820) — phased per prompt; dark mode rides on tokens but every restyled screen needs both themes checked.
 10. **iCloud eviction**: repo files/venv can go dataless (errno 11) — `brctl download` per file when reads fail.
+11. **Interrupted prior state**: the 13 Dec session ended mid-fix-round with an uncommitted tail (4 files) and 1 red test — resolve both as the first reviewable change of the resume (§5 Q7) so every later phase starts from a green tree.
 
-## 5. Questions (blocking or semi-blocking)
+## 5. Questions
 
-1. **Branch**: continue on `refactor/modular-frontend` (one commit per phase, as previous waves did) or cut a new `redesign/` branch?
-2. **Decisions PUT/DELETE**: OK to remove both endpoints in Phase 6 (immutability per the checklist), or keep them for admins?
-3. **Portal passcode endpoints**: retire `POST /api/portal/login` + passcode management when the one-time-code flow ships, or keep both flows during a transition?
-4. **Stamp-clearing on edit**: enable "editing description clears req stamps / editing AC clears AC stamps" (the spec recommends asking before enabling)?
-5. **Pre-existing Pending gate approvals** when the stricter gate rule ships: force them through the new checks, or leave them approvable under the old rule?
-6. **"Open as client" preview**: server-issued read-as-client portal session (secure, real scoping) — confirm this is wanted over a UI-only preview.
-7. **Phase 0 output**: this file. Confirm the plan and answer Q1–Q4 to start Phase 1.
+1. **Branch** — ANSWERED 13 Dec (recorded in the Phase 0 commit): continue on `refactor/modular-frontend`, one commit per phase.
+2. **Decisions PUT/DELETE** — recorded 13 Dec as recommended: remove both in Phase 6 (checklist E: "Decisions are immutable"). Re-confirm at the Phase 6 gate.
+3. **Portal passcode endpoints** — recorded 13 Dec as recommended: retire when one-time codes ship. Re-confirm at the Phase 7 gate.
+4. **Stamp-clearing on edit** — recorded 13 Dec as recommended: enable (editing description clears req stamps; editing AC clears AC stamps). Re-confirm at the Phase 5 gate.
+5. **Pre-existing Pending gate approvals** when the stricter gate rule ships — re-confirm at the Phase 5/6 gate: force them through the new checks, or leave them approvable under the old rule.
+6. **"Open as client" preview** — recorded 13 Dec as recommended: server-issued read-as-client portal session (secure, real scoping), not a UI-only preview. Re-confirm at the Phase 7 gate.
+7. **Resume point (new, 14 Dec)** — the interrupted 13 Dec session left an uncommitted tail (4 files, screen 03 capture + scroll model) and 1 red test (stale `todayNarrative` assert). Resume by: (a) completing + verifying the tail and the test fix as the first reviewable change (recommended), (b) reverting the tail and resuming at the Phase 3 remainder clean, or (c) reverting all 10 commits and restarting the redesign from Phase 1.

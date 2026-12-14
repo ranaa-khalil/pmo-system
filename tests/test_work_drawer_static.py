@@ -116,9 +116,11 @@ def test_capture_box_partial_is_included_everywhere():
 
 
 def test_capture_box_has_the_visible_form_fallback():
-    """§2 Stage 3: the manual path is always visible beside the AI path."""
+    """§2 Stage 3: the manual path stays reachable — the full form opens from
+    the Work board's + New item (the redesign's capture box is the one-line
+    AI capture; no Skip-AI chrome, screen 02)."""
     partial = _read(CAPTURE_PARTIAL)
-    assert "Skip AI — add with the form" in partial
+    assert "Skip AI" not in partial, "the capture box has no Skip-AI chrome (screen 02)"
     js = _read(CAPTURE_BOX)
     assert "openWorkItemNew" in js  # opens the drawer's + New item in edit mode
 

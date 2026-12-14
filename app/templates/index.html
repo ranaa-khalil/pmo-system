@@ -22,7 +22,7 @@
          the drawer rendered w-full uncapped (read as full-screen) and new
          board classes were missing. Pinned by test_css_version_parity. -->
     <link rel="preload" href="/static/fonts/InterVariable.woff2" as="font" type="font/woff2" crossorigin>
-    <link rel="stylesheet" href="/static/css/tailwind.compiled.css?v=20261213k">
+    <link rel="stylesheet" href="/static/css/tailwind.compiled.css?v=20261213l">
     <script nonce="{{ csp_nonce }}" src="/static/chart.umd.min.js"></script>
     <script nonce="{{ csp_nonce }}" src="/static/marked.min.js"></script>
     <!-- App CSS — modular (theme → components → views, original cascade order) -->
@@ -53,15 +53,16 @@
 {% include 'pmo/auth/login.html' %}
 {% include 'pmo/auth/forgot_password.html' %}
 <!-- ==================== APP SHELL ==================== -->
-<div x-show="isLoggedIn" x-cloak class="fixed inset-0 flex">
+<!-- Handoff scroll model: the PAGE scrolls (min-h-dvh flex row, sticky sidebar) -->
+<div x-show="isLoggedIn" x-cloak class="flex min-h-dvh">
     {% include 'pmo/shell/sidebar.html' %}
 
     <!-- ==================== MAIN CONTENT ==================== -->
-    <div class="flex-1 flex flex-col overflow-hidden">
+    <div class="flex-1 flex flex-col min-w-0">
         {% include 'pmo/shell/topbar.html' %}
 
         <!-- Page content -->
-        <main class="mx-auto flex w-full flex-1 flex-col gap-8 overflow-y-auto px-5 pb-24 pt-6 sm:px-10 sm:pt-8 max-w-[1040px]">
+        <main class="mx-auto flex w-full flex-col gap-8 px-5 pb-24 pt-6 sm:px-10 sm:pt-8 max-w-[1040px]">
 
 {% include 'pmo/views/home.html' %}
 

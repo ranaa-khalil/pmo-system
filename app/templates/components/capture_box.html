@@ -6,23 +6,32 @@
 <!-- fallback is already visible right beside this box).                     -->
 <div x-data="captureBox('{{ box_id | default('capture') }}')" class="flex flex-col gap-2 rounded-lg border border-line p-2.5 transition-colors focus-within:border-faint">
 
-    <!-- One-line input + → (the 2-step create: sentence → amber Confirm) -->
-    <form @submit.prevent="submit()" class="flex items-center gap-2">
-        <input x-model="notes" type="text"
+    <!-- Handoff capture form: zap icon → borderless input → Capture-as radios → -->
+    <!-- project select → Add (one row, flex-wrap)                                 -->
+    <form @submit.prevent="submit()" class="flex flex-wrap items-center gap-2">
+        <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-zap ml-1 text-faint" aria-hidden="true"><path d="M15.914 4a1.5 1.5 0 0 0-2.474-1.561l-9 9A1.5 1.5 0 0 0 5.5 14h4.002a.5.5 0 0 1 .471.666L8.086 20a1.5 1.5 0 0 0 2.475 1.56l9-9A1.5 1.5 0 0 0 18.5 10h-3.997a.5.5 0 0 1-.472-.667z"></path></svg>
+        <input x-model="notes" type="text" aria-label="Quick capture"
                placeholder="Capture work — &quot;add bulk import for transcripts, urgent&quot;"
-               class="flex-1 min-w-0 px-3 py-2 rounded-lg border border-line text-[12.5px] bg-bg outline-none focus:border-accent transition-[border-color,box-shadow] duration-150">
-        <!-- Source chips pick the destination (Work item / My Task) -->
-        <div class="flex items-center rounded-lg bg-hover p-0.5 shrink-0">
-            <button type="button" @click="destination = 'work_item'"
-                    class="px-2 py-1 rounded-md text-[10.5px] font-semibold transition-all"
-                    :class="destination === 'work_item' ? 'bg-bg text-text shadow-card' : 'text-muted hover:text-text'">Work item</button>
-            <button type="button" @click="destination = 'my_task'"
-                    class="px-2 py-1 rounded-md text-[10.5px] font-semibold transition-all"
-                    :class="destination === 'my_task' ? 'bg-bg text-text shadow-card' : 'text-muted hover:text-text'">My task</button>
+               class="h-9 min-w-[200px] flex-1 bg-transparent text-sm outline-none placeholder:text-faint">
+        <!-- Capture-as radios pick the destination (Work item / My task) -->
+        <div role="radiogroup" aria-label="Capture as" class="inline-flex rounded-md bg-hover p-0.5">
+            <button type="button" role="radio" :aria-checked="String(destination === 'work_item')" @click="destination = 'work_item'"
+                    class="press flex h-7 items-center gap-1.5 rounded px-2.5 text-[13px]"
+                    :class="destination === 'work_item' ? 'bg-bg font-medium text-text shadow-card' : 'text-muted hover:text-text'">Work item</button>
+            <button type="button" role="radio" :aria-checked="String(destination === 'my_task')" @click="destination = 'my_task'"
+                    class="press flex h-7 items-center gap-1.5 rounded px-2.5 text-[13px]"
+                    :class="destination === 'my_task' ? 'bg-bg font-medium text-text shadow-card' : 'text-muted hover:text-text'">My task</button>
         </div>
-        <button type="submit" :disabled="submitting || !notes.trim()"
-                class="w-8 h-8 rounded-lg bg-accent text-on-accent flex items-center justify-center shrink-0 hover:opacity-90 transition-all disabled:opacity-40"
-                title="Capture">→</button>
+        <!-- Project select: pre-picks the destination project (parking-lot model) -->
+        <select x-model="parkProjectId" aria-label="Project"
+                class="h-8 w-44 rounded-md border border-line bg-bg px-2.5 pr-7 text-[13px] text-text placeholder:text-faint transition-[border-color,box-shadow] duration-150 hover:border-faint focus:border-accent focus:shadow-[0_0_0_3px_color-mix(in_srgb,var(--accent)_14%,transparent)] focus:outline-none disabled:opacity-60 cursor-pointer">
+            <option value="">Project…</option>
+            <template x-for="p in (store()?.projects || [])" :key="p.id">
+                <option :value="p.id" x-text="p.name"></option>
+            </template>
+        </select>
+        <button type="submit" :disabled="submitting || !notes.trim()" title="Type something to capture"
+                class="press inline-flex select-none items-center justify-center gap-1.5 whitespace-nowrap rounded-md font-medium disabled:cursor-not-allowed h-8 px-3 text-[13px] bg-accent text-on-accent shadow-[inset_0_-1px_0_rgba(0,0,0,0.12)] hover:bg-accent-hover disabled:bg-hover disabled:text-faint disabled:shadow-none">Add</button>
     </form>
 
     <!-- Loading line -->
@@ -70,9 +79,6 @@
         </div>
     </div>
 
-    <!-- Manual path, always visible (interaction rule 7: AI never blocks) -->
-    {% if show_fallback != 'false' %}
-    <button @click="skipToForm()"
-            class="mt-1.5 text-[11px] font-medium text-faint hover:text-brand-600 transition-colors">Skip AI — add with the form</button>
-    {% endif %}
+    <!-- Manual path (interaction rule 7: AI never blocks): the full form stays -->
+    <!-- reachable via the Work board's + New item and the drawer's + New item.  -->
 </div>

@@ -140,6 +140,18 @@ decisionProjectName(projectId) {
 
 // made_by is a user id — map from the users pool, then the session user,
 // then a readable fallback.
+// Handoff 07: the decision that superseded this one (a successor chains to it)
+decisionSuccessor(d) {
+    if (!d) return '?';
+    const succ = (this.decisions || []).find(x => x.chained_from_id === d.id);
+    return succ ? succ.id : '?';
+},
+// Handoff 07: the original title of the decision this one replaces
+decisionOriginalTitle(id) {
+    if (!id) return '';
+    const orig = (this.decisions || []).find(x => x.id === id);
+    return orig ? orig.title : '';
+},
 decisionMadeBy(userId) {
     if (!userId) return '—';
     const u = (this.users || []).find(x => x.id === userId);

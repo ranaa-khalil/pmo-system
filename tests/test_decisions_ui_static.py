@@ -148,7 +148,7 @@ def test_decisions_delete_is_permission_gated():
 def test_decisions_empty_states_have_next_actions():
     """Both empty states name the next action with a button."""
     src = _read(DECISIONS_HTML)
-    assert "No decisions yet" in src
+    assert "No decisions here yet" in src  # handoff 07 verbatim
     assert "No decisions match these filters" in src
     assert '@click="clearDecisionFilters()"' in src
     # the whole-panel empty state's button opens the drawer's new mode

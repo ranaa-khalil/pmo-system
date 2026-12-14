@@ -55,8 +55,6 @@
                 <span class="text-faint">·</span>
                 <span x-text="taskFilter === 'all' ? 'Open' : taskFilter === 'today' ? 'Due today' : taskFilter === 'week' ? 'Due this week' : taskFilter === 'overdue' ? 'Overdue' : taskFilter === 'in_progress' ? 'In progress' : 'Done'"></span>
                 <span class="flex-1"></span>
-                <input x-model="taskDateFilter" type="date" aria-label="Due date" class="h-7 rounded-md border border-line bg-bg px-2 text-[13px] text-muted transition-[border-color,box-shadow] duration-150 hover:border-faint focus:border-accent focus:outline-none">
-                <button x-show="taskDateFilter" type="button" @click="taskDateFilter = null" class="press inline-flex select-none items-center justify-center gap-1.5 whitespace-nowrap rounded-md font-medium disabled:cursor-not-allowed h-7 px-2.5 text-xs disabled:opacity-50 text-muted hover:bg-hover hover:text-text">Clear</button>
                 <button type="button" class="press inline-flex select-none items-center justify-center gap-1.5 whitespace-nowrap rounded-md font-medium disabled:cursor-not-allowed h-7 px-2.5 text-xs disabled:opacity-50 text-muted hover:bg-hover hover:text-text" @click="exportTasks()">
                     <svg xmlns="http://www.w3.org/2000/svg" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 15V3"></path><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path><path d="m7 10 5 5 5-5"></path></svg>
                     Export</button>

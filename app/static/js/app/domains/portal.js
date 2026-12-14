@@ -9,6 +9,12 @@ portalSetupBusy: false,
 portalSetupError: '',
 portalPasscodeShown: null,  // {clientName, email, passcode} — shown ONCE
 portalStatusCache: {},      // client_id -> {portal_enabled: bool}
+// Details form (handoff 11) — declared so the template's expressions never
+// read a missing key (an undefined property in a merged-fragment store makes
+// x-text effects throw and render empty)
+clientDetailsForm: { name: '', contact_name: '', contact_email: '', description: '', account_manager_id: '' },
+clientDetailsDirty: false,
+clientDetailsSaving: false,
 
 // ===== Client portal session (client side) =====
 portalMode: false,          // true = portal view active (replaces the SPA shell)

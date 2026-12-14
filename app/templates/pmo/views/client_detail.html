@@ -150,7 +150,7 @@
                         </span>
                         <div class="min-w-0 flex-1">
                             <div class="text-sm font-medium">Turn on the portal</div>
-                            <p class="text-[13px] text-muted" x-text="portalStatus(selectedClient?.id)?.portal_enabled ? 'The client can sign in with their passcode.' : (selectedClient?.contact_email ? 'Toggle it on to generate a passcode.' : 'Add a contact email first.')"></p>
+                            <p class="text-[13px] text-muted" x-text="portalStatus(selectedClient?.id)?.portal_enabled ? ((selectedClient?.contact_name || selectedClient?.name || 'The client') + ' signs in with a one-time passcode.') : (selectedClient?.contact_email ? (selectedClient?.contact_name || 'The client') + ' signs in with ' + selectedClient.contact_email + '.' : 'Add a contact email first.')"></p>
                         </div>
                     </li>
                     <li class="flex gap-3" x-show="portalPasscodeShown">
@@ -170,13 +170,13 @@
                             <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"></path></svg>
                         </span>
                         <div class="min-w-0 flex-1">
-                            <div class="text-sm font-medium">Preview the portal</div>
-                            <p class="text-[13px] text-muted">See exactly what the client sees.</p>
+                            <div class="text-sm font-medium">Send the invite</div>
+                            <p class="text-[13px] text-muted">Share the passcode with <span class="font-medium" x-text="selectedClient?.contact_name || selectedClient?.name || 'the client'"></span>, then see exactly what they see.</p>
                             <div class="mt-2 flex flex-wrap gap-2">
                                 <button type="button" @click="openPortalPreview(selectedClient)"
                                         class="press inline-flex h-7 items-center gap-1.5 rounded-md border border-line bg-bg px-2.5 text-xs font-medium text-text hover:bg-hover">
                                     <svg xmlns="http://www.w3.org/2000/svg" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2.062 12.348a1 1 0 0 1 0-.696 10.75 10.75 0 0 1 19.876 0 1 1 0 0 1 0 .696 10.75 10.75 0 0 1-19.876 0"></path><circle cx="12" cy="12" r="3"></circle></svg>
-                                    Open preview
+                                    Open as <span x-text="selectedClient?.contact_name || selectedClient?.name || 'client'"></span>
                                 </button>
                             </div>
                         </div>

@@ -17,8 +17,9 @@ projectRisks: [],
     raidNew: { kind: 'Risk', title: '', description: '', severity: 'Medium', probability: 'Possible', validation_plan: '', resolution: '', needed_by: '', external_owner: '' },
 selectedRisk: null,
 riskEditMode: false,
-riskMatrixSeverity: ['Low', 'Medium', 'High', 'Critical'],
+riskMatrixSeverity: ['Critical', 'High', 'Medium', 'Low'],  // severity up (handoff 24)
 riskMatrixProbability: ['Rare', 'Unlikely', 'Medium', 'Likely', 'Almost Certain'],
+raidHideClosed: false,
 
 // ===== Approvals state =====
 projectApprovals: [],

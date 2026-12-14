@@ -8,6 +8,11 @@ backlogItems: [],
 backlogFormMode: 'feature',  // 'feature' or 'epic'
 backlogSearch: '',  // search query for backlog items
 boardGroupBy: '',  // list grouping: '' = epic, or type | priority | assignee | phase
+workQuickTitle: '',
+workQuickType: 'Story',
+backlogTypeFilter: '',
+backlogStatusFilter: '',
+backlogOwnerFilter: '',
     projectViews: [],  // saved views for this project
     viewsLoading: false,
     savingView: false,
@@ -278,8 +283,41 @@ get backlogGrouped() {
     return Object.keys(groups).sort().map(k => ({ key: k, label: k, items: groups[k] }));
 },
 
+// Handoff 18 filter bar options
+get backlogTypeOptions() {
+    return [...new Set(this.backlogItems.map(i => i.item_type).filter(Boolean))].sort();
+},
+get backlogStatusOptions() {
+    return [...new Set(this.backlogItems.map(i => i.status).filter(Boolean))].sort();
+},
+get backlogOwnerOptions() {
+    const seen = new Set();
+    const out = [];
+    for (const i of this.backlogItems) {
+        if (i.assigned_to && i.owner_name && !seen.has(i.assigned_to)) {
+            seen.add(i.assigned_to);
+            out.push({ id: String(i.assigned_to), name: i.owner_name });
+        }
+    }
+    return out.sort((a, b) => a.name.localeCompare(b.name));
+},
+// Handoff 18 item code: project initials + id (e.g. PNU-12)
+itemCode(item) {
+    if (!item) return '';
+    const name = this.selectedProject?.name || '';
+    const initials = name.split(/\s+/).filter(Boolean).map(w => w[0]).join('').toUpperCase().slice(0, 3) || 'ITEM';
+    return initials + '-' + item.id;
+},
+get visibleBacklogCount() {
+    // Items visible in the grouped list: each group's features + its epic item
+    return this.backlogByEpic.reduce((n, g) => n + g.items.length + (g.epicItem ? 1 : 0), 0);
+},
 get backlogByEpic() {
     let items = this.phaseFilter ? this.filteredBacklogItems : this.backlogItems;
+    // Handoff 18 filter bar: Any type / Any status / Anyone
+    if (this.backlogTypeFilter) items = items.filter(i => (i.item_type || '') === this.backlogTypeFilter);
+    if (this.backlogStatusFilter) items = items.filter(i => (i.status || '') === this.backlogStatusFilter);
+    if (this.backlogOwnerFilter) items = items.filter(i => String(i.assigned_to || '') === this.backlogOwnerFilter);
     // Apply search filter
     if (this.backlogSearch && this.backlogSearch.trim()) {
         const q = this.backlogSearch.trim().toLowerCase();
@@ -501,6 +539,27 @@ async loadBacklog() {
         this.loadAvailableDeps(this.selectedProject.id, this.editingBacklogId || 0);
     } catch {
         this.backlogItems = [];
+    }
+},
+
+// Quick add (handoff 18): type a title and press Enter
+async quickAddWorkItem() {
+    const title = (this.workQuickTitle || '').trim();
+    if (!title) return;
+    try {
+        await this.api('POST', `/projects/${this.selectedProject.id}/backlog`, {
+            project_id: this.selectedProject.id,
+            title,
+            item_type: this.workQuickType || 'Story',
+            priority: 'Medium',
+            current_phase: 'Requirements',
+            status: 'Draft',
+        });
+        this.workQuickTitle = '';
+        await this.loadBacklog();
+        this.showToast('Item added', 'success');
+    } catch (e) {
+        this.showToast(e.message || 'Could not add the item', 'error');
     }
 },
 

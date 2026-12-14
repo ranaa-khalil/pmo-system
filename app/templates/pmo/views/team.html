@@ -14,12 +14,24 @@
         </button>
     </div>
 
+    <!-- Filter chips (handoff 12): Everyone + one per system role -->
+    <div class="flex flex-wrap items-center gap-1.5" x-show="(users || []).length > 0">
+        <template x-for="f in teamRoleFilters" :key="'role-filter-' + f.label">
+            <button type="button" @click="teamRoleFilter = f.label"
+                    class="inline-flex h-7 items-center gap-1.5 whitespace-nowrap rounded-md border px-2.5 text-[13px] font-medium transition-colors"
+                    :class="teamRoleFilter === f.label ? 'border-text bg-text text-bg' : 'border-line bg-bg text-muted hover:border-faint hover:text-text'">
+                <span x-text="f.label"></span>
+                <span class="text-[11px] tabular-nums" :class="teamRoleFilter === f.label ? 'opacity-70' : 'text-faint'" x-text="f.n"></span>
+            </button>
+        </template>
+    </div>
+
     <!-- People rows -->
     <ul class="stagger flex flex-col gap-2">
         <template x-if="(users || []).length === 0 && !usersLoading">
             <li class="rounded-lg border border-dashed border-line p-10 text-center text-[13px] text-muted">No people yet.</li>
         </template>
-        <template x-for="u in (users || [])" :key="'team-' + u.id">
+        <template x-for="u in teamFilteredUsers" :key="'team-' + u.id">
             <li class="flex flex-wrap items-center gap-x-5 gap-y-3 rounded-lg border border-line bg-bg px-4 py-3.5">
                 <!-- Identity -->
                 <div class="flex min-w-[220px] flex-1 items-center gap-3">
@@ -68,6 +80,9 @@
             </li>
         </template>
     </ul>
+
+    <!-- Two kinds of role (handoff 12 verbatim) -->
+    <p class="text-[13px] text-muted">Two kinds of role. A system role (above) decides what someone can do anywhere in the workspace. A gate role (Product Owner, Tech Lead…) decides what they sign off on one project, and is set in that project's People tab.</p>
 
     <!-- Invite modal (server-backed POST /users) -->
     <div x-show="inviteOpen" x-cloak class="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4" @click.self="inviteOpen = false"

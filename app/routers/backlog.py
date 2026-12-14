@@ -179,7 +179,17 @@ def list_backlog_items(
         query = query.filter(BacklogItem.current_phase == phase)
     if status:
         query = query.filter(BacklogItem.status == status)
-    return query.order_by(BacklogItem.created_at.desc()).all()
+    items = query.order_by(BacklogItem.created_at.desc()).all()
+    # Handoff 18 owner column: batch-load assignee names (additive)
+    from app.models.user import User as _User
+    ids = {i.assigned_to for i in items if i.assigned_to}
+    names = {}
+    if ids:
+        for u in db.query(_User).filter(_User.id.in_(ids)).all():
+            names[u.id] = u.name
+    for i in items:
+        i.owner_name = names.get(i.assigned_to)
+    return items
 
 
 @router.get("/projects/{project_id}/backlog/rail")

@@ -547,6 +547,27 @@ teamRoleLabel(u) {
     return map[u.system_role] || 'Member';
 },
 
+teamRoleFilter: 'Everyone',
+
+get teamRoleFilters() {
+    // Handoff 12's filter chips: Everyone + one per distinct system role.
+    const counts = {};
+    for (const u of (this.users || [])) {
+        const role = this.teamRoleLabel(u);
+        counts[role] = (counts[role] || 0) + 1;
+    }
+    return [
+        { label: 'Everyone', n: (this.users || []).length },
+        ...Object.keys(counts).sort().map(label => ({ label, n: counts[label] })),
+    ];
+},
+
+get teamFilteredUsers() {
+    // The chips filter the people rows by system role.
+    if (!this.teamRoleFilter || this.teamRoleFilter === 'Everyone') return this.users || [];
+    return (this.users || []).filter(u => this.teamRoleLabel(u) === this.teamRoleFilter);
+},
+
 async loadProfileStats() {
     // Screen 14: my at-a-glance stats + gate roles (server read, /auth/me/stats).
     try {

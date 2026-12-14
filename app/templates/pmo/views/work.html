@@ -20,14 +20,9 @@
         </button>
     </div>
 
-    <!-- Capture box — say it once (§7 #3); the ONE intake call + amber Confirm.
-         Constrained to a focused intake width (was full max-w-6xl — read as a
-         screen-wide banner with oversized fields). -->
-    <div class="mb-4 max-w-2xl">
-        {% include 'components/capture_box.html' with context %}
-    </div>
-
-    <!-- Chip row 1: view chips + primary action -->
+    <!-- Chip row 1: view chips + primary action (handoff 05: no capture row,
+         no header button — the capture lives on Home, item-create in the
+         project Work tab) -->
     <div class="flex items-center justify-between mb-2">
         <div role="radiogroup" aria-label="View" class="inline-flex rounded-md bg-hover p-0.5">
             <button type="button" role="radio" :aria-checked="workViewMode === 'board'" class="press flex h-7 items-center gap-1.5 rounded px-2.5 text-[13px]" :class="workViewMode === 'board' ? 'bg-bg font-medium text-text shadow-card' : 'text-muted hover:text-text'" @click="setWorkViewMode('board')">
@@ -40,8 +35,6 @@
                 <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 2v3"></path><path d="M16 2v3"></path><rect x="3" y="3" width="18" height="18" rx="2"></rect><path d="M3 9h18"></path></svg>
                 Timeline</button>
         </div>
-        <button @click="newWorkItem()"
-                class="press inline-flex select-none items-center justify-center gap-1.5 whitespace-nowrap rounded-md font-medium disabled:cursor-not-allowed h-8 px-3 text-[13px] bg-accent text-on-accent shadow-[inset_0_-1px_0_rgba(0,0,0,0.12)] hover:bg-accent-hover disabled:bg-hover disabled:text-faint disabled:shadow-none">+ New item</button>
     </div>
 
     <!-- Chip row 2: filters + project + search + Tags ▾ + Group-by ▾ -->
@@ -66,7 +59,7 @@
             </template>
         </select>
 
-        <input x-model="workSearch" class="input-premium text-[12px] rounded-xl px-3 py-2 w-44" placeholder="Search work…">
+        <input x-model="workSearch" class="input-premium text-[12px] rounded-xl px-3 py-2 w-44" placeholder="Search work">
         <span class="text-[11px] tabular-nums text-faint" x-text="workItems.length + ' items'"></span>
 
         <!-- Tags ▾ — the cross-tagging pool; chips on cards read the payload's tags[] -->
@@ -92,20 +85,16 @@
             </div>
         </div>
 
-        <!-- Group by — visible chips (screen 05); drag semantics: Phase moves, Assignee assigns, Epic/Type regroup -->
+        <!-- Group by — select dropdown (handoff 05: "Group by" + select, Phase
+             default); drag semantics: Phase moves, Assignee assigns, Epic/Type regroup -->
         <span class="text-[11px] font-medium text-muted ml-1">Group by</span>
-        <template x-for="g in [
-            { id: 'phase', label: 'Phase' },
-            { id: 'assignee', label: 'Owner' },
-            { id: 'type', label: 'Type' },
-            { id: 'project', label: 'Project' },
-            { id: 'epic', label: 'Epic' },
-        ]" :key="g.id">
-            <button @click="setWorkGroupBy(g.id)"
-                    class="press h-7 shrink-0 rounded-full border px-2.5 text-[13px] transition-all"
-                    :class="workGroupBy === g.id ? 'border-text bg-text text-bg' : 'border-line text-muted hover:bg-hover hover:text-text'"
-                    x-text="g.label"></button>
-        </template>
+        <select :aria-label="'Group by ' + workGroupBy" class="inline-select h-7 cursor-pointer rounded-md border border-line bg-bg px-2 text-[13px] text-text transition-[border-color,box-shadow] duration-150 hover:border-faint focus:border-accent focus:outline-none" @change="setWorkGroupBy($event.target.value)">
+            <option value="phase" :selected="workGroupBy === 'phase'">Phase</option>
+            <option value="assignee" :selected="workGroupBy === 'assignee'">Owner</option>
+            <option value="type" :selected="workGroupBy === 'type'">Type</option>
+            <option value="project" :selected="workGroupBy === 'project'">Project</option>
+            <option value="epic" :selected="workGroupBy === 'epic'">Epic</option>
+        </select>
 
         <span class="text-[11px] text-faint ml-auto" x-show="workGroupBy !== 'phase'" x-text="'grouped by ' + workGroupBy"></span>
     </div>
@@ -113,7 +102,7 @@
     <!-- Whole-board empty state (no items at all) — the next action is a button -->
     <div x-show="!workLoading && workItems.length === 0" class="surface rounded-xl border border-line px-4 py-8 text-center">
         <p class="text-[13px] font-semibold text-text">No work items yet</p>
-        <p class="text-[11.5px] text-faint mt-0.5">Capture something from Today, or use + New item above.</p>
+        <p class="text-[11.5px] text-faint mt-0.5">Capture something from Today's Home.</p>
         <button @click="navigate('today')" class="mt-3 text-[12px] font-medium text-link border border-line bg-bg px-3.5 py-2 rounded-xl hover:bg-callout transition-all">Open Today →</button>
     </div>
 

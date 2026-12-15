@@ -666,6 +666,7 @@ projectTab: 'cockpit',
         docs: ['releases', 'vision'],
         risks: ['risks'],
         decisions: ['decisions'],
+        people: ['gateRoles', 'workload'],
         releases: ['releases', 'driftRadar'],
         stakeholders: ['stakeholders'],
         infrastructure: ['infrastructure'],
@@ -685,7 +686,7 @@ projectTab: 'cockpit',
         backlog: 'work',
         releases: 'releases',
         risks: 'governance', docs: 'governance', approvals: 'governance', decisions: 'governance',
-        stakeholders: 'team', infrastructure: 'team', github: 'team', env: 'team',
+        stakeholders: 'team', people: 'team', infrastructure: 'team', github: 'team', env: 'team',
     },
     projectGroupDefaults: { overview: 'cockpit', plan: 'roadmap', work: 'backlog', releases: 'releases', governance: 'risks', team: 'stakeholders' },
     projectNarrative: null,    // per-project last-activity fallback (the cockpit's line)
@@ -1349,6 +1350,8 @@ runProjectTabLoader(ds) {
         case 'approvals': this.loadApprovals(); break;
         case 'risks': this.loadRisks(); break;
         case 'decisions': this.loadDecisions(); break;
+        case 'gateRoles': this.loadGateRoles(); break;
+        case 'workload': if (!this.workload || this.workload.length === 0) this.loadWorkload(); break;
         case 'driftRadar': this.loadDriftRadar(); break;
         case 'backlog': this.loadBacklog(); break;
         case 'backlogRail': this.loadBacklogRail(this.selectedProject.id); break;
@@ -1440,7 +1443,7 @@ projectGroupMembers(group) {
     const M = {
         plan: [ { tab: 'kpis', label: 'Strategy' }, { tab: 'roadmap', label: 'Roadmap' } ],
         governance: [ { tab: 'risks', label: 'RAID' }, { tab: 'decisions', label: 'Decisions' }, { tab: 'docs', label: 'Docs' }, { tab: 'approvals', label: 'Approvals' } ],
-        team: [ { tab: 'stakeholders', label: 'Stakeholders' }, { tab: 'infrastructure', label: 'Infrastructure' }, { tab: 'github', label: 'GitHub Board' }, { tab: 'env', label: 'Env & Personas' } ],
+        team: [ { tab: 'stakeholders', label: 'Stakeholders' }, { tab: 'people', label: 'People' }, { tab: 'infrastructure', label: 'Infrastructure' }, { tab: 'github', label: 'GitHub Board' }, { tab: 'env', label: 'Env & Personas' } ],
     };
     return M[group] || [];
 },

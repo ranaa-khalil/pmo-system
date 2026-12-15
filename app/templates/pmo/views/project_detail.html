@@ -3775,6 +3775,106 @@
         </ul>
     </div>
 
+    <!-- Team & setup · People sub-tab (handoff 28): Gate roles (5 cards with
+         the member picker + 'N of 5 assigned'), the SoD rule line, the Team
+         section (member cards with roles chips + items here/open total) and
+         External stakeholders. Backend: /projects/{id}/gate-roles +
+         assignment CRUD. -->
+    <div x-show="projectTab==='people'" class="max-w-5xl space-y-4">
+        <!-- Gate roles -->
+        <div class="flex items-center justify-between">
+            <h3 class="text-[15px] font-bold text-text">Gate roles</h3>
+            <span class="inline-flex h-[22px] items-center whitespace-nowrap rounded px-2 text-xs font-medium"
+                  :class="gateAssignedCount === 5 ? 'bg-tone-green-bg text-tone-green' : 'bg-tone-yellow-bg text-tone-yellow'"
+                  x-text="gateAssignedCount + ' of 5 assigned'"></span>
+        </div>
+        <p class="text-[12px] text-muted -mt-2">The role that approves a release leaving its current phase, e.g. QA Lead approves leaving Testing.</p>
+        <div class="grid grid-cols-1 gap-2" x-show="!gateRolesLoading">
+            <template x-for="role in gateRoles" :key="'gr-' + role.role_id">
+                <div class="rounded-lg border border-line p-4">
+                    <div class="flex flex-wrap items-start justify-between gap-2">
+                        <div class="min-w-0 flex-1">
+                            <div class="flex items-center gap-2">
+                                <h4 class="text-[14px] font-medium text-text" x-text="role.role_name"></h4>
+                                <span class="inline-flex h-[20px] items-center whitespace-nowrap rounded px-2 text-[11px] font-medium"
+                                      :class="role.user_id ? 'bg-tone-green-bg text-tone-green' : 'bg-tone-yellow-bg text-tone-yellow'"
+                                      x-text="role.user_id ? (role.user_name || 'Assigned') : 'Unassigned'"></span>
+                            </div>
+                            <p class="mt-1 text-[12px] text-muted" x-text="role.description"></p>
+                        </div>
+                        <div class="relative" @click.away="gateRolePicker = null">
+                            <button type="button" @click="gateRolePicker = gateRolePicker === role.role_name ? null : role.role_name"
+                                    class="press inline-flex select-none items-center justify-center gap-1 whitespace-nowrap rounded-md font-medium h-7 px-2.5 text-[11px] border border-line text-muted hover:bg-hover hover:text-text">
+                                <span x-text="role.user_name ? 'Change' : 'Assign'"></span>
+                            </button>
+                            <div x-show="gateRolePicker === role.role_name" x-cloak class="absolute z-20 mt-1 right-0 w-56 rounded-xl border border-line bg-white shadow-lg p-2 max-h-52 overflow-y-auto">
+                                <template x-for="u in users" :key="'gru-' + role.role_id + '-' + u.id">
+                                    <button type="button" @click="assignGateUser(role.role_name, u.id)"
+                                            class="w-full flex items-center gap-2 px-2 py-1.5 rounded-lg hover:bg-callout text-left transition-colors">
+                                        <span aria-hidden="true" class="inline-flex shrink-0 items-center justify-center rounded-full font-semibold" style="width: 20px; height: 20px; font-size: 9px;" :class="initialTone(u.name || '?')" x-text="initials(u.name || '?')"></span>
+                                        <span class="text-[11.5px] text-text flex-1 truncate" x-text="u.name"></span>
+                                        <span class="text-[11px] text-tone-green" x-show="role.user_id === u.id">✓</span>
+                                    </button>
+                                </template>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </template>
+        </div>
+        <p class="text-[12px] text-muted">R = does the work · A = signs it off (exactly one per gate) · C = consulted · I = informed. The Tech Lead shouldn't also hold QA or DevOps, or they sign off their own build.</p>
+
+        <!-- Team -->
+        <h3 class="text-[15px] font-bold text-text pt-2">Team</h3>
+        <div class="grid grid-cols-1 gap-2">
+            <template x-for="u in users" :key="'mu-' + u.id">
+                <div class="rounded-lg border border-line p-4">
+                    <div class="flex flex-wrap items-start justify-between gap-2">
+                        <div class="flex items-center gap-2.5 min-w-0">
+                            <span aria-hidden="true" class="inline-flex shrink-0 items-center justify-center rounded-full font-semibold" style="width: 32px; height: 32px; font-size: 11px;" :class="initialTone(u.name || '?')" x-text="initials(u.name || '?')"></span>
+                            <div class="min-w-0">
+                                <div class="flex items-center gap-1.5">
+                                    <span class="text-[14px] font-medium text-text truncate" x-text="u.name"></span>
+                                    <span x-show="currentUser && currentUser.id === u.id" class="text-[10px] text-faint">· you</span>
+                                </div>
+                                <div class="mt-0.5 flex flex-wrap items-center gap-1">
+                                    <template x-for="r in (gateRoles || []).filter(g => g.user_id === u.id)" :key="'mrc-' + u.id + '-' + r.role_id">
+                                        <span class="inline-flex h-[18px] items-center whitespace-nowrap rounded px-1.5 text-[10px] font-medium bg-callout text-muted border border-line" x-text="r.role_name"></span>
+                                    </template>
+                                    <span x-show="!(gateRoles || []).some(g => g.user_id === u.id)" class="text-[10px] text-faint">No gate roles</span>
+                                </div>
+                            </div>
+                        </div>
+                        <div class="flex items-center gap-2 text-[11px] text-muted">
+                            <span x-text="memberItemsHere(u.id) + ' items here'"></span>
+                            <span class="text-faint">·</span>
+                            <span x-show="memberOpenTotal(u.id) !== null" x-text="memberOpenTotal(u.id) + ' total'"></span>
+                        </div>
+                    </div>
+                </div>
+            </template>
+        </div>
+
+        <!-- External stakeholders -->
+        <h3 class="text-[15px] font-bold text-text pt-2">External stakeholders</h3>
+        <p class="text-[12px] text-muted -mt-2">People outside the workspace</p>
+        <div class="flex flex-col gap-2" x-show="(projectStakeholders || []).length">
+            <template x-for="s in projectStakeholders" :key="'es-' + s.id">
+                <div class="flex items-center justify-between gap-3 rounded-lg border border-line p-3.5">
+                    <div class="flex items-center gap-2.5 min-w-0">
+                        <span aria-hidden="true" class="inline-flex shrink-0 items-center justify-center rounded-full font-semibold" style="width: 28px; height: 28px; font-size: 10px;" :class="initialTone(s.name || '?')" x-text="initials(s.name || '?')"></span>
+                        <div class="min-w-0">
+                            <div class="text-[13px] font-medium text-text truncate" x-text="s.name"></div>
+                            <div class="text-[11px] text-faint truncate" x-text="(s.role_name || 'Stakeholder') + (s.company ? ' · ' + s.company : '') + (s.email ? ' · ' + s.email : '')"></div>
+                        </div>
+                    </div>
+                    <span class="inline-flex h-[20px] items-center whitespace-nowrap rounded px-2 text-[10px] font-medium bg-callout text-muted border border-line" x-text="s.raci_type || 'I'"></span>
+                </div>
+            </template>
+        </div>
+        <div x-show="!(projectStakeholders || []).length" class="rounded-lg border border-dashed border-line p-5 text-[12px] text-muted">No external stakeholders on this project yet.</div>
+    </div>
+
     <!-- Risk detail modal (view + inline edit in the same panel) -->
     <template x-if="selectedRisk"><div x-show="selectedRisk" x-cloak class="fixed inset-0 z-50 flex items-center justify-center p-4" @keydown.escape.window="closeRisk()">
         <div class="absolute inset-0 bg-black/30 backdrop-blur-sm" @click="closeRisk()"></div>

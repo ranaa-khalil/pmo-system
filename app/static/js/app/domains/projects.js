@@ -234,4 +234,62 @@ async loadUsers() {
     this.usersLoading = false;
 },
 
+// ===== People & roles (handoff 28) =====
+gateRoles: [],
+gateRolesLoading: false,
+gateRolePicker: null,           // role_name whose member picker is open
+
+async loadGateRoles() {
+    if (!this.selectedProject) return;
+    this.gateRolesLoading = true;
+    try {
+        this.gateRoles = await this.api('GET', `/projects/${this.selectedProject.id}/gate-roles`);
+    } catch { this.gateRoles = []; }
+    this.gateRolesLoading = false;
+},
+
+// The role's assigned holder (a user id) — the role cards show Unassigned
+// when none.
+gateRoleHolder(roleName) {
+    const r = (this.gateRoles || []).find(x => x.role_name === roleName);
+    return r ? r.user_id : null;
+},
+
+// 'N of 5 assigned' chip (handoff 28).
+get gateAssignedCount() {
+    return (this.gateRoles || []).filter(x => x.user_id).length;
+},
+
+// Assign a user to a gate role: POST /projects/{id}/assignments, then
+// refresh the roles + assignments.
+async assignGateUser(roleName, userId) {
+    if (!this.selectedProject || !userId) return;
+    const role = (this.gateRoles || []).find(x => x.role_name === roleName);
+    if (!role) return;
+    try {
+        // Replace any existing holder for this role (one holder per gate)
+        const existing = (this.projectAssignments || []).find(a => a.role_name === roleName);
+        if (existing) await this.api('DELETE', `/assignments/${existing.id}`);
+        await this.api('POST', `/projects/${this.selectedProject.id}/assignments`, {
+            user_id: Number(userId),
+            role_id: role.role_id,
+            project_id: this.selectedProject.id,
+        });
+        this.gateRolePicker = null;
+        await Promise.all([this.loadGateRoles(), this.loadStakeholders()]);
+        this.showToast(roleName + ' assigned', 'success');
+    } catch (e) { this.showToast(e.message || 'Failed to assign', 'error'); }
+},
+
+// Per-member facts for the Team cards: items here (project) + open total
+// (tenant, from the workload strip).
+memberItemsHere(userId) {
+    return (this.backlogItems || []).filter(i => i.assigned_to === userId).length;
+},
+
+memberOpenTotal(userId) {
+    const w = (this.workload || []).find(x => x.user_id === userId);
+    return w ? w.total : null;
+},
+
 };

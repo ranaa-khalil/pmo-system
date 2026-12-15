@@ -182,6 +182,51 @@ def delete_role(
 
 # ===== Role Assignments =====
 
+# ── Gate roles (handoff 28 People & roles) ──────────────────────────────
+# The 5 canonical gate roles with the handoff descriptions (verbatim). The
+# roles table carries the same names per tenant; the holder resolves from the
+# project's RoleAssignments.
+GATE_ROLE_DEFS = [
+    ("Product Manager", "Owns the plan and the work; approves leaving UAT"),
+    ("Product Owner", "Owns acceptance; approves leaving Planning"),
+    ("Tech Lead", "Owns the build; approves leaving In Progress"),
+    ("QA Lead", "Owns quality; approves leaving Testing"),
+    ("DevOps Lead", "Owns deployment; approves Pre-Release and Released"),
+]
+
+
+@router.get("/projects/{project_id}/gate-roles", response_model=list[dict])
+def list_gate_roles(
+    project_id: int,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+    current_tenant: Tenant = Depends(get_current_tenant),
+):
+    """The 5 canonical gate roles for the project, with the assigned holder."""
+    tid = current_tenant.id
+    assignments = tenant_scoped(db, RoleAssignment, tid).filter(
+        RoleAssignment.project_id == project_id
+    ).all()
+    by_role = {a.role_id: a for a in assignments}
+    result = []
+    for name, description in GATE_ROLE_DEFS:
+        role = tenant_scoped(db, Role, tid).filter(Role.name == name).first()
+        if not role:
+            continue
+        a = by_role.get(role.id)
+        holder = (
+            db.query(User).filter(User.id == a.user_id).first() if a else None
+        )
+        result.append({
+            "role_id": role.id,
+            "role_name": name,
+            "description": description,
+            "user_id": a.user_id if a else None,
+            "user_name": holder.name if holder else None,
+        })
+    return result
+
+
 @router.get("/projects/{project_id}/assignments", response_model=list[dict])
 def list_assignments(
     project_id: int,

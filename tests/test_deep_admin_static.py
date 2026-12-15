@@ -73,8 +73,8 @@ def test_the_tab_bar_is_cockpit_plus_nine_deep_admin_tabs():
     js = _read(PLANNING_JS)
     members = re.findall(r"tab: '([a-z-]+)'", js)
     assert members == ["kpis", "roadmap", "risks", "decisions", "docs",
-                       "approvals", "stakeholders", "infrastructure", "github",
-                       "env"], \
+                       "approvals", "stakeholders", "people", "infrastructure",
+                       "github", "env"], \
         f"unexpected sub-tab set: {members}"
 
 

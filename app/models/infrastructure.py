@@ -20,6 +20,7 @@ class Environment(Base):
     description = Column(Text, nullable=True)
     owner_id = Column(Integer, ForeignKey("users.id", ondelete="SET NULL"), nullable=True)
     status = Column(String(50), default="active")  # active, inactive
+    health = Column(String(50), default="healthy")  # healthy, degraded, down
     created_at = Column(DateTime(timezone=True), server_default=func.now(), nullable=False)
     updated_at = Column(DateTime(timezone=True), onupdate=func.now())
 
@@ -32,6 +33,7 @@ class Environment(Base):
             "description": self.description,
             "owner_id": self.owner_id,
             "status": self.status,
+            "health": self.health or "healthy",
             "created_at": self.created_at.isoformat() if self.created_at else None,
         }
 

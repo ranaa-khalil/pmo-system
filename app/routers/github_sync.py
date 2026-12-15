@@ -457,10 +457,15 @@ def get_sync_status(
     synced = [i for i in all_items if i.github_issue_number]
     unsynced = [i for i in all_items if not i.github_issue_number]
 
+    last_sync = max(
+        (i.github_last_sync_at for i in synced if i.github_last_sync_at),
+        default=None,
+    )
     return GitHubSyncStatus(
         total_items=len(all_items),
         synced_items=len(synced),
         unsynced_items=len(unsynced),
+        last_sync_at=last_sync,
         config=config,
     )
 

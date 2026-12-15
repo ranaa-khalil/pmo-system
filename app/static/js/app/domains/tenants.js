@@ -702,6 +702,101 @@ projectCardTone(i) {
     return tones[i % tones.length];
 },
 
+    // ─── New-project wizard (handoff 30): 4 steps — Basics | Team & roles | GitHub & resources | Review ───
+    wizardOpen: false,
+    wizardStep: 0,
+    wizardTried: false,
+    wizardSteps: ["Basics", "Team & roles", "GitHub & resources", "Review"],
+    wizardForm: {},
+    wizardGateRoles: [
+        { name: 'Product Manager', description: 'Owns the plan and the work; approves leaving UAT' },
+        { name: 'Product Owner', description: 'Owns acceptance; approves leaving Planning' },
+        { name: 'Tech Lead', description: 'Owns the build; approves leaving In Progress' },
+        { name: 'QA Lead', description: 'Owns quality; approves leaving Testing' },
+        { name: 'DevOps Lead', description: 'Owns deployment; approves Pre-Release and Released' },
+    ],
+    openNewProjectWizard(preset = {}) {
+        this.wizardForm = {
+            name: '', tone: 'blue', clientId: (this.clients && this.clients[0] ? this.clients[0].id : ''),
+            newClient: '', startVersion: '1.0.0', targetDate: '', description: '',
+            leadId: '', roles: {},
+            gh: { connected: false, repo: '', board: '', exportPhase: '', prefix: '' },
+            brief: '', docs: '', figma: '',
+        };
+        Object.assign(this.wizardForm, preset || {});
+        this.wizardStep = 0;
+        this.wizardTried = false;
+        this.wizardOpen = true;
+    },
+    get wizardErrors() {
+        const f = this.wizardForm;
+        return {
+            name: !f.name || !f.name.trim() ? "Give the project a name." : "",
+            client: f.clientId === "__new" && !(f.newClient || "").trim() ? "Name the new client, or pick an existing one." : "",
+            version: !f.startVersion || !/^\d+\.\d+\.\d+$/.test(f.startVersion.trim()) ? "Use three numbers, e.g. 1.0.0." : "",
+            repo: f.gh && f.gh.connected && !(f.gh.repo || "").includes("/") ? "Use owner/repository." : "",
+        };
+    },
+    wizardValid(step) {
+        const e = this.wizardErrors;
+        if (step === 0) return !e.name && !e.client && !e.version;
+        if (step === 2) return !(this.wizardForm.gh && this.wizardForm.gh.connected && e.repo);
+        return true;
+    },
+    wizardMissing(step) {
+        const e = this.wizardErrors;
+        if (step === 0) return [e.name, e.client, e.version].filter(Boolean);
+        if (step === 2) return this.wizardForm.gh && this.wizardForm.gh.connected && e.repo ? [e.repo] : [];
+        return [];
+    },
+    async createWizardClient() {
+        const name = (this.wizardForm.newClient || "").trim();
+        if (!name) return null;
+        const created = await this.api('POST', '/clients', { name });
+        await this.loadClients();
+        return created.id ?? (this.clients.find(c => c.name === name) || {}).id ?? null;
+    },
+    async createProjectFromWizard() {
+        const step = 3;
+        if (!this.wizardValid(0) || !this.wizardValid(2)) { this.wizardTried = true; this.wizardStep = !this.wizardValid(0) ? 0 : 2; return; }
+        try {
+            const f = this.wizardForm;
+            const clientId = f.clientId === "__new" ? await this.createWizardClient() : f.clientId;
+            if (!clientId) { this.showToast(this.wizardErrors.client, 'error'); return; }
+            const project = await this.api('POST', '/projects', {
+                name: f.name.trim(), client_id: clientId,
+                description: f.description || null,
+                version_prefix: f.startVersion ? f.startVersion.split('.').slice(0, 2).join('.') : null,
+                start_date: f.targetDate || null,
+            });
+            const pid = project.id;
+            if (f.leadId) await this.api('PUT', `/projects/${pid}/project-manager`, { project_manager_id: f.leadId });
+            const roleNames = Object.keys(f.roles || {}).filter(r => f.roles[r]);
+            if (roleNames.length) {
+                const defs = await this.api('GET', `/projects/${pid}/gate-roles`);
+                for (const rn of roleNames) {
+                    const def = (defs || []).find(d => d.role_name === rn);
+                    if (def) await this.api('POST', `/projects/${pid}/assignments`, { project_id: pid, user_id: f.roles[rn], role_id: def.role_id });
+                }
+            }
+            if (f.gh.connected && f.gh.repo) {
+                await this.api('PUT', `/projects/${pid}/github-config`, {
+                    repo: f.gh.repo, auto_export: !!f.gh.exportPhase,
+                    export_trigger_phase: f.gh.exportPhase || null,
+                    issue_title_prefix: f.gh.prefix || '', default_labels: 'from-pmo',
+                });
+            }
+            this.wizardOpen = false;
+            this.showToast('Project created successfully');
+            await this.loadProjects();
+            if (typeof this.openProject === 'function') {
+                const full = (this.projects || []).find(p => p.id === pid);
+                if (full) this.openProject(full);
+            }
+        } catch (e) {
+            this.showToast(e.message || 'Failed to create the project', 'error');
+        }
+    },
 openProjectModal(project = null) {
     this.editingProject = project ? { ...project } : { name: '', client_id: '', status: 'Active', github_repo: '', description: '', version_prefix: '', dev_url: '', uat_url: '', prod_url: '' };
     this.projectModalOpen = true;

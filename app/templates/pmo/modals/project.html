@@ -110,3 +110,194 @@
         </div>
     </div>
 </div>
+<!-- ============ NEW PROJECT WIZARD (handoff 30): 4 steps ============ -->
+<div x-show="wizardOpen" x-cloak class="fixed inset-0 z-50 overflow-y-auto" aria-modal="true">
+    <div class="fixed inset-0 bg-black/30 backdrop-blur-sm overlay-enter" @click="wizardOpen = false"></div>
+    <div class="relative mx-auto my-12 w-full max-w-2xl surface rounded-xl border border-line shadow-lg anim-scale">
+        <div class="flex items-center justify-between px-5 py-4 border-b border-line">
+            <h3 class="text-[16px] font-bold text-text">New project</h3>
+            <button @click="wizardOpen = false" class="p-2 text-faint hover:text-muted hover:bg-callout rounded-xl transition-colors">
+                <svg xmlns="http://www.w3.org/2000/svg" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6 6 18"></path><path d="m6 6 12 12"></path></svg>
+            </button>
+        </div>
+        <div class="px-5 py-4">
+            <!-- Steps rail -->
+            <ol class="grid grid-cols-4 gap-2" aria-label="Steps">
+                <template x-for="(s, i) in wizardSteps" :key="s">
+                    <li :aria-current="wizardStep === i ? 'step' : undefined">
+                        <button type="button" :disabled="i > wizardStep && !wizardStepReachable(i)"
+                                @click="wizardStep = i"
+                                class="flex w-full flex-col gap-1.5 text-left disabled:cursor-not-allowed">
+                            <span class="block h-1 w-full rounded-full bg-callout overflow-hidden">
+                                <span class="block h-full rounded-full bg-accent transition-[width] duration-300 ease-out" :style="'width: ' + (i <= wizardStep ? '100%' : '0%')"></span>
+                            </span>
+                            <span class="flex items-center gap-1 text-xs" :class="wizardStep === i ? 'font-medium text-text' : 'text-muted'">
+                                <svg x-show="i < wizardStep" xmlns="http://www.w3.org/2000/svg" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" class="text-tone-green"><path d="M20 6 9 17l-5-5"></path></svg>
+                                <span x-text="s"></span>
+                            </span>
+                        </button>
+                    </li>
+                </template>
+            </ol>
+
+            <!-- STEP 0: Basics -->
+            <div x-show="wizardStep === 0" class="anim-enter flex flex-col gap-4 mt-5">
+                <div class="flex items-end gap-3">
+                    <span class="inline-flex shrink-0 items-center justify-center font-semibold bg-tone-blue-bg text-tone-blue" style="width: 40px; height: 40px; font-size: 22px; border-radius: 9px;" x-text="(wizardForm.name || '').trim().charAt(0).toUpperCase() || 'P'"></span>
+                    <label class="block flex-1">
+                        <span class="block text-[11px] font-medium uppercase tracking-wide text-faint mb-1.5">Project name</span>
+                        <input type="text" x-model="wizardForm.name" placeholder="e.g. Student Portal" class="h-8 w-full rounded-md border border-line bg-bg px-2.5 text-sm text-text placeholder:text-faint hover:border-faint focus:border-accent focus:outline-none">
+                    </label>
+                </div>
+                <div class="flex items-center gap-2">
+                    <span class="text-[13px] text-muted">Colour</span>
+                    <template x-for="t in [['blue','bg-tone-blue-bg'],['red','bg-tone-red-bg'],['orange','bg-tone-orange-bg'],['yellow','bg-tone-yellow-bg'],['green','bg-tone-green-bg'],['purple','bg-tone-purple-bg'],['pink','bg-tone-pink-bg'],['gray','bg-tone-gray-bg']]" :key="t[0]">
+                        <button type="button" :aria-label="t[0]" :aria-pressed="wizardForm.tone === t[0]" @click="wizardForm.tone = t[0]"
+                                class="press size-6 rounded-md" :class="t[1] + (wizardForm.tone === t[0] ? ' ring-2 ring-accent ring-offset-2 ring-offset-bg' : '')"></button>
+                    </template>
+                </div>
+                <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                    <label class="block">
+                        <span class="block text-[11px] font-medium uppercase tracking-wide text-faint mb-1.5">Client</span>
+                        <select x-model="wizardForm.clientId" class="h-8 w-full rounded-md border border-line bg-bg px-2.5 text-sm text-text cursor-pointer pr-7 hover:border-faint focus:border-accent focus:outline-none">
+                            <template x-for="c in (clients || [])" :key="c.id">
+                                <option :value="c.id" x-text="c.name"></option>
+                            </template>
+                            <option value="__new">+ New client…</option>
+                        </select>
+                    </label>
+                    <label class="block" x-show="wizardForm.clientId === '__new'">
+                        <span class="block text-[11px] font-medium uppercase tracking-wide text-faint mb-1.5">New client name</span>
+                        <input type="text" x-model="wizardForm.newClient" placeholder="Organisation name" class="h-8 w-full rounded-md border border-line bg-bg px-2.5 text-sm text-text placeholder:text-faint hover:border-faint focus:border-accent focus:outline-none">
+                    </label>
+                    <label class="block">
+                        <span class="block text-[11px] font-medium uppercase tracking-wide text-faint mb-1.5">First version</span>
+                        <input type="text" x-model="wizardForm.startVersion" class="h-8 w-full rounded-md border border-line bg-bg px-2.5 text-sm text-text placeholder:text-faint hover:border-faint focus:border-accent focus:outline-none">
+                        <span class="mt-1 block text-[11px] text-muted">Releases number up from here: 1.1.0, 1.0.1, 2.0.0</span>
+                    </label>
+                    <label class="block">
+                        <span class="block text-[11px] font-medium uppercase tracking-wide text-faint mb-1.5">First release target</span>
+                        <input type="date" x-model="wizardForm.targetDate" class="h-8 w-full rounded-md border border-line bg-bg px-2.5 text-sm text-text placeholder:text-faint hover:border-faint focus:border-accent focus:outline-none">
+                    </label>
+                </div>
+                <label class="block">
+                    <span class="block text-[11px] font-medium uppercase tracking-wide text-faint mb-1.5">One-line description <span class="font-normal normal-case">optional</span></span>
+                    <textarea x-model="wizardForm.description" placeholder="What it is and who it's for" class="h-auto min-h-[60px] w-full rounded-md border border-line bg-bg px-2.5 py-2 text-sm leading-relaxed text-text placeholder:text-faint hover:border-faint focus:border-accent focus:outline-none"></textarea>
+                </label>
+            </div>
+
+            <!-- STEP 1: Team & roles -->
+            <div x-show="wizardStep === 1" class="anim-enter flex flex-col gap-4 mt-5">
+                <label class="block">
+                    <span class="block text-[11px] font-medium uppercase tracking-wide text-faint mb-1.5">Project lead</span>
+                    <select x-model="wizardForm.leadId" class="h-8 w-full rounded-md border border-line bg-bg px-2.5 text-sm text-text cursor-pointer pr-7 hover:border-faint focus:border-accent focus:outline-none">
+                        <option value="">Assign later</option>
+                        <template x-for="u in (users || [])" :key="u.id">
+                            <option :value="u.id" x-text="u.name"></option>
+                        </template>
+                    </select>
+                </label>
+                <div>
+                    <div class="mb-2 text-[13px] font-medium text-text">Gate roles</div>
+                    <p class="mb-3 text-xs text-muted">Each role signs off one step of the release lifecycle. You can leave some empty and fill them later.</p>
+                    <div class="flex flex-col divide-y divide-line rounded-lg border border-line">
+                        <template x-for="r in (wizardGateRoles || [])" :key="r.name">
+                            <div class="flex flex-wrap items-center gap-3 px-3 py-2">
+                                <div class="min-w-[180px] flex-1">
+                                    <div class="text-sm font-medium text-text" x-text="r.name"></div>
+                                    <div class="text-xs text-muted" x-text="r.description"></div>
+                                </div>
+                                <select :aria-label="r.name" x-model="wizardForm.roles[r.name]" class="h-7 w-48 rounded-md border border-line bg-bg px-2.5 text-[13px] text-text cursor-pointer pr-7 hover:border-faint focus:border-accent focus:outline-none">
+                                    <option :value="''">Assign later</option>
+                                    <template x-for="u in (users || [])" :key="u.id">
+                                        <option :value="u.id" x-text="u.name"></option>
+                                    </template>
+                                </select>
+                            </div>
+                        </template>
+                    </div>
+                </div>
+            </div>
+
+            <!-- STEP 2: GitHub & resources -->
+            <div x-show="wizardStep === 2" class="anim-enter flex flex-col gap-4 mt-5">
+                <div class="rounded-lg border border-line p-4">
+                    <div class="flex items-start gap-3">
+                        <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" class="mt-0.5 text-muted"><line x1="6" x2="6" y1="3" y2="15"></line><circle cx="18" cy="6" r="3"></circle><circle cx="6" cy="18" r="3"></circle><path d="M18 9a9 9 0 0 1-9 9"></path></svg>
+                        <div class="flex-1">
+                            <div class="text-sm font-medium text-text">Connect a GitHub repository</div>
+                            <p class="text-xs text-muted">Obelion stays the PMO layer. Engineers keep working in GitHub; items that reach your chosen phase become GitHub issues, and their status syncs back.</p>
+                        </div>
+                        <button type="button" role="switch" :aria-checked="wizardForm.gh.connected" aria-label="Connect GitHub" @click="wizardForm.gh.connected = !wizardForm.gh.connected" class="press relative inline-flex h-5 w-9 shrink-0 items-center rounded-full transition-colors" :class="wizardForm.gh.connected ? 'bg-accent' : 'bg-tone-gray-bg'">
+                            <span class="inline-block size-3.5 rounded-full bg-bg shadow transition-transform" :style="'transform: translateX(' + (wizardForm.gh.connected ? '18px' : '3px') + ')'"></span>
+                        </button>
+                    </div>
+                    <div x-show="wizardForm.gh.connected" class="anim-enter mt-4 grid grid-cols-1 gap-4 sm:grid-cols-2">
+                        <label class="block">
+                            <span class="block text-[11px] font-medium uppercase tracking-wide text-faint mb-1.5">Repository</span>
+                            <input type="text" x-model="wizardForm.gh.repo" placeholder="owner/repository" class="h-8 w-full rounded-md border border-line bg-bg px-2.5 text-sm text-text placeholder:text-faint hover:border-faint focus:border-accent focus:outline-none">
+                        </label>
+                        <label class="block">
+                            <span class="block text-[11px] font-medium uppercase tracking-wide text-faint mb-1.5">Project board <span class="font-normal normal-case">optional</span></span>
+                            <input type="text" x-model="wizardForm.gh.board" class="h-8 w-full rounded-md border border-line bg-bg px-2.5 text-sm text-text placeholder:text-faint hover:border-faint focus:border-accent focus:outline-none">
+                        </label>
+                        <label class="block">
+                            <span class="block text-[11px] font-medium uppercase tracking-wide text-faint mb-1.5">Create issues when an item reaches</span>
+                            <select x-model="wizardForm.gh.exportPhase" class="h-8 w-full rounded-md border border-line bg-bg px-2.5 text-sm text-text cursor-pointer pr-7 hover:border-faint focus:border-accent focus:outline-none">
+                                <option value="">Only when I export manually</option>
+                                <option>Requirements</option>
+                                <option>Design</option>
+                                <option>Development</option>
+                                <option>Testing</option>
+                                <option>Ready for UAT</option>
+                            </select>
+                        </label>
+                        <label class="block">
+                            <span class="block text-[11px] font-medium uppercase tracking-wide text-faint mb-1.5">Issue code prefix</span>
+                            <input type="text" x-model="wizardForm.gh.prefix" class="h-8 w-full rounded-md border border-line bg-bg px-2.5 text-sm text-text placeholder:text-faint hover:border-faint focus:border-accent focus:outline-none">
+                        </label>
+                    </div>
+                </div>
+                <div>
+                    <div class="mb-2 text-[13px] font-medium text-text">Project resources <span class="font-normal text-faint">optional</span></div>
+                    <p class="mb-3 text-xs text-muted">Shown on the project overview so anyone can find the brief, requirements and designs.</p>
+                    <div class="grid gap-3">
+                        <input type="text" aria-label="Brief link" x-model="wizardForm.brief" placeholder="Brief or proposal link" class="h-8 w-full rounded-md border border-line bg-bg px-2.5 text-sm text-text placeholder:text-faint hover:border-faint focus:border-accent focus:outline-none">
+                        <input type="text" aria-label="Requirements link" x-model="wizardForm.docs" placeholder="Requirements / BRD link" class="h-8 w-full rounded-md border border-line bg-bg px-2.5 text-sm text-text placeholder:text-faint hover:border-faint focus:border-accent focus:outline-none">
+                        <input type="text" aria-label="Figma link" x-model="wizardForm.figma" placeholder="Figma link" class="h-8 w-full rounded-md border border-line bg-bg px-2.5 text-sm text-text placeholder:text-faint hover:border-faint focus:border-accent focus:outline-none">
+                    </div>
+                </div>
+            </div>
+
+            <!-- STEP 3: Review -->
+            <div x-show="wizardStep === 3" class="anim-enter mt-5">
+                <div class="flex items-center gap-3">
+                    <span class="inline-flex shrink-0 items-center justify-center font-semibold bg-tone-blue-bg text-tone-blue" style="width: 36px; height: 36px; font-size: 19px; border-radius: 8px;" x-text="(wizardForm.name || '').trim().charAt(0).toUpperCase() || 'P'"></span>
+                    <div>
+                        <div class="text-base font-semibold text-text" x-text="wizardForm.name || '—'"></div>
+                        <div class="text-muted" x-text="wizardForm.clientId === '__new' ? (wizardForm.newClient || 'New client') : ((clients || []).find(c => c.id == wizardForm.clientId) || {}).name || '—'"></div>
+                    </div>
+                </div>
+                <ul class="mt-3 flex flex-col gap-1.5 rounded-lg bg-callout px-4 py-3 text-sm text-text">
+                    <li x-text="'First release v' + (wizardForm.startVersion || '—') + ', target ' + (wizardForm.targetDate || 'no date yet') + ', starting in Planning.'"></li>
+                    <li x-text="'Lead: ' + (((users || []).find(u => u.id == wizardForm.leadId) || {}).name || 'nobody yet') + '. ' + Object.keys(wizardForm.roles || {}).filter(r => wizardForm.roles[r]).length + ' of ' + (wizardGateRoles || []).length + ' gate roles assigned.'"></li>
+                    <li x-show="wizardForm.gh.connected" x-text="'GitHub ' + (wizardForm.gh.repo || '—') + '; issues created at ' + (wizardForm.gh.exportPhase || 'manual export') + '.'"></li>
+                    <li x-show="!wizardForm.gh.connected">No GitHub repository yet. You can connect one later in the project's Setup tab.</li>
+                    <li x-text="[wizardForm.brief, wizardForm.docs, wizardForm.figma].filter(Boolean).length + ' resource links.'"></li>
+                </ul>
+                <p class="mt-3 text-xs text-muted">Next you'll land on the project. Add the vision and goals in Strategy, then backlog items.</p>
+            </div>
+        </div>
+
+        <!-- Footer -->
+        <div class="flex items-center justify-between px-5 py-4 border-t border-line">
+            <span class="text-[12px] text-muted" x-show="wizardMissing(wizardStep).length === 0" x-text="'Step ' + (wizardStep + 1) + ' of ' + wizardSteps.length"></span>
+            <span class="text-[12px] text-tone-red" x-show="wizardMissing(wizardStep).length" x-text="wizardMissing(wizardStep)[0]"></span>
+            <div class="flex items-center gap-2">
+                <button x-show="wizardStep > 0" @click="wizardTried = false; wizardStep = wizardStep - 1" class="press inline-flex select-none items-center justify-center gap-1.5 whitespace-nowrap rounded-md font-medium disabled:cursor-not-allowed h-8 px-3 text-[13px] text-muted hover:bg-hover hover:text-text">Back</button>
+                <button x-show="wizardStep < wizardSteps.length - 1" @click="if (!wizardValid(wizardStep)) { wizardTried = true; return; } wizardStep = wizardStep + 1" class="press inline-flex select-none items-center justify-center gap-1.5 whitespace-nowrap rounded-md font-medium disabled:cursor-not-allowed h-8 px-3 text-[13px] bg-accent text-on-accent shadow-[inset_0_-1px_0_rgba(0,0,0,0.12)] hover:bg-accent-hover disabled:bg-hover disabled:text-faint disabled:shadow-none">Continue</button>
+                <button x-show="wizardStep === wizardSteps.length - 1" @click="createProjectFromWizard()" class="press inline-flex select-none items-center justify-center gap-1.5 whitespace-nowrap rounded-md font-medium disabled:cursor-not-allowed h-8 px-3 text-[13px] bg-accent text-on-accent shadow-[inset_0_-1px_0_rgba(0,0,0,0.12)] hover:bg-accent-hover disabled:bg-hover disabled:text-faint disabled:shadow-none">Create project</button>
+            </div>
+        </div>
+    </div>
+</div>

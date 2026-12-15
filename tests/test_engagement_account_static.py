@@ -150,7 +150,7 @@ def test_existing_client_fields_and_editing_survive():
     assert 'x-model="clientDetailsForm.contact_email"' in src
     assert 'x-model="clientDetailsForm.account_manager_id"' in src
     assert '@click="saveClientDetails()"' in src
-    assert '@click="openProjectModal({ client_id: selectedClient?.id })"' in src
+    assert '@click="openNewProjectWizard({ clientId: selectedClient?.id })"' in src
     assert "@click=\"backToClients()\"" not in src, "the breadcrumb replaces the back button"
     # Projects browsing lives in the engagements rollup now (screen 11) —
     # the old duplicate Related-Projects grid is consolidated into it.

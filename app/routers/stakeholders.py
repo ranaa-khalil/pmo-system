@@ -541,6 +541,60 @@ def create_user(
     return {"id": user.id, "email": user.email, "name": user.name, "system_role": user.system_role, "message": "User created"}
 
 
+@router.put("/users/me")
+def update_me(
+    payload: dict,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+    current_tenant: Tenant = Depends(get_current_tenant),
+):
+    """Update the current user's own profile (name, job title, department, avatar colour)."""
+    allowed = ("name", "job_title", "department", "avatar_colour")
+    for key in allowed:
+        if key in payload:
+            value = payload[key]
+            if key == "name":
+                if not (value or "").strip():
+                    raise HTTPException(status_code=400, detail="Name cannot be empty")
+                current_user.name = value.strip()
+            else:
+                setattr(current_user, key, value or None)
+    db.commit()
+    db.refresh(current_user)
+    return {
+        "id": current_user.id,
+        "email": current_user.email,
+        "name": current_user.name,
+        "job_title": current_user.job_title,
+        "department": current_user.department,
+        "avatar_colour": current_user.avatar_colour,
+        "message": "Profile updated",
+    }
+
+
+@router.put("/users/me/password")
+def update_my_password(
+    payload: dict,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+    current_tenant: Tenant = Depends(get_current_tenant),
+):
+    """Change the current user's password (verifies the current password server-side)."""
+    from app.services.auth import hash_password, verify_password
+
+    current_password = payload.get("current_password") or ""
+    new_password = payload.get("new_password") or ""
+    if not current_password or not new_password:
+        raise HTTPException(status_code=400, detail="Current and new password are required")
+    if len(new_password) < 8:
+        raise HTTPException(status_code=400, detail="New password must be at least 8 characters")
+    if not verify_password(current_password, current_user.hashed_password):
+        raise HTTPException(status_code=400, detail="Current password is wrong")
+    current_user.hashed_password = hash_password(new_password)
+    db.commit()
+    return {"message": "Password updated"}
+
+
 @router.delete("/users/{user_id}", status_code=204)
 def delete_user(
     user_id: int,

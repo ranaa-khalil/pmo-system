@@ -33,21 +33,42 @@
         </div>
     </div>
 
-    <!-- Details: full name + email (read-only; email changes are an admin action) -->
-    <div class="rounded-lg border border-line bg-bg p-5">
+    <!-- Details: full name, email (read-only), job title, department, avatar colour (handoff 14) -->
+    <div class="rounded-lg border border-line bg-bg p-5" x-init="initProfileForm(); $watch('currentUser', () => initProfileForm())">
         <h3 class="mb-4 text-[14px] font-semibold text-text">Details</h3>
         <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
             <div class="flex flex-col gap-1.5">
-                <label class="text-[13px] font-medium text-muted">Full name</label>
-                <div class="flex h-10 items-center rounded-md border border-line bg-callout px-2.5 text-sm text-text" x-text="currentUser?.full_name || currentUser?.name || '—'"></div>
+                <label class="text-[13px] font-medium text-muted" for="profile-name">Full name</label>
+                <input id="profile-name" type="text" x-model="profileForm.name" class="h-8 w-full rounded-md border border-line bg-bg px-2.5 text-sm text-text placeholder:text-faint hover:border-faint focus:border-accent focus:outline-none">
             </div>
             <div class="flex flex-col gap-1.5">
-                <label class="text-[13px] font-medium text-muted">Email</label>
+                <label class="text-[13px] font-medium text-muted" for="profile-email">Email</label>
                 <div class="flex h-10 items-center justify-between gap-2 rounded-md border border-line bg-callout px-2.5 text-sm text-text">
                     <span class="truncate" x-text="currentUser?.email || '—'"></span>
                     <span class="shrink-0 text-[11px] text-faint">Ask a workspace admin to change it</span>
                 </div>
             </div>
+            <div class="flex flex-col gap-1.5">
+                <label class="text-[13px] font-medium text-muted" for="profile-title">Job title</label>
+                <input id="profile-title" type="text" x-model="profileForm.title" class="h-8 w-full rounded-md border border-line bg-bg px-2.5 text-sm text-text placeholder:text-faint hover:border-faint focus:border-accent focus:outline-none">
+            </div>
+            <div class="flex flex-col gap-1.5">
+                <label class="text-[13px] font-medium text-muted" for="profile-department">Department</label>
+                <input id="profile-department" type="text" x-model="profileForm.department" class="h-8 w-full rounded-md border border-line bg-bg px-2.5 text-sm text-text placeholder:text-faint hover:border-faint focus:border-accent focus:outline-none">
+            </div>
+        </div>
+        <div class="mt-4 flex items-center gap-2">
+            <span class="text-[13px] text-muted">Avatar colour</span>
+            <template x-for="t in [['blue','bg-tone-blue'],['red','bg-tone-red'],['orange','bg-tone-orange'],['yellow','bg-tone-yellow'],['green','bg-tone-green'],['purple','bg-tone-purple'],['pink','bg-tone-pink'],['gray','bg-tone-gray']]" :key="t[0]">
+                <button type="button" :aria-label="t[0]" :aria-pressed="profileForm.tone === t[0]" @click="profileForm.tone = t[0]"
+                        class="press size-6 rounded-full" :class="t[1] + (profileForm.tone === t[0] ? ' ring-2 ring-accent ring-offset-2 ring-offset-bg' : '')"></button>
+            </template>
+        </div>
+        <div class="mt-4 flex gap-2">
+            <button @click="saveProfile()" :disabled="!profileDirty() || !(profileForm.name || '').trim()"
+                    class="press inline-flex select-none items-center justify-center gap-1.5 whitespace-nowrap rounded-md font-medium disabled:cursor-not-allowed h-8 px-3 text-[13px] bg-accent text-on-accent shadow-[inset_0_-1px_0_rgba(0,0,0,0.12)] hover:bg-accent-hover disabled:bg-hover disabled:text-faint disabled:shadow-none">Save changes</button>
+            <button @click="initProfileForm()" :disabled="!profileDirty()"
+                    class="press inline-flex select-none items-center justify-center gap-1.5 whitespace-nowrap rounded-md font-medium disabled:cursor-not-allowed h-8 px-3 text-[13px] text-muted hover:bg-hover hover:text-text disabled:text-faint disabled:hover:bg-transparent">Discard</button>
         </div>
     </div>
 
@@ -69,6 +90,81 @@
                     <span class="truncate" x-text="(r.project_name || '') + ' · ' + (r.role || '')"></span>
                 </button>
             </template>
+        </div>
+    </div>
+
+    <!-- Notifications: per-event channels (handoff 14) -->
+    <div class="rounded-lg border border-line bg-bg p-5">
+        <h3 class="mb-4 text-[14px] font-semibold text-text">Notifications</h3>
+        <ul class="max-w-2xl divide-y divide-line rounded-lg border border-line">
+            <li class="flex items-center gap-3 px-4 py-3">
+                <div class="flex-1">
+                    <div class="text-sm text-text">A gate waits for my approval</div>
+                    <div class="text-xs text-muted">Email and in-app</div>
+                </div>
+                <button type="button" role="switch" :aria-checked="prefs.notify_approvals !== false" aria-label="A gate waits for my approval"
+                        @click="toggleNotifyPref('notify_approvals')" class="press relative inline-flex h-5 w-9 shrink-0 items-center rounded-full transition-colors"
+                        :class="prefs.notify_approvals !== false ? 'bg-accent' : 'bg-tone-gray-bg'">
+                    <span class="inline-block size-3.5 rounded-full bg-bg shadow transition-transform" :style="'transform: translateX(' + (prefs.notify_approvals !== false ? '18px' : '3px') + ')'"></span>
+                </button>
+            </li>
+            <li class="flex items-center gap-3 px-4 py-3">
+                <div class="flex-1">
+                    <div class="text-sm text-text">Someone comments on my items</div>
+                    <div class="text-xs text-muted">In-app</div>
+                </div>
+                <button type="button" role="switch" :aria-checked="prefs.notify_mentions !== false" aria-label="Someone comments on my items"
+                        @click="toggleNotifyPref('notify_mentions')" class="press relative inline-flex h-5 w-9 shrink-0 items-center rounded-full transition-colors"
+                        :class="prefs.notify_mentions !== false ? 'bg-accent' : 'bg-tone-gray-bg'">
+                    <span class="inline-block size-3.5 rounded-full bg-bg shadow transition-transform" :style="'transform: translateX(' + (prefs.notify_mentions !== false ? '18px' : '3px') + ')'"></span>
+                </button>
+            </li>
+            <li class="flex items-center gap-3 px-4 py-3">
+                <div class="flex-1">
+                    <div class="text-sm text-text">My tasks or items go overdue</div>
+                    <div class="text-xs text-muted">Daily, 8:00</div>
+                </div>
+                <button type="button" role="switch" :aria-checked="prefs.notify_overdue !== false" aria-label="My tasks or items go overdue"
+                        @click="toggleNotifyPref('notify_overdue')" class="press relative inline-flex h-5 w-9 shrink-0 items-center rounded-full transition-colors"
+                        :class="prefs.notify_overdue !== false ? 'bg-accent' : 'bg-tone-gray-bg'">
+                    <span class="inline-block size-3.5 rounded-full bg-bg shadow transition-transform" :style="'transform: translateX(' + (prefs.notify_overdue !== false ? '18px' : '3px') + ')'"></span>
+                </button>
+            </li>
+            <li class="flex items-center gap-3 px-4 py-3">
+                <div class="flex-1">
+                    <div class="text-sm text-text">Daily PMO digest</div>
+                    <div class="text-xs text-muted">Email, 8:00</div>
+                </div>
+                <button type="button" role="switch" :aria-checked="prefs.notify_digest !== false" aria-label="Daily PMO digest"
+                        @click="toggleNotifyPref('notify_digest')" class="press relative inline-flex h-5 w-9 shrink-0 items-center rounded-full transition-colors"
+                        :class="prefs.notify_digest !== false ? 'bg-accent' : 'bg-tone-gray-bg'">
+                    <span class="inline-block size-3.5 rounded-full bg-bg shadow transition-transform" :style="'transform: translateX(' + (prefs.notify_digest !== false ? '18px' : '3px') + ')'"></span>
+                </button>
+            </li>
+        </ul>
+    </div>
+
+    <!-- Password: verify current, set new (handoff 14) -->
+    <div class="rounded-lg border border-line bg-bg p-5">
+        <h3 class="mb-4 text-[14px] font-semibold text-text">Password</h3>
+        <div class="grid grid-cols-1 gap-4 sm:grid-cols-3">
+            <div class="flex flex-col gap-1.5">
+                <label class="text-[13px] font-medium text-muted" for="pw-current">Current</label>
+                <input id="pw-current" type="password" autocomplete="current-password" x-model="pwForm.current" class="h-8 w-full rounded-md border border-line bg-bg px-2.5 text-sm text-text placeholder:text-faint hover:border-faint focus:border-accent focus:outline-none">
+            </div>
+            <div class="flex flex-col gap-1.5">
+                <label class="text-[13px] font-medium text-muted" for="pw-new">New</label>
+                <input id="pw-new" type="password" autocomplete="new-password" x-model="pwForm.next" class="h-8 w-full rounded-md border border-line bg-bg px-2.5 text-sm text-text placeholder:text-faint hover:border-faint focus:border-accent focus:outline-none">
+            </div>
+            <div class="flex flex-col gap-1.5">
+                <label class="text-[13px] font-medium text-muted" for="pw-confirm">Confirm new</label>
+                <input id="pw-confirm" type="password" autocomplete="new-password" x-model="pwForm.confirm" class="h-8 w-full rounded-md border border-line bg-bg px-2.5 text-sm text-text placeholder:text-faint hover:border-faint focus:border-accent focus:outline-none">
+            </div>
+        </div>
+        <div class="mt-4 flex items-center gap-3">
+            <button @click="changeProfilePassword()" :disabled="!pwForm.current || !pwForm.next || pwForm.next !== pwForm.confirm"
+                    class="press inline-flex select-none items-center justify-center gap-1.5 whitespace-nowrap rounded-md font-medium disabled:cursor-not-allowed h-8 px-3 text-[13px] bg-accent text-on-accent shadow-[inset_0_-1px_0_rgba(0,0,0,0.12)] hover:bg-accent-hover disabled:bg-hover disabled:text-faint disabled:shadow-none">Change password</button>
+            <span class="text-[12px] text-tone-red" x-show="pwForm.next && pwForm.confirm && pwForm.next !== pwForm.confirm">Passwords do not match</span>
         </div>
     </div>
 </div>

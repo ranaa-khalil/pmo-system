@@ -42,8 +42,8 @@ from app.schemas.project import ProjectHealth, ProjectStatus
 REPO_ROOT = Path(__file__).resolve().parent.parent
 ALEMBIC_INI = REPO_ROOT / "alembic.ini"
 
-NEW_HEAD = "f1b2c3d4e5a6"          # Phase 4 Revision E (environment health) — chained after Revision D
-CHAIN_PARENT = "e5a9c3f1d7b4"      # Phase 4 Revision D (decision links)
+NEW_HEAD = "g2c4e6a8b1d3"          # Phase 4 Revision F (user profile fields) — chained after Revision E
+CHAIN_PARENT = "f1b2c3d4e5a6"      # Phase 4 Revision E (environment health)
 
 # The three self-ref FKs the live DB lacked (model declarations).
 SELF_REF_FKS = {

@@ -200,6 +200,9 @@ def get_me(
         "system_role": current_user.system_role,
         "tenant_role": tenant_role,
         "is_active": current_user.is_active,
+        "job_title": current_user.job_title,
+        "department": current_user.department,
+        "avatar_colour": current_user.avatar_colour,
         "active_tenant_id": current_user.active_tenant_id,
         "created_at": current_user.created_at.isoformat() if current_user.created_at else None,
     }

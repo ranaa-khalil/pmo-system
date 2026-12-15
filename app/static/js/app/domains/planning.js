@@ -634,6 +634,71 @@ openWorkItemFromToday(row) {
 },
 
 // Open the legacy project detail by id (used from the Work drawer)
+    // ─── Profile (handoff 14): details form, avatar colour, notifications, password ───
+    initProfileForm() {
+        const u = this.currentUser || {};
+        this.profileForm = {
+            name: u.full_name || u.name || '',
+            title: u.job_title || '',
+            department: u.department || '',
+            tone: u.avatar_colour || 'blue',
+        };
+    },
+    profileDirty() {
+        const u = this.currentUser || {};
+        const f = this.profileForm;
+        return f.name !== (u.full_name || u.name || '') || (f.title || '') !== (u.job_title || '') ||
+               (f.department || '') !== (u.department || '') || (f.tone || 'blue') !== (u.avatar_colour || 'blue');
+    },
+    async saveProfile() {
+        if (!this.profileDirty() || !(this.profileForm.name || '').trim()) return;
+        try {
+            await this.api('PUT', '/users/me', {
+                name: this.profileForm.name.trim(),
+                job_title: this.profileForm.title || null,
+                department: this.profileForm.department || null,
+                avatar_colour: this.profileForm.tone || null,
+            });
+            this.showToast('Profile updated');
+            if (typeof this.refreshMe === 'function') await this.refreshMe();
+        } catch (e) {
+            this.showToast(e.message || 'Failed to save the profile', 'error');
+        }
+    },
+    async refreshMe() {
+        try {
+            const me = await fetch('/api/auth/me', { headers: { Authorization: 'Bearer ' + this.authToken } }).then(r => r.json());
+            if (me && me.id) this.currentUser = me;
+        } catch (e) { /* keep the stale user */ }
+    },
+    async changeProfilePassword() {
+        const pw = this.pwForm;
+        if (!pw.current || !pw.next || pw.next !== pw.confirm) return;
+        if (pw.next.length < 8) { this.showToast('New password must be at least 8 characters', 'error'); return; }
+        try {
+            await this.api('PUT', '/users/me/password', { current_password: pw.current, new_password: pw.next });
+            this.pwForm = { current: '', next: '', confirm: '' };
+            this.showToast('Password updated');
+        } catch (e) {
+            this.showToast(e.message || 'Failed to change the password', 'error');
+        }
+    },
+    async toggleNotifyPref(key) {
+        const next = this.prefs[key] === false;
+        this.prefs[key] = next;
+        try {
+            await this.api('PUT', '/me/preferences', { key, value: next });
+        } catch (e) {
+            this.prefs[key] = !next;
+            this.showToast(e.message || 'Failed to save the preference', 'error');
+        }
+    },
+    async loadPrefs() {
+        try {
+            this.prefs = await fetch('/api/me/preferences', { headers: { Authorization: 'Bearer ' + this.authToken } }).then(r => r.json());
+        } catch (e) { this.prefs = {}; }
+    },
+
 async openProjectById(projectId) {
     let project = (this.projects || []).find(p => String(p.id) === String(projectId));
     if (!project) {

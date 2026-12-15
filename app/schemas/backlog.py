@@ -27,6 +27,7 @@ class BacklogItemBase(BaseModel):
     acceptance_criteria: str | None = None
     dependencies: str | None = None
     board_order: int | None = None
+    source: str = "Internal"  # Phase 4 Revision A: Internal | Client request | Copilot
 
     @field_validator("kpi_id", "story_points", "board_order", mode="before")
     @classmethod
@@ -67,6 +68,7 @@ class BacklogItemUpdate(BaseModel):
     dependencies: str | None = None
     start_date: date | None = None  # ISO date — Gantt scheduling
     end_date: date | None = None
+    source: str | None = None  # Phase 4 Revision A: Internal | Client request | Copilot
 
     @field_validator("kpi_id", "story_points", "assigned_to", mode="before")
     @classmethod

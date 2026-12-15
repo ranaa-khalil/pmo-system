@@ -946,6 +946,12 @@
         <!-- Filters — the rail's phases, multi-select (OR within the phase axis) -->
         <div class="flex flex-wrap items-center gap-1.5 mb-4">
             <span class="text-[9px] font-bold uppercase tracking-wider text-faint mr-1">Phase</span>
+            <button @click="phaseFilter = []"
+                    class="flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-[10px] font-medium transition-all"
+                    :class="!phaseFilter || !phaseFilter.length ? 'bg-brand-500 text-white shadow-sm' : 'bg-callout text-faint hover:bg-callout'">
+                <span>All</span>
+                <span class="text-[9px] opacity-60" x-text="backlogItems.length"></span>
+            </button>
             <template x-for="(phase, idx) in itemPhases" :key="'p-' + phase">
                 <button @click="togglePhaseFilter(phase)"
                         class="flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-[10px] font-medium transition-all"
@@ -975,7 +981,11 @@
 
         <!-- Work sub-view bar (handoff 18): List | Board toggle left, New item right -->
         <div class="sticky top-0 z-10 bg-[color-mix(in_srgb,var(--bg)_85%,transparent)] px-0 backdrop-blur-md flex items-center gap-2 py-2 mb-3"
-             @keydown.n.window="if (projectTab === 'backlog' && !showBacklogForm && !$event.target.matches('input, textarea, select')) showBacklogForm = true">
+             @keydown.n.window="if (projectTab === 'backlog' && !showBacklogForm && !$event.target.matches('input, textarea, select')) showBacklogForm = true"
+             @keydown.arrow-down.window="if (projectTab === 'backlog' && backlogView === 'list' && !$event.target.matches('input, textarea, select')) { $event.preventDefault(); backlogMoveCursor(1); }"
+             @keydown.arrow-up.window="if (projectTab === 'backlog' && backlogView === 'list' && !$event.target.matches('input, textarea, select')) { $event.preventDefault(); backlogMoveCursor(-1); }"
+             @keydown.enter.window="if (projectTab === 'backlog' && backlogView === 'list' && backlogCursor >= 0 && !$event.target.matches('input, textarea, select')) { const it = backlogFlatList()[backlogCursor]; if (it) viewBacklogItem(it); }"
+             @keydown.x.window="if (projectTab === 'backlog' && backlogView === 'list' && backlogCursor >= 0 && !$event.metaKey && !$event.ctrlKey && !$event.target.matches('input, textarea, select')) { const it = backlogFlatList()[backlogCursor]; if (it) backlogToggleSelect(it.id); }">
             <div class="inline-flex rounded-lg bg-callout p-0.5">
                 <button @click="backlogView = 'list'" :class="backlogView === 'list' ? 'bg-white text-brand-600 shadow-sm' : 'text-faint hover:text-muted'" class="px-2.5 py-1 rounded-md text-[11px] font-medium transition-all flex items-center gap-1" title="List view">
                     <svg class="w-3 h-3" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M4 6h16M4 10h16M4 14h16M4 18h16"/></svg>
@@ -1050,12 +1060,19 @@
                         <option :value="o.id" x-text="o.name"></option>
                     </template>
                 </select>
+                <select x-model="backlogQualityFilter" class="text-[11px] px-2 py-1.5 rounded-lg border border-line bg-white text-text outline-none focus:ring-2 focus:ring-brand-400" title="Quality flags">
+                    <option value="">All items</option>
+                    <option value="Overdue">Overdue</option>
+                    <option value="No KPI">Not linked to a KPI</option>
+                    <option value="No criteria">No acceptance criteria</option>
+                </select>
                 <span class="text-[10px] text-faint">Group by</span>
                 <select x-model="boardGroupBy" class="text-[11px] px-2.5 py-1.5 rounded-lg border border-line bg-white text-text outline-none focus:ring-2 focus:ring-brand-400">
-                    <option value="">Epic</option>
-                    <option value="type">Type</option>
-                    <option value="priority">Priority</option>
-                    <option value="phase">Phase</option>
+                    <option value="">By epic</option>
+                    <option value="flat">Flat</option>
+                    <option value="type">By type</option>
+                    <option value="priority">By priority</option>
+                    <option value="phase">By phase</option>
                 </select>
             </div>
         </div>
@@ -1066,6 +1083,27 @@
             <button x-show="backlogSearch" @click="backlogSearch = ''" class="absolute right-28 top-1/2 -translate-y-1/2 text-faint hover:text-muted">
                 <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/></svg>
             </button>
+        </div>
+
+        <!-- Handoff 18 meta: visible count + keyboard/board hints -->
+        <div x-show="backlogItems.length > 0" class="flex items-center gap-3 mb-2 text-[10px] text-faint flex-wrap">
+            <span x-text="'Showing ' + visibleBacklogCount + ' of ' + backlogItems.length"></span>
+            <span x-show="backlogView === 'list'">· ↑↓ to move, Enter to open, x to select</span>
+            <span x-show="backlogView === 'board'">· drag cards between columns</span>
+        </div>
+        <!-- Bulk selection bar (handoff 18) -->
+        <div x-show="backlogSelected.length > 0" x-cloak class="surface rounded-xl border border-line px-4 py-2.5 mb-3 flex items-center gap-3 flex-wrap">
+            <span class="text-[12px] font-semibold text-text" x-text="backlogSelected.length + ' selected'"></span>
+            <button @click="bulkAdvancePhase()" class="text-[11px] font-medium text-brand-600 hover:text-brand-700 border border-line px-2.5 py-1 rounded-lg hover:bg-callout transition-all">Advance phase</button>
+            <select x-model="bulkAssignee" @change="bulkAssign()" class="text-[11px] px-2 py-1.5 rounded-lg border border-line bg-white text-text outline-none focus:ring-2 focus:ring-brand-400">
+                <option value="">Assign to…</option>
+                <option value="unassigned">Unassigned</option>
+                <template x-for="o in backlogOwnerOptions" :key="'ba-' + o.id">
+                    <option :value="o.id" x-text="o.name"></option>
+                </template>
+            </select>
+            <button @click="bulkDelete()" class="text-[11px] font-medium text-tone-red border border-line px-2.5 py-1 rounded-lg hover:bg-tone-red-bg transition-all">Delete</button>
+            <button @click="backlogSelected = []" class="text-[11px] text-faint hover:text-muted ml-auto">Clear</button>
         </div>
 
         <!-- Backlog items grouped by epic (List view) -->
@@ -1186,41 +1224,41 @@
                         <!-- Items under this epic -->
                         <template x-if="!collapsedEpics.includes(group.epic)">
                             <div>
-                                <!-- Column headers -->
-                                <div class="grid grid-cols-12 gap-2 px-4 py-2 border-b border-line text-[10px] font-semibold text-faint uppercase tracking-wider">
-                                    <div class="col-span-3">Feature / Story</div>
-                                    <div class="col-span-1">Type</div>
-                                    <div class="col-span-1">Actor</div>
-                                    <div class="col-span-1">Priority</div>
-                                    <div class="col-span-1">Pts</div>
-                                    <div class="col-span-1">Target Rel.</div>
-                                    <div class="col-span-1">Status</div>
-                                    <div class="col-span-1">Owner</div>
-                                    <div class="col-span-2 text-right">Phase</div>
-                                </div>
-                                <div class="divide-y divide-line">
-                                    <template x-for="item in group.items" :key="item.id">
-                                        <div class="grid grid-cols-12 gap-2 px-4 py-3 hover:bg-brand-50/20 transition-colors group cursor-pointer" @click="viewBacklogItem(item)">
-                                            <div class="col-span-3 min-w-0">
-                                                <div class="flex items-center gap-2">
+                                <!-- Column headers (handoff 18): Item | Phase | Priority | Release | Owner | GitHub -->
+                                        <div class="grid grid-cols-12 gap-2 px-4 py-2 border-b border-line text-[10px] font-semibold text-faint uppercase tracking-wider">
+                                            <div class="col-span-4">Item</div>
+                                            <div class="col-span-2">Phase</div>
+                                            <div class="col-span-2">Priority</div>
+                                            <div class="col-span-1">Release</div>
+                                            <div class="col-span-2">Owner</div>
+                                            <div class="col-span-1 text-right">GitHub</div>
+                                        </div>
+                                        <div class="divide-y divide-line">
+                                            <template x-for="item in group.items" :key="item.id">
+                                        <div class="grid grid-cols-12 gap-2 px-4 py-3 hover:bg-brand-50/20 transition-colors group cursor-pointer"
+                                             :class="backlogCursorId === item.id ? 'bg-brand-50/40' : ''"
+                                             data-backlog-row
+                                             @click="viewBacklogItem(item)">
+                                            <div class="col-span-4 min-w-0">
+                                                <div class="flex items-center gap-2 flex-wrap">
+                                                    <input type="checkbox" :checked="backlogSelected.includes(item.id)" @click.stop="backlogToggleSelect(item.id)" class="w-3.5 h-3.5 rounded border-line text-brand-600 focus:ring-brand-400 cursor-pointer flex-shrink-0" title="Select">
                                                     <span class="text-[9px] font-mono text-faint flex-shrink-0" x-text="itemCode(item)"></span>
                                                     <h4 class="text-[13px] font-semibold text-text truncate cursor-pointer hover:text-brand-600" @click="viewBacklogItem(item)" x-text="item.title"></h4>
-                                                    <template x-if="item.github_issue_number">
-                                                        <div class="inline-flex items-center gap-1 flex-shrink-0">
-                                                            <a :href="item.github_issue_url || ('https://github.com/' + (selectedProject?.github_repo || '') + '/issues/' + item.github_issue_number)" target="_blank" @click.stop class="inline-flex items-center gap-0.5 text-[9px] font-medium px-1.5 py-0.5 rounded-md bg-callout text-muted hover:bg-callout transition-colors">
-                                                                <svg class="w-2.5 h-2.5" fill="currentColor" viewBox="0 0 24 24"><path d="M12 0C5.37 0 0 5.37 0 12c0 5.31 3.435 9.795 8.205 11.385.6.105.825-.255.825-.57 0-.285-.015-1.23-.015-2.235-3.015.555-3.795-.735-4.035-1.41-.135-.345-.72-1.41-1.23-1.695-.42-.225-1.02-.78-.015-.795.945-.015 1.62.87 1.845 1.23 1.08 1.815 2.805 1.305 3.495.99.105-.78.42-1.305.765-1.605-2.67-.3-5.46-1.335-5.46-5.925 0-1.305.465-2.385 1.23-3.225-.12-.3-.54-1.53.12-3.18 0 0 1.005-.315 3.3 1.23.96-.27 1.98-.405 3-.405s2.04.135 3 .405c2.295-1.56 3.3-1.23 3.3-1.23.66 1.65.24 2.88.12 3.18.765.84 1.23 1.905 1.23 3.225 0 4.605-2.805 5.625-5.475 5.925.435.375.81 1.095.81 2.22 0 1.605-.015 2.895-.015 3.3 0 .315.225.69.825.57A12.02 12.02 0 0024 12c0-6.63-5.37-12-12-12z"/></svg>
-                                                                <span x-text="'#' + item.github_issue_number"></span>
-                                                            </a>
-                                                            <template x-if="item.github_state">
-                                                                <span class="text-[9px] font-medium px-1.5 py-0.5 rounded-md" :class="(item.github_state || '').toLowerCase() === 'closed' ? 'bg-tone-green-bg text-tone-green' : 'bg-tone-yellow-bg text-tone-yellow'" x-text="(item.github_state || '').toLowerCase()"></span>
-                                                            </template>
-                                                        </div>
+                                                    <template x-if="shippedRelease(item)">
+                                                        <span class="text-[9px] font-medium px-1.5 py-0.5 rounded-md bg-tone-green-bg text-tone-green flex-shrink-0" x-text="'Shipped in ' + shippedRelease(item)"></span>
+                                                    </template>
+                                                    <template x-if="item.source && item.source !== 'Internal'">
+                                                        <span class="text-[9px] text-faint flex-shrink-0" x-text="'· ' + item.source.toLowerCase()"></span>
+                                                    </template>
+                                                    <template x-if="!item.acceptance_criteria">
+                                                        <span class="text-[9px] text-faint flex-shrink-0">· no criteria</span>
+                                                    </template>
+                                                    <template x-if="isOverdue(item)">
+                                                        <span class="text-[9px] font-medium px-1.5 py-0.5 rounded-md bg-tone-red-bg text-tone-red flex-shrink-0">Overdue</span>
                                                     </template>
                                                 </div>
-                                                <p class="text-[11px] text-faint truncate mt-0.5" x-text="item.description || item.acceptance_criteria || ''"></p>
                                                 <template x-if="item.depends_on && item.depends_on.length > 0">
                                                     <div class="flex items-center gap-1 mt-1 flex-wrap">
-                                                        <svg class="w-3 h-3 text-faint" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M13.828 10.172a4 4 0 00-5.656 0l-4 4a4 4 0 105.656 5.656l1.102-1.101m-.758-4.899a4 4 0 005.656 0l4-4a4 4 0 00-5.656-5.656l-1.1 1.1"/></svg>
                                                         <template x-for="dep in item.depends_on" :key="dep.id">
                                                             <span class="text-[9px] bg-tone-purple-bg text-accent px-1.5 py-0.5 rounded" x-text="'#' + dep.id + ' ' + (dep.title || '').slice(0, 25)" :class="{'opacity-50 line-through': dep.status === 'Done'}"></span>
                                                         </template>
@@ -1232,43 +1270,122 @@
                                                     </div>
                                                 </template>
                                             </div>
-                                            <div class="col-span-1 min-w-0">
-                                                <span class="text-[10px] font-medium px-1.5 py-0.5 rounded inline-block" :class="itemTypeColor(item.item_type)" x-text="item.item_type || '—'"></span>
-                                            </div>
-                                            <div class="col-span-1 min-w-0"><span class="text-[10px] text-muted truncate block" x-text="item.primary_actor || '—'"></span></div>
-                                            <div class="col-span-1 min-w-0"><span class="text-[10px] font-medium px-2 py-0.5 rounded-md inline-block" :class="priorityColor(item.priority)" x-text="item.priority"></span></div>
-                                            <div class="col-span-1 min-w-0"><span class="text-[12px] font-bold tabular-nums text-muted" x-text="item.story_points != null ? item.story_points : '—'"></span></div>
-                                            <div class="col-span-1 min-w-0"><span class="text-[10px] text-muted font-mono" x-text="item.target_release || '—'"></span></div>
-                                            <div class="col-span-1 min-w-0"><span class="text-[10px] font-medium" :class="{'text-tone-green': item.status === 'Done', 'text-brand-600': item.status === 'In Progress', 'text-tone-red': item.status === 'Blocked', 'text-faint': item.status === 'Draft'}" x-text="item.status"></span></div>
-                                            <div class="col-span-1 min-w-0"><span class="text-[10px] text-muted truncate block" x-text="item.owner_name || '—'"></span></div>
-                                            <div class="col-span-2 flex items-center justify-end gap-1 min-w-0">
-                                                <span class="text-[10px] font-medium truncate" :class="item.current_phase === 'Testing' ? 'text-tone-yellow' : itemPhases.includes(item.current_phase) ? 'text-brand-600' : 'text-tone-green'" x-text="item.current_phase"></span>
-                                                <template x-if="item.current_phase === 'Testing'">
-                                                    <span class="text-[8px] font-bold px-1 py-0.5 rounded bg-tone-yellow-bg text-tone-yellow whitespace-nowrap">TESTING</span>
-                                                </template>
-                                                <template x-if="item.current_phase === 'Ready for UAT'">
-                                                    <span class="text-[8px] font-bold px-1 py-0.5 rounded bg-tone-green-bg text-tone-green whitespace-nowrap">READY FOR UAT</span>
-                                                </template>
-                                                <template x-if="!itemPhases.includes(item.current_phase)">
-                                                    <span class="text-[8px] font-bold px-1 py-0.5 rounded bg-tone-green-bg text-tone-green whitespace-nowrap" x-text="'IN ' + (item.current_phase || '').toUpperCase()"></span>
-                                                </template>
-                                                <button @click.stop="advanceBacklogItem(item.id)" class="opacity-100 md:opacity-0 md:group-hover:opacity-100 text-[10px] font-medium text-brand-600 hover:text-brand-700 px-1 rounded transition-all whitespace-nowrap" x-show="canAdvanceItem(item.current_phase)">→</button>
+                                            <div class="col-span-2 min-w-0 flex items-center gap-1">
+                                                <span class="text-[10px] font-medium inline-flex items-center gap-1 truncate" :class="{'text-tone-green': item.current_phase === 'Released' || item.current_phase === 'Ready for UAT', 'text-tone-yellow': item.current_phase === 'Testing', 'text-brand-600': ['Requirements', 'Design', 'Development'].includes(item.current_phase), 'text-faint': !item.current_phase}" x-text="item.current_phase || '—'"></span>
+                                                <button @click.stop="advanceBacklogItem(item.id)" class="opacity-100 md:opacity-0 md:group-hover:opacity-100 text-[10px] font-medium text-brand-600 hover:text-brand-700 px-1 rounded transition-all whitespace-nowrap" x-show="canAdvanceItem(item.current_phase)" title="Advance phase">→</button>
                                                 <button @click.stop="sendBackToDev(item.id)" class="opacity-100 md:opacity-0 md:group-hover:opacity-100 text-[10px] font-medium text-tone-red hover:text-tone-red px-1 rounded transition-all whitespace-nowrap" x-show="item.current_phase === 'Testing'" title="Send back to Development">↩</button>
-                                                <button @click.stop="deleteBacklogItem(item.id)" class="opacity-100 md:opacity-0 md:group-hover:opacity-100 text-[10px] text-tone-red hover:text-tone-red px-1 transition-all">✕</button>
+                                                <button @click.stop="deleteBacklogItem(item.id)" class="opacity-100 md:opacity-0 md:group-hover:opacity-100 text-[10px] text-tone-red hover:text-tone-red px-1 transition-all" title="Delete">✕</button>
+                                            </div>
+                                            <div class="col-span-2 min-w-0"><span class="text-[10px] font-medium px-2 py-0.5 rounded-md inline-block" :class="priorityColor(item.priority)" x-text="item.priority"></span></div>
+                                            <div class="col-span-1 min-w-0"><span class="text-[10px] text-muted font-mono" x-text="item.target_release || '—'"></span></div>
+                                            <div class="col-span-2 min-w-0 flex items-center gap-1.5">
+                                                <template x-if="backlogAssigneeName(item)">
+                                                    <span class="w-5 h-5 rounded-full flex items-center justify-center text-[8px] font-bold text-white flex-shrink-0" :class="avatarColor(backlogAssigneeName(item))" :title="backlogAssigneeName(item)" x-text="backlogAssigneeInitials(backlogAssigneeName(item))"></span>
+                                                </template>
+                                                <span class="text-[10px] text-muted truncate" x-text="backlogAssigneeName(item) || '—'"></span>
+                                            </div>
+                                            <div class="col-span-1 min-w-0 text-right">
+                                                <template x-if="item.github_issue_number">
+                                                    <a :href="item.github_issue_url || ('https://github.com/' + (selectedProject?.github_repo || '') + '/issues/' + item.github_issue_number)" target="_blank" @click.stop class="text-[9px] font-mono hover:underline" :class="(item.github_state || '').toLowerCase() === 'closed' ? 'text-tone-green' : 'text-brand-600'" x-text="'#' + item.github_issue_number + ((item.github_state || '').toLowerCase() ? ' ' + item.github_state.toLowerCase() : '')"></a>
+                                                </template>
+                                                <span x-show="!item.github_issue_number" class="text-[10px] text-faint">—</span>
                                             </div>
                                         </div>
-                                    </template>
-                                </div>
+                                            </template>
+                                        </div>
                             </div>
                         </template>
                     </div>
                 </template>
             </div>
         </template>
+        <!-- Flat table (handoff 18 'Flat'): all items in one table, no epic groups -->
+        <template x-if="backlogItems.length > 0 && backlogView === 'list' && boardGroupBy === 'flat'">
+            <div class="surface rounded-2xl border border-line overflow-hidden">
+                <!-- Column headers (handoff 18) -->
+                <div class="grid grid-cols-12 gap-2 px-4 py-2 border-b border-line text-[10px] font-semibold text-faint uppercase tracking-wider">
+                    <div class="col-span-4">Item</div>
+                    <div class="col-span-2">Phase</div>
+                    <div class="col-span-2">Priority</div>
+                    <div class="col-span-1">Release</div>
+                    <div class="col-span-2">Owner</div>
+                    <div class="col-span-1 text-right">GitHub</div>
+                </div>
+                <div class="divide-y divide-line">
+                    <template x-for="item in backlogFlatItems" :key="'flat-' + item.id">
+                    <div class="grid grid-cols-12 gap-2 px-4 py-3 hover:bg-brand-50/20 transition-colors group cursor-pointer"
+                         :class="backlogCursorId === item.id ? 'bg-brand-50/40' : ''"
+                         data-backlog-row
+                         @click="viewBacklogItem(item)">
+                        <div class="col-span-4 min-w-0">
+                            <div class="flex items-center gap-2 flex-wrap">
+                                <input type="checkbox" :checked="backlogSelected.includes(item.id)" @click.stop="backlogToggleSelect(item.id)" class="w-3.5 h-3.5 rounded border-line text-brand-600 focus:ring-brand-400 cursor-pointer flex-shrink-0" title="Select">
+                                <span class="text-[9px] font-mono text-faint flex-shrink-0" x-text="itemCode(item)"></span>
+                                <h4 class="text-[13px] font-semibold text-text truncate cursor-pointer hover:text-brand-600" @click="viewBacklogItem(item)" x-text="item.title"></h4>
+                                <template x-if="shippedRelease(item)">
+                                    <span class="text-[9px] font-medium px-1.5 py-0.5 rounded-md bg-tone-green-bg text-tone-green flex-shrink-0" x-text="'Shipped in ' + shippedRelease(item)"></span>
+                                </template>
+                                <template x-if="item.source && item.source !== 'Internal'">
+                                    <span class="text-[9px] text-faint flex-shrink-0" x-text="'· ' + item.source.toLowerCase()"></span>
+                                </template>
+                                <template x-if="!item.acceptance_criteria">
+                                    <span class="text-[9px] text-faint flex-shrink-0">· no criteria</span>
+                                </template>
+                                <template x-if="isOverdue(item)">
+                                    <span class="text-[9px] font-medium px-1.5 py-0.5 rounded-md bg-tone-red-bg text-tone-red flex-shrink-0">Overdue</span>
+                                </template>
+                            </div>
+                            <template x-if="item.depends_on && item.depends_on.length > 0">
+                                <div class="flex items-center gap-1 mt-1 flex-wrap">
+                                    <template x-for="dep in item.depends_on" :key="dep.id">
+                                        <span class="text-[9px] bg-tone-purple-bg text-accent px-1.5 py-0.5 rounded" x-text="'#' + dep.id + ' ' + (dep.title || '').slice(0, 25)" :class="{'opacity-50 line-through': dep.status === 'Done'}"></span>
+                                    </template>
+                                </div>
+                            </template>
+                            <template x-if="item.blocked_by && item.blocked_by.length > 0">
+                                <div class="flex items-center gap-1 mt-0.5">
+                                    <span class="text-[9px] text-tone-yellow" x-text="'↳ blocking ' + item.blocked_by.length + ' item(s)'"></span>
+                                </div>
+                            </template>
+                        </div>
+                        <div class="col-span-2 min-w-0 flex items-center gap-1">
+                            <span class="text-[10px] font-medium inline-flex items-center gap-1 truncate" :class="{'text-tone-green': item.current_phase === 'Released' || item.current_phase === 'Ready for UAT', 'text-tone-yellow': item.current_phase === 'Testing', 'text-brand-600': ['Requirements', 'Design', 'Development'].includes(item.current_phase), 'text-faint': !item.current_phase}" x-text="item.current_phase || '—'"></span>
+                            <button @click.stop="advanceBacklogItem(item.id)" class="opacity-100 md:opacity-0 md:group-hover:opacity-100 text-[10px] font-medium text-brand-600 hover:text-brand-700 px-1 rounded transition-all whitespace-nowrap" x-show="canAdvanceItem(item.current_phase)" title="Advance phase">→</button>
+                            <button @click.stop="sendBackToDev(item.id)" class="opacity-100 md:opacity-0 md:group-hover:opacity-100 text-[10px] font-medium text-tone-red hover:text-tone-red px-1 rounded transition-all whitespace-nowrap" x-show="item.current_phase === 'Testing'" title="Send back to Development">↩</button>
+                            <button @click.stop="deleteBacklogItem(item.id)" class="opacity-100 md:opacity-0 md:group-hover:opacity-100 text-[10px] text-tone-red hover:text-tone-red px-1 transition-all" title="Delete">✕</button>
+                        </div>
+                        <div class="col-span-2 min-w-0"><span class="text-[10px] font-medium px-2 py-0.5 rounded-md inline-block" :class="priorityColor(item.priority)" x-text="item.priority"></span></div>
+                        <div class="col-span-1 min-w-0"><span class="text-[10px] text-muted font-mono" x-text="item.target_release || '—'"></span></div>
+                        <div class="col-span-2 min-w-0 flex items-center gap-1.5">
+                            <template x-if="backlogAssigneeName(item)">
+                                <span class="w-5 h-5 rounded-full flex items-center justify-center text-[8px] font-bold text-white flex-shrink-0" :class="avatarColor(backlogAssigneeName(item))" :title="backlogAssigneeName(item)" x-text="backlogAssigneeInitials(backlogAssigneeName(item))"></span>
+                            </template>
+                            <span class="text-[10px] text-muted truncate" x-text="backlogAssigneeName(item) || '—'"></span>
+                        </div>
+                        <div class="col-span-1 min-w-0 text-right">
+                            <template x-if="item.github_issue_number">
+                                <a :href="item.github_issue_url || ('https://github.com/' + (selectedProject?.github_repo || '') + '/issues/' + item.github_issue_number)" target="_blank" @click.stop class="text-[9px] font-mono hover:underline" :class="(item.github_state || '').toLowerCase() === 'closed' ? 'text-tone-green' : 'text-brand-600'" x-text="'#' + item.github_issue_number + ((item.github_state || '').toLowerCase() ? ' ' + item.github_state.toLowerCase() : '')"></a>
+                            </template>
+                            <span x-show="!item.github_issue_number" class="text-[10px] text-faint">—</span>
+                        </div>
+                    </div>
+                    </template>
+                </div>
+            </div>
+        </template>
 
         <!-- Board view (Kanban by phase). x-effect re-lanes the columns when the
              filter rail, search or items change — before this the chips and
              search only reached the list, never the board. -->
+        <!-- Board release pills + Mine (handoff 20) -->
+        <div x-show="backlogView === 'board'" class="flex items-center gap-1.5 flex-wrap mb-2">
+            <span class="text-[9px] font-bold uppercase tracking-wider text-faint mr-1">Release</span>
+            <button @click="boardReleaseFilter = ''" class="px-2.5 py-1 rounded-lg text-[10px] font-medium transition-all" :class="!boardReleaseFilter ? 'bg-brand-500 text-white shadow-sm' : 'bg-callout text-faint hover:bg-callout'">All</button>
+            <template x-for="r in (projectReleases || [])" :key="'br-' + r.id">
+                <button @click="boardReleaseFilter = (r.version || r.name)" class="px-2.5 py-1 rounded-lg text-[10px] font-medium transition-all font-mono" :class="boardReleaseFilter === (r.version || r.name) ? 'bg-brand-500 text-white shadow-sm' : 'bg-callout text-faint hover:bg-callout'" x-text="(r.version || r.name)"></button>
+            </template>
+            <button @click="boardMineOnly = !boardMineOnly" class="ml-auto px-2.5 py-1 rounded-lg text-[10px] font-medium transition-all" :class="boardMineOnly ? 'bg-brand-500 text-white shadow-sm' : 'bg-callout text-faint hover:bg-callout'">Mine</button>
+        </div>
         <template x-if="backlogItems.length > 0 && backlogView === 'board'">
             <div class="flex gap-3 overflow-x-auto pb-3 -mx-1 px-1" x-effect="buildBacklogBoard()">
                 <template x-for="col in backlogBoardColumns" :key="col.phase">
@@ -1321,11 +1438,14 @@
                                      @dragover.prevent="cardDragOver(item, col.phase, $event)"
                                      @drop.prevent="cardDrop(item, col.phase, $event)"
                                      @click="viewBacklogItem(item)">
-                                    <!-- Card header: type + priority -->
+                                    <!-- Card header: key + type + priority -->
                                     <div class="flex items-center justify-between gap-2 mb-1.5">
-                                        <span class="text-[9px] font-bold px-1.5 py-0.5 rounded"
-                                              :class="itemTypeColor(item.item_type)"
-                                              x-text="item.item_type || '—'"></span>
+                                        <div class="flex items-center gap-1.5 min-w-0">
+                                            <span class="text-[9px] font-mono text-faint" x-text="itemCode(item)"></span>
+                                            <span class="text-[9px] font-bold px-1.5 py-0.5 rounded"
+                                                  :class="itemTypeColor(item.item_type)"
+                                                  x-text="item.item_type || '—'"></span>
+                                        </div>
                                         <span class="text-[9px] font-medium px-1.5 py-0.5 rounded-md" :class="priorityColor(item.priority)" x-text="item.priority"></span>
                                     </div>
                                     <!-- Title -->

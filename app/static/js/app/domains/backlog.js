@@ -13,6 +13,12 @@ workQuickType: 'Story',
 backlogTypeFilter: '',
 backlogStatusFilter: '',
 backlogOwnerFilter: '',
+backlogQualityFilter: '',  // handoff 18 quality flags: '' | Overdue | No KPI | No criteria
+boardMineOnly: false,      // handoff 20 board Mine toggle
+boardReleaseFilter: '',    // handoff 20 release filter pills
+backlogSelected: [],       // handoff 18 bulk selection (x key + checkboxes)
+backlogCursor: -1,         // handoff 18 keyboard cursor (↑↓ to move)
+bulkAssignee: '',
     projectViews: [],  // saved views for this project
     viewsLoading: false,
     savingView: false,
@@ -254,19 +260,8 @@ get aiGroupedSuggestions() {
 },
 
 get backlogGrouped() {
-    if (!this.boardGroupBy || this.boardGroupBy === 'epic') return this.backlogByEpic;
-    let items = this.phaseFilter ? this.filteredBacklogItems : this.backlogItems;
-    if (this.backlogSearch && this.backlogSearch.trim()) {
-        const q = this.backlogSearch.trim().toLowerCase();
-        items = items.filter(i =>
-            (i.title || '').toLowerCase().includes(q) ||
-            (i.description || '').toLowerCase().includes(q) ||
-            (i.epic || '').toLowerCase().includes(q) ||
-            (i.acceptance_criteria || '').toLowerCase().includes(q) ||
-            (i.primary_actor || '').toLowerCase().includes(q) ||
-            (i.item_type || '').toLowerCase().includes(q)
-        );
-    }
+    if (!this.boardGroupBy || this.boardGroupBy === 'epic' || this.boardGroupBy === 'flat') return this.backlogByEpic;
+    let items = this.backlogFlatItems;
     const field = this.boardGroupBy;
     // The select's values map to the item's real properties — 'type' and
     // 'phase' don't exist on the payload (item_type / current_phase do);
@@ -301,24 +296,129 @@ get backlogOwnerOptions() {
     }
     return out.sort((a, b) => a.name.localeCompare(b.name));
 },
-// Handoff 18 item code: project initials + id (e.g. PNU-12)
+// Handoff 18 item code: project key + id (e.g. PNU-12). The key is the
+// first word when it's already an uppercase acronym (PNU Cloud → PNU),
+// else the initials of the words.
 itemCode(item) {
     if (!item) return '';
     const name = this.selectedProject?.name || '';
-    const initials = name.split(/\s+/).filter(Boolean).map(w => w[0]).join('').toUpperCase().slice(0, 3) || 'ITEM';
-    return initials + '-' + item.id;
+    const words = name.split(/\s+/).filter(Boolean);
+    let key = '';
+    if (words.length && /^[A-Z0-9]{2,5}$/.test(words[0])) {
+        key = words[0];
+    } else {
+        key = words.map(w => w[0]).join('').toUpperCase().slice(0, 3) || 'ITEM';
+    }
+    return key + '-' + item.id;
+},
+// Handoff 18 quality flags — the list's Ready column and quality filters.
+// Overdue = end_date in the past and the item is not Done (Gantt dates).
+isOverdue(item) {
+    if (!item || item.status === 'Done' || !item.end_date) return false;
+    return new Date(item.end_date + 'T23:59:59') < new Date();
+},
+itemQualityFlags(item) {
+    const flags = [];
+    if (this.isOverdue(item)) flags.push('Overdue');
+    if (!item.kpi_id) flags.push('Not linked to a KPI');
+    if (!item.acceptance_criteria) flags.push('No acceptance criteria');
+    // Requirement checks (requirement not ready / not validated / criteria
+    // not validated) arrive with the Phase 5 requirement fields.
+    return flags;
+},
+itemMatchesQuality(item) {
+    const f = this.backlogQualityFilter;
+    if (!f) return true;
+    if (f === 'Overdue') return this.isOverdue(item);
+    if (f === 'No KPI') return !item.kpi_id;
+    if (f === 'No criteria') return !item.acceptance_criteria;
+    return true;
+},
+// Handoff 18 'Shipped in v0.9.0' badge — the item's target release has
+// shipped (release lifecycle terminal state: Released).
+shippedRelease(item) {
+    if (!item || !item.target_release) return '';
+    const rel = (this.projectReleases || []).find(r =>
+        (r.version || r.name) === item.target_release && r.status === 'Released');
+    return rel ? (rel.version || rel.name) : '';
+},
+// Handoff 18: the keyboard cursor's item id (row highlight without
+// recomputing the flat list per row).
+get backlogCursorId() {
+    const list = this.backlogFlatList();
+    if (this.backlogCursor < 0 || this.backlogCursor >= list.length) return null;
+    return list[this.backlogCursor] ? list[this.backlogCursor].id : null;
+},
+// Visible rows in display order — epic view = each group's epic + features;
+// grouped view = each group's items; flat view = the pool.
+backlogFlatList() {
+    if (this.backlogView !== 'list') return [];
+    if (this.boardGroupBy === 'flat') return this.backlogFlatItems;
+    if (this.boardGroupBy && this.boardGroupBy !== 'epic') {
+        return this.backlogGrouped.flatMap(g => g.items);
+    }
+    return this.backlogByEpic.flatMap(g => [g.epicItem, ...g.items].filter(Boolean));
+},
+backlogMoveCursor(dir) {
+    const list = this.backlogFlatList();
+    if (!list.length) return;
+    if (this.backlogCursor < 0) this.backlogCursor = dir > 0 ? 0 : list.length - 1;
+    else this.backlogCursor = Math.min(list.length - 1, Math.max(0, this.backlogCursor + dir));
+    this.$nextTick(() => {
+        const rows = document.querySelectorAll('[data-backlog-row]');
+        const row = rows[Math.min(this.backlogCursor, rows.length - 1)];
+        if (row) row.scrollIntoView({ block: 'nearest' });
+    });
+},
+backlogToggleSelect(id) {
+    const i = this.backlogSelected.indexOf(id);
+    if (i >= 0) this.backlogSelected.splice(i, 1);
+    else this.backlogSelected.push(id);
+},
+// Handoff 18 bulk bar: advance phase / assign / delete on the selection.
+async bulkAdvancePhase() {
+    const targets = this.backlogItems.filter(i => this.backlogSelected.includes(i.id) && this.canAdvanceItem(i.current_phase));
+    for (const t of targets) {
+        try { await this.advanceBacklogItem(t.id); } catch (e) { /* keep going */ }
+    }
+    this.backlogSelected = [];
+},
+async bulkAssign() {
+    if (!this.bulkAssignee) return;
+    const targets = this.backlogItems.filter(i => this.backlogSelected.includes(i.id));
+    for (const t of targets) {
+        try {
+            await this.api('PATCH', `/backlog/${t.id}`, { assigned_to: this.bulkAssignee === 'unassigned' ? null : this.bulkAssignee });
+        } catch (e) { /* keep going */ }
+    }
+    this.bulkAssignee = '';
+    this.backlogSelected = [];
+    if (this.selectedProject) await this.loadBacklog(this.selectedProject.id);
+    this.showToast('Selection updated', 'success');
+},
+async bulkDelete() {
+    const targets = this.backlogItems.filter(i => this.backlogSelected.includes(i.id));
+    for (const t of targets) {
+        try { await this.deleteBacklogItem(t.id); } catch (e) { /* keep going */ }
+    }
+    this.backlogSelected = [];
 },
 get visibleBacklogCount() {
-    // Items visible in the grouped list: each group's features + its epic item
+    // Handoff 18 meta line: 'Showing N of N' — counts follow the active view.
+    if (this.backlogView === 'list' && this.boardGroupBy === 'flat') return this.backlogFlatItems.length;
+    if (this.backlogView === 'list' && this.boardGroupBy && this.boardGroupBy !== 'epic') {
+        return this.backlogGrouped.reduce((n, g) => n + g.items.length, 0);
+    }
     return this.backlogByEpic.reduce((n, g) => n + g.items.length + (g.epicItem ? 1 : 0), 0);
 },
-get backlogByEpic() {
+// One shared filter chain — the pool every Work view reads (epic groups,
+// group-by, flat table, board). Quality flags + the handoff 18 filter bar.
+get backlogFlatItems() {
     let items = this.phaseFilter ? this.filteredBacklogItems : this.backlogItems;
-    // Handoff 18 filter bar: Any type / Any status / Anyone
     if (this.backlogTypeFilter) items = items.filter(i => (i.item_type || '') === this.backlogTypeFilter);
     if (this.backlogStatusFilter) items = items.filter(i => (i.status || '') === this.backlogStatusFilter);
     if (this.backlogOwnerFilter) items = items.filter(i => String(i.assigned_to || '') === this.backlogOwnerFilter);
-    // Apply search filter
+    if (this.backlogQualityFilter) items = items.filter(i => this.itemMatchesQuality(i));
     if (this.backlogSearch && this.backlogSearch.trim()) {
         const q = this.backlogSearch.trim().toLowerCase();
         items = items.filter(i =>
@@ -330,6 +430,10 @@ get backlogByEpic() {
             (i.item_type || '').toLowerCase().includes(q)
         );
     }
+    return items;
+},
+get backlogByEpic() {
+    let items = this.backlogFlatItems;
     const epicItems = items.filter(i => i.item_type === 'Epic');
     const featureItems = items.filter(i => i.item_type !== 'Epic');
     const groups = {};
@@ -698,20 +802,17 @@ buildBacklogBoard() {
     // The pool honors the SAME phase-filter rail and search box the list uses —
     // before this the chips and search were dead controls on the board (they
     // never reached buildBacklogBoard). GitHub-parity filter behavior.
-    let pool = (this.backlogItems || []).filter(i => i.item_type !== 'Epic');
+    let pool = this.backlogFlatItems.filter(i => i.item_type !== 'Epic');
     if (this.phaseFilter && this.phaseFilter.length) {
         pool = pool.filter(i => this.phaseFilter.includes(i.current_phase));
     }
-    if (this.backlogSearch && this.backlogSearch.trim()) {
-        const q = this.backlogSearch.trim().toLowerCase();
-        pool = pool.filter(i =>
-            (i.title || '').toLowerCase().includes(q) ||
-            (i.description || '').toLowerCase().includes(q) ||
-            (i.epic || '').toLowerCase().includes(q) ||
-            (i.acceptance_criteria || '').toLowerCase().includes(q) ||
-            (i.primary_actor || '').toLowerCase().includes(q) ||
-            (i.item_type || '').toLowerCase().includes(q)
-        );
+    // Handoff 20: Mine toggle + release filter pills on the board.
+    if (this.boardMineOnly && this.currentUser) {
+        const mine = pool.filter(i => !i.assigned_to || String(i.assigned_to) === String(this.currentUser.id));
+        if (mine.length) pool = mine;
+    }
+    if (this.boardReleaseFilter) {
+        pool = pool.filter(i => (i.target_release || '') === this.boardReleaseFilter);
     }
     const lanePhases = rail
         ? rail.phases.filter(p => !p.is_release_stage).map(p => p.name)

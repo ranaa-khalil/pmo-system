@@ -429,14 +429,18 @@ def test_cockpit_uses_the_house_palette_only():
 def test_board_honors_the_filter_rail_and_search():
     """P0 (board gap fix): the phase chips and search drive the BOARD too —
     before this they were dead controls there (buildBacklogBoard read raw
-    backlogItems). GitHub-parity filter behavior."""
+    backlogItems). Phase 4 Batch 1 moved the shared chain into
+    backlogFlatItems; buildBacklogBoard reads that pool, so the pin
+    follows it (the axes live in the pool getter now)."""
     js = _read(BACKLOG_JS)
     board = _fn_body(js, "buildBacklogBoard")
     assert "this.phaseFilter" in board, "the board must apply the phase filter rail"
-    assert "this.backlogSearch" in board, "the board must apply the search box"
-    # the same search axes as the list view (backlogGrouped)
+    assert "backlogFlatItems" in board, "the board must read the shared filter pool"
+    pool = _fn_body(js, "get backlogFlatItems")
+    assert "this.backlogSearch" in pool, "the shared pool must apply the search box"
+    # the same search axes as the list view (the shared pool)
     for axis in ("title", "description", "epic", "acceptance_criteria"):
-        assert axis in board, f"search axis {axis} missing from the board pool"
+        assert axis in pool, f"search axis {axis} missing from the shared pool"
     # and the columns re-lane LIVE when the filters change (x-effect on the board)
     html = _read(PROJECT_DETAIL)
     assert 'x-effect="buildBacklogBoard()"' in html, \

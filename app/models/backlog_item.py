@@ -80,6 +80,9 @@ class BacklogItem(Base):
     # Sub-issues (GitHub Boards parity): self-referencing parent, one level
     # only — a sub-item may never itself have a parent (guarded in the router).
     parent_item_id = Column(Integer, ForeignKey("backlog_items.id", ondelete="CASCADE"), nullable=True, index=True)
+    # Phase 4 Revision A: where the item came from — Internal | Client request
+    # | Copilot. The Work · List rows show a '· client request' source note.
+    source = Column(String(20), nullable=False, default="Internal", server_default="Internal")
     # Gantt scheduling: planned window for this item (drag on the item Gantt)
     start_date = Column(Date, nullable=True)
     end_date = Column(Date, nullable=True)

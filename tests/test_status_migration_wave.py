@@ -42,8 +42,8 @@ from app.schemas.project import ProjectHealth, ProjectStatus
 REPO_ROOT = Path(__file__).resolve().parent.parent
 ALEMBIC_INI = REPO_ROOT / "alembic.ini"
 
-NEW_HEAD = "f7a3e9c1d5b8"          # tenant-RLS isolation revision (this wave)
-CHAIN_PARENT = "c1d5e9f3a7b2"      # migration-convergence wave (itself from b8d2f4a6c1e3)
+NEW_HEAD = "a1b3c5d7e9f1"          # Phase 4 Revision A (source + direction) — chained after the tenant-RLS revision
+CHAIN_PARENT = "f7a3e9c1d5b8"      # tenant-RLS isolation revision (itself from the migration-convergence wave)
 
 # The three self-ref FKs the live DB lacked (model declarations).
 SELF_REF_FKS = {
@@ -252,7 +252,8 @@ class TestMigrateFrozen:
 
 class TestMigrationConvergenceRevision:
     """c1d5e9f3a7b2 reconciles the recorded drift; f7a3e9c1d5b8 (tenant-RLS
-    isolation) is the current single head chained on top of it."""
+    isolation) chained on top of it; a1b3c5d7e9f1 (Phase 4 Revision A) is
+    the current single head chained on top of that."""
 
     def test_single_head_chained_from_the_governance_wave(self):
         cfg = _alembic_config("sqlite://")  # offline — script tree only

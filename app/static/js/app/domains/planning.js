@@ -659,8 +659,8 @@ projectTab: 'cockpit',
     // keeps only the cockpit's needs — the other tabs load lazily on first show.
     projectTabLoaders: {
         cockpit: ['coverage', 'today', 'activity'],
-        kpis: ['kpis', 'traceability'],
-        roadmap: ['roadmaps'],
+        kpis: ['kpis', 'traceability', 'personas'],
+        roadmap: ['roadmaps', 'traceability'],
         backlog: ['backlogRail'],
         docs: ['releases', 'vision'],
         risks: ['risks'],
@@ -1445,6 +1445,111 @@ setProjectGroup(group) {
     const members = this.projectGroupMembers(group).map(m => m.tab);
     const tab = members.includes(this.projectTab) ? this.projectTab : (this.projectGroupDefaults[group] || 'cockpit');
     this.setProjectTab(tab);
+},
+// Strategy tab (handoff 16): the chain, Vision chips, objectives and gaps —
+// all computed from the traceability payload (one fetch, no new endpoints).
+get strategyObjectives() {
+    const so = this.traceability?.vision?.strategic_objectives || '';
+    return so.split('\n').map(l => l.trim()).filter(Boolean);
+},
+strategyObjectiveMatches(kpi, objective) {
+    if (!kpi || !kpi.vision_objective || !objective) return false;
+    const vo = kpi.vision_objective.toLowerCase().trim();
+    const obj = objective.toLowerCase().trim();
+    return vo && (obj.startsWith(vo.slice(0, 30)) || vo.startsWith(obj.slice(0, 30)));
+},
+get strategyObjectiveRows() {
+    const kpis = this.traceability?.kpis || [];
+    const rows = [];
+    const used = new Set();
+    for (const obj of this.strategyObjectives) {
+        const mine = kpis.filter(k => !used.has(k.id) && this.strategyObjectiveMatches(k, obj));
+        mine.forEach(k => used.add(k.id));
+        rows.push({ objective: obj, kpis: mine, measured: mine.length > 0 });
+    }
+    for (const k of kpis) {
+        if (!used.has(k.id)) rows.push({ objective: k.vision_objective || 'Unassigned', kpis: [k], measured: true });
+    }
+    return rows;
+},
+get strategyMeasuredObjectives() {
+    // Only the real objective lines count — rows created for KPIs whose
+    // vision_objective matches no line are not objectives.
+    const objs = this.strategyObjectives;
+    return this.strategyObjectiveRows.filter(r => r.measured && objs.includes(r.objective)).length;
+},
+get strategyItemsTraced() {
+    const tr = this.traceability;
+    if (!tr) return { pct: 0, linked: 0, total: 0, toLink: 0 };
+    const total = (tr.backlog_items || []).length;
+    const toLink = (tr.unlinked_backlog || []).length;
+    const linked = Math.max(0, total - toLink);
+    return { pct: total ? Math.round((linked / total) * 100) : 0, linked, total, toLink };
+},
+get strategyKpisOnTarget() {
+    const kpis = this.traceability?.kpis || [];
+    let on = 0;
+    for (const k of kpis) {
+        const t = parseFloat(k.target_value), c = parseFloat(k.current_value);
+        if (isNaN(t) || isNaN(c)) continue;
+        if (k.direction === 'lower' ? c <= t : c >= t) on++;
+    }
+    return { on, total: kpis.length };
+},
+get strategyChain() {
+    const tr = this.traceability;
+    if (!tr) return [];
+    const objectives = this.strategyObjectives;
+    const measured = this.strategyMeasuredObjectives;
+    const milestones = (tr.roadmaps || []).flatMap(r => r.milestones || []);
+    const releases = tr.releases || [];
+    return [
+        { label: 'Vision', count: tr.vision ? 1 : 0, note: tr.vision ? 'All linked' : 'Not set', ok: !!tr.vision },
+        { label: 'Objectives', count: objectives.length, note: (objectives.length - measured) + ' without a KPI', ok: objectives.length === measured },
+        { label: 'KPIs', count: (tr.kpis || []).length, note: 'All linked', ok: true },
+        { label: 'Milestones', count: milestones.length, note: 'All linked', ok: true },
+        { label: 'Releases', count: releases.length, note: (tr.unlinked_releases || []).length + ' without a milestone', ok: !(tr.unlinked_releases || []).length },
+        { label: 'Items', count: (tr.backlog_items || []).length, note: (tr.unlinked_backlog || []).length + ' not traced', ok: !(tr.unlinked_backlog || []).length },
+    ];
+},
+get strategyGaps() {
+    const tr = this.traceability;
+    if (!tr) return [];
+    const gaps = [];
+    if ((tr.unlinked_backlog || []).length) {
+        gaps.push({ label: 'Items not linked to a KPI', count: tr.unlinked_backlog.length, items: tr.unlinked_backlog.map(i => i.title) });
+    }
+    const noCriteria = (tr.backlog_items || []).filter(i => !i.has_criteria);
+    if (noCriteria.length) {
+        gaps.push({ label: 'Items without acceptance criteria', count: noCriteria.length, items: noCriteria.map(i => i.title) });
+    }
+    if ((tr.unlinked_releases || []).length) {
+        gaps.push({ label: 'Releases without a milestone', count: tr.unlinked_releases.length, items: (tr.unlinked_releases || []).map(r => 'v' + r.version) });
+    }
+    return gaps;
+},
+// Roadmap tab (handoff 17): Done = Completed; past its date and not
+// Completed = Missed — the rule line's derivation, one place.
+milestoneDisplayStatus(ms) {
+    if (!ms) return 'On track';
+    if (ms.status === 'Completed') return 'Done';
+    if (ms.target_date && new Date(ms.target_date + 'T23:59:59') < new Date()) return 'Missed';
+    return 'On track';
+},
+milestoneRelative(ms) {
+    if (!ms || !ms.target_date) return '';
+    const days = Math.round((new Date(ms.target_date + 'T23:59:59') - new Date()) / 86400000);
+    if (days === 0) return 'today';
+    return days < 0 ? Math.abs(days) + ' days ago' : 'in ' + days + ' days';
+},
+milestoneDateLabel(ms) {
+    if (!ms || !ms.target_date) return 'TBD';
+    return new Date(ms.target_date + 'T00:00:00').toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' });
+},
+addKpiForObjective(objective) {
+    this.kpiForm.vision_objective = objective || '';
+    this.showKpiForm = true;
+    this.$nextTick(() => { try { this.$refs.kpiNameInput && this.$refs.kpiNameInput.focus(); } catch (e) {} });
 },
 get projectLead() {
     const team = this.selectedProject?.team || [];

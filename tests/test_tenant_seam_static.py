@@ -121,7 +121,7 @@ COLD_FILES = [
 # time_entries.py are absent: every fragment they carried is an excluded shape.
 COLD_SEAM_SITES = {
     "app/routers/tenant.py": 34,
-    "app/routers/planning.py": 36,
+    "app/routers/planning.py": 37,
     "app/routers/infrastructure.py": 28,
     "app/routers/github_sync.py": 15,
     "app/routers/forms.py": 14,  # +1: the form_signoff link routes its gate-role read through the seam

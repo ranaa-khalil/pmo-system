@@ -329,7 +329,14 @@ def get_traceability_matrix(
             "backlog_items": [{"id": i.id, "title": i.title, "phase": i.current_phase, "status": i.status} for i in linked_items],
         })
 
-    # Roadmaps + Milestones
+    # Roadmaps + Milestones (each milestone carries its releases — the
+    # Roadmap list's "releases vX.Y (Phase)" line and the chain card's
+    # releases-without-milestone gap read from here)
+    releases_all = tenant_scoped(db, Release, tid).filter(Release.project_id == project_id).all()
+    milestone_releases = {}
+    for rel in releases_all:
+        if rel.milestone_id:
+            milestone_releases.setdefault(rel.milestone_id, []).append(rel)
     roadmaps = tenant_scoped(db, Roadmap, tid).filter(Roadmap.project_id == project_id).all()
     roadmap_data = []
     for rm in roadmaps:
@@ -337,7 +344,15 @@ def get_traceability_matrix(
         roadmap_data.append({
             "id": rm.id,
             "title": rm.title,
-            "milestones": [{"id": m.id, "title": m.title, "target_date": str(m.target_date) if m.target_date else None, "status": m.status} for m in milestones],
+            "milestones": [{
+                "id": m.id, "title": m.title,
+                "target_date": str(m.target_date) if m.target_date else None,
+                "status": m.status,
+                "releases": [{
+                    "id": rel.id, "version": rel.version, "name": rel.name,
+                    "status": rel.status,
+                } for rel in milestone_releases.get(m.id, [])],
+            } for m in milestones],
         })
 
     # Releases (with linked backlog items)
@@ -359,14 +374,22 @@ def get_traceability_matrix(
 
     # All backlog items
     backlog_items = tenant_scoped(db, BacklogItem, tid).filter(BacklogItem.project_id == project_id).all()
-    backlog_data = [{"id": i.id, "title": i.title, "phase": i.current_phase, "status": i.status, "priority": i.priority, "item_type": i.item_type} for i in backlog_items]
+    backlog_data = [{"id": i.id, "title": i.title, "phase": i.current_phase, "status": i.status, "priority": i.priority, "item_type": i.item_type, "has_criteria": bool(i.acceptance_criteria)} for i in backlog_items]
 
+    unlinked_backlog = [
+        {"id": i.id, "title": i.title} for i in backlog_items if not i.kpi_id
+    ]
+    unlinked_releases = [
+        {"id": rel.id, "version": rel.version} for rel in releases_all if not rel.milestone_id
+    ]
     return {
         "vision": vision_data,
         "kpis": kpi_data,
         "roadmaps": roadmap_data,
         "releases": release_data,
         "backlog_items": backlog_data,
+        "unlinked_backlog": unlinked_backlog,
+        "unlinked_releases": unlinked_releases,
     }
 
 

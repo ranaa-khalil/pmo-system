@@ -315,6 +315,149 @@
                             </div>
                         </div>
                     </div>
+                    <!-- Strategy (handoff 16): Vision, the chain, objectives
+                         and KPIs, gaps, personas — computed from the
+                         traceability payload; the KPI CRUD stays below. -->
+                    <!-- Vision card -->
+                    <div class="rounded-2xl border border-line bg-white p-4">
+                        <h4 class="text-[13px] font-bold text-text">Vision</h4>
+                        <p class="text-[11px] text-muted mt-0.5">Why this project exists</p>
+                        <p class="text-[12px] text-text mt-2 leading-relaxed" x-text="traceability?.vision?.statement || 'No vision set yet — add one to anchor the chain.'"></p>
+                        <div class="grid grid-cols-3 gap-2 mt-3">
+                            <div class="rounded-xl bg-callout border border-line px-3 py-2.5">
+                                <div class="text-[16px] font-bold text-text tabular-nums" x-text="strategyItemsTraced.pct + '%'"></div>
+                                <div class="text-[10px] text-muted mt-0.5">Items traced to a KPI</div>
+                                <div class="text-[10px] text-faint mt-0.5" x-text="strategyItemsTraced.linked + ' of ' + strategyItemsTraced.total + ' · ' + strategyItemsTraced.toLink + ' to link →'"></div>
+                            </div>
+                            <div class="rounded-xl bg-callout border border-line px-3 py-2.5">
+                                <div class="text-[16px] font-bold text-text tabular-nums" x-text="strategyKpisOnTarget.on + ' / ' + strategyKpisOnTarget.total"></div>
+                                <div class="text-[10px] text-muted mt-0.5">KPIs on target</div>
+                            </div>
+                            <div class="rounded-xl bg-callout border border-line px-3 py-2.5">
+                                <div class="text-[16px] font-bold text-text tabular-nums" x-text="strategyObjectives.length ? Math.round((strategyMeasuredObjectives / strategyObjectives.length) * 100) + '%' : '—'"></div>
+                                <div class="text-[10px] text-muted mt-0.5">Objectives measured</div>
+                                <div class="text-[10px] text-faint mt-0.5" x-text="strategyMeasuredObjectives + ' of ' + strategyObjectives.length + ' have a KPI'"></div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- The chain card -->
+                    <div class="rounded-2xl border border-line bg-white p-4">
+                        <h4 class="text-[13px] font-bold text-text">The chain</h4>
+                        <p class="text-[11px] text-muted mt-0.5">How work traces back to why it exists</p>
+                        <p class="text-[10px] text-faint mt-1 leading-relaxed">Vision → objectives → KPIs → milestones → releases → items. Every link should connect, so all work traces back to why it exists.</p>
+                        <div class="grid grid-cols-6 gap-1.5 mt-3">
+                            <template x-for="node in strategyChain" :key="'chain-' + node.label">
+                                <div class="rounded-xl border px-2 py-2 text-center" :class="node.ok ? 'border-line bg-callout' : 'border-line bg-tone-yellow-bg'">
+                                    <div class="text-[14px] font-bold text-text tabular-nums" x-text="node.count"></div>
+                                    <div class="text-[10px] font-medium text-text mt-0.5 truncate" x-text="node.label"></div>
+                                    <div class="text-[9px] mt-0.5 leading-tight" :class="node.ok ? 'text-tone-green' : 'text-tone-yellow'" x-text="node.note"></div>
+                                </div>
+                            </template>
+                        </div>
+                    </div>
+
+                    <!-- Objectives and KPIs card -->
+                    <div class="rounded-2xl border border-line bg-white p-4">
+                        <h4 class="text-[13px] font-bold text-text">Objectives and KPIs</h4>
+                        <p class="text-[11px] text-muted mt-0.5">Open an objective to see the KPIs and the work moving them</p>
+                        <div class="space-y-2 mt-3">
+                            <template x-for="(row, ri) in strategyObjectiveRows" :key="'obj-' + ri">
+                                <div class="rounded-xl bg-callout border border-line px-3 py-2.5">
+                                    <div class="flex items-center justify-between gap-2">
+                                        <div class="min-w-0 flex-1">
+                                            <div class="flex items-center gap-1.5 flex-wrap">
+                                                <span class="text-[9px] font-bold px-1.5 py-0.5 rounded" :class="row.measured ? 'bg-tone-blue-bg text-tone-blue' : 'bg-tone-yellow-bg text-tone-yellow'" x-text="row.measured ? ('KPI ' + row.kpis.length) : 'Not measured'"></span>
+                                                <span class="text-[12px] font-medium text-text truncate" x-text="row.objective"></span>
+                                            </div>
+                                        </div>
+                                        <button @click="addKpiForObjective(row.objective)" class="text-[10px] font-medium text-brand-600 border border-line px-2 py-1 rounded-lg hover:bg-white transition-all whitespace-nowrap flex-shrink-0" x-text="row.measured ? '+ Add a KPI' : '+ Add'"></button>
+                                    </div>
+                                    <template x-if="row.kpis.length > 0">
+                                        <div class="mt-2 space-y-1.5">
+                                            <template x-for="kpi in row.kpis" :key="'objkpi-' + kpi.id">
+                                                <div class="rounded-lg bg-white border border-line px-2.5 py-2">
+                                                    <div class="flex items-center justify-between gap-2">
+                                                        <div class="min-w-0 flex-1">
+                                                            <div class="text-[11px] font-medium text-text truncate" x-text="kpi.name"></div>
+                                                            <div class="text-[10px] text-faint mt-0.5" x-text="kpiDisplayValue(kpi, 'target_value') + (kpi.direction === 'lower' ? ' ↓' : ' ↑')"></div>
+                                                        </div>
+                                                        <div class="text-right flex-shrink-0">
+                                                            <div class="text-[11px] font-semibold text-text tabular-nums" x-text="kpiProgress(kpi) + '% of target'"></div>
+                                                            <div class="w-16 h-1 bg-callout rounded-full mt-1 overflow-hidden ml-auto">
+                                                                <div class="h-full rounded-full transition-all duration-500" :class="kpiProgress(kpi) >= 80 ? 'bg-fill-green' : kpiProgress(kpi) >= 50 ? 'bg-fill-orange' : 'bg-fill-red'" :style="'width: ' + kpiProgress(kpi) + '%'"></div>
+                                                            </div>
+                                                        </div>
+                                                    </div>
+                                                    <template x-if="kpi.backlog_items.length > 0">
+                                                        <div class="mt-1.5 pt-1.5 border-t border-line">
+                                                            <div class="text-[10px] text-faint" x-text="'Moved by ' + kpi.backlog_items.length + ' item(s):'"></div>
+                                                            <div class="flex items-center flex-wrap gap-1 mt-1">
+                                                                <template x-for="bi in kpi.backlog_items.slice(0, 3)" :key="'bi-' + bi.id">
+                                                                    <span class="text-[10px] text-muted px-1.5 py-0.5 rounded-md bg-callout truncate max-w-[180px]" x-text="itemCode({id: bi.id, title: bi.title})"></span>
+                                                                </template>
+                                                                <span class="text-[10px] text-faint" x-show="kpi.backlog_items.length > 3" x-text="'+ ' + (kpi.backlog_items.length - 3) + ' more'"></span>
+                                                            </div>
+                                                        </div>
+                                                    </template>
+                                                </div>
+                                            </template>
+                                        </div>
+                                    </template>
+                                </div>
+                            </template>
+                            <template x-if="strategyObjectiveRows.length === 0">
+                                <div class="text-[11px] text-faint py-3 text-center">No objectives yet — add strategic objectives to the vision to build the chain.</div>
+                            </template>
+                        </div>
+                    </div>
+
+                    <!-- Gaps card -->
+                    <div class="rounded-2xl border border-line bg-white p-4">
+                        <h4 class="text-[13px] font-bold text-text">Gaps</h4>
+                        <p class="text-[11px] text-muted mt-0.5">Fix these to close the chain</p>
+                        <div class="space-y-2 mt-3">
+                            <template x-for="gap in strategyGaps" :key="'gap-' + gap.label">
+                                <div class="rounded-xl bg-callout border border-line px-3 py-2.5">
+                                    <div class="text-[11px] font-medium text-text" x-text="gap.label"></div>
+                                    <div class="flex items-center gap-1.5 mt-1.5 flex-wrap">
+                                        <span class="text-[10px] font-bold px-1.5 py-0.5 rounded-md bg-tone-yellow-bg text-tone-yellow tabular-nums" x-text="gap.count"></span>
+                                        <template x-for="(t, ti) in gap.items.slice(0, 4)" :key="'gi-' + ti">
+                                            <span class="text-[10px] text-muted px-1.5 py-0.5 rounded-md bg-white border border-line truncate max-w-[220px]" x-text="t"></span>
+                                        </template>
+                                        <span class="text-[10px] text-faint" x-show="gap.items.length > 4" x-text="'+ ' + (gap.items.length - 4) + ' more'"></span>
+                                    </div>
+                                </div>
+                            </template>
+                            <template x-if="strategyGaps.length === 0">
+                                <div class="text-[11px] text-tone-green py-2 text-center">No gaps — every link connects.</div>
+                            </template>
+                        </div>
+                    </div>
+
+                    <!-- Personas card (moved from Env & Personas per MIGRATION-MAP) -->
+                    <div class="rounded-2xl border border-line bg-white p-4">
+                        <h4 class="text-[13px] font-bold text-text">Personas</h4>
+                        <p class="text-[11px] text-muted mt-0.5">Who the work is for</p>
+                        <div class="grid grid-cols-2 gap-2 mt-3">
+                            <template x-for="persona in (personas || [])" :key="'persona-' + persona.id">
+                                <div class="rounded-xl bg-callout border border-line px-3 py-2.5">
+                                    <div class="text-[12px] font-medium text-text" x-text="persona.name"></div>
+                                    <div class="text-[10px] text-faint mt-0.5" x-text="persona.role"></div>
+                                    <template x-if="persona.goals">
+                                        <div class="text-[10px] text-muted mt-1.5 leading-relaxed" x-text="'Wants: ' + persona.goals"></div>
+                                    </template>
+                                    <template x-if="persona.pain_points">
+                                        <div class="text-[10px] text-muted mt-1 leading-relaxed" x-text="'Struggles with: ' + persona.pain_points"></div>
+                                    </template>
+                                </div>
+                            </template>
+                            <template x-if="!(personas || []).length">
+                                <div class="col-span-2 text-[11px] text-faint py-3 text-center">No personas yet.</div>
+                            </template>
+                        </div>
+                    </div>
+
                     <!-- KPI form toggle button -->
                     <div class="flex justify-end mb-3">
                         <button @click="showKpiForm = !showKpiForm" class="inline-flex items-center gap-1.5 text-[13px] font-medium text-white btn-primary px-4 py-2.5 rounded-xl transition-all"
@@ -326,7 +469,7 @@
                         <div class="grid grid-cols-2 gap-3 mb-3">
                             <div>
                                 <label class="block text-[11px] font-medium text-muted mb-1.5">KPI Name</label>
-                                <input x-model="kpiForm.name" class="input-premium text-[13px] px-3 py-2 w-full" placeholder="KPI name">
+                                <input x-ref="kpiNameInput" x-model="kpiForm.name" class="input-premium text-[13px] px-3 py-2 w-full" placeholder="KPI name">
                             </div>
                             <div>
                                 <label class="block text-[11px] font-medium text-muted mb-1.5">Category</label>
@@ -574,6 +717,42 @@
 
     <!-- Roadmap tab -->
     <div x-show="projectTab==='roadmap'" class="max-w-5xl space-y-5">
+
+        <!-- Milestones (handoff 17): the flat list — Done / Missed / On track,
+             date + relative, releases per milestone. A milestone past its
+             date shows as Missed until you tick it done. -->
+        <template x-if="roadmaps.length > 0">
+            <div class="rounded-2xl border border-line bg-white p-4">
+                <div class="flex items-center justify-between mb-1">
+                    <h4 class="text-[13px] font-bold text-text">Milestones</h4>
+                    <div class="flex items-center gap-1.5">
+                        <input x-model="milestoneForm.title" placeholder="New milestone" class="input-premium text-[11px] rounded-[10px] px-2.5 py-1.5 w-[150px]">
+                        <input x-model="milestoneForm.target_date" type="date" class="input-premium text-[11px] rounded-[10px] px-2.5 py-1.5 w-[130px]">
+                        <button @click="milestoneForm.title && saveMilestone((roadmaps[0] || {}).id)" class="text-[11px] font-medium text-brand-600 border border-line px-2.5 py-1 rounded-lg hover:bg-callout transition-all">Add</button>
+                    </div>
+                </div>
+                <p class="text-[10px] text-faint mt-0.5 mb-2.5">A milestone past its date shows as Missed until you tick it done.</p>
+                <div class="space-y-1.5">
+                    <template x-for="ms in (traceability?.roadmaps || []).flatMap(rm => rm.milestones || [])" :key="'msflat-' + ms.id">
+                        <div class="flex items-center gap-3 px-3 py-2.5 rounded-xl bg-callout border border-line">
+                            <span class="text-[9px] font-bold px-2 py-0.5 rounded-md whitespace-nowrap flex-shrink-0"
+                                  :class="{'bg-tone-green-bg text-tone-green': milestoneDisplayStatus(ms) === 'Done', 'bg-tone-red-bg text-tone-red': milestoneDisplayStatus(ms) === 'Missed', 'bg-tone-blue-bg text-tone-blue': milestoneDisplayStatus(ms) === 'On track'}"
+                                  x-text="milestoneDisplayStatus(ms)"></span>
+                            <div class="flex-1 min-w-0">
+                                <div class="text-[12px] font-medium text-text truncate" x-text="ms.title"></div>
+                                <div class="flex items-center flex-wrap gap-1.5 mt-0.5 text-[10px] text-faint">
+                                    <span x-text="milestoneDateLabel(ms) + (milestoneRelative(ms) ? ' · ' + milestoneRelative(ms) : '')"></span>
+                                    <template x-for="rel in (ms.releases || [])" :key="'msrel-' + rel.id">
+                                        <span class="text-muted" x-text="'· releases v' + rel.version + ' (' + rel.status + ')'"></span>
+                                    </template>
+                                </div>
+                            </div>
+                            <button @click.stop="viewMilestone(ms.id)" class="text-[10px] text-faint hover:text-brand-600 flex-shrink-0">View</button>
+                        </div>
+                    </template>
+                </div>
+            </div>
+        </template>
 
         <!-- Gantt timeline -->
         <template x-if="roadmaps.length > 0">

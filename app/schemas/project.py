@@ -36,6 +36,7 @@ class ProjectCreate(ProjectBase):
 
 class ProjectUpdate(BaseModel):
     name: str | None = None
+    client_id: int | None = None
     description: str | None = None
     status: ProjectStatus | None = None
     health: ProjectHealth | None = None

@@ -3876,7 +3876,139 @@
         <div x-show="!(projectStakeholders || []).length" class="rounded-lg border border-dashed border-line p-5 text-[12px] text-muted">No external stakeholders on this project yet.</div>
     </div>
 
-    <!-- Risk detail modal (view + inline edit in the same panel) -->
+    <!-- ============ SETUP TAB (handoff 29): Details + GitHub + Environments ============ -->
+    <div x-show="projectTab==='setup'" class="max-w-4xl space-y-5" x-init="initSetupForm(); $watch('selectedProject', () => initSetupForm())">
+        <!-- Details -->
+        <section class="surface rounded-xl border border-line p-5">
+            <h3 class="text-[16px] font-bold text-text">Details</h3>
+            <div class="grid grid-cols-2 gap-4 mt-4">
+                <label class="block">
+                    <span class="block text-[11px] font-medium uppercase tracking-wide text-faint mb-1.5">Name</span>
+                    <input type="text" x-model="setupForm.name" class="h-8 w-full rounded-md border border-line bg-bg px-2.5 text-sm text-text placeholder:text-faint hover:border-faint focus:border-accent focus:outline-none">
+                </label>
+                <label class="block">
+                    <span class="block text-[11px] font-medium uppercase tracking-wide text-faint mb-1.5">Status</span>
+                    <select x-model="setupForm.status" class="h-8 w-full rounded-md border border-line bg-bg px-2.5 text-sm text-text cursor-pointer pr-7 hover:border-faint focus:border-accent focus:outline-none">
+                        <option value="Active">Active</option>
+                        <option value="On hold">On hold</option>
+                        <option value="Completed">Completed</option>
+                    </select>
+                </label>
+                <label class="block">
+                    <span class="block text-[11px] font-medium uppercase tracking-wide text-faint mb-1.5">Client</span>
+                    <select x-model.number="setupForm.client_id" class="h-8 w-full rounded-md border border-line bg-bg px-2.5 text-sm text-text cursor-pointer pr-7 hover:border-faint focus:border-accent focus:outline-none">
+                        <template x-for="c in (clients || [])" :key="c.id">
+                            <option :value="c.id" x-text="c.name" :selected="setupForm.client_id === c.id"></option>
+                        </template>
+                    </select>
+                </label>
+                <label class="block">
+                    <span class="block text-[11px] font-medium uppercase tracking-wide text-faint mb-1.5">Lead</span>
+                    <select x-model.number="setupLead" class="h-8 w-full rounded-md border border-line bg-bg px-2.5 text-sm text-text cursor-pointer pr-7 hover:border-faint focus:border-accent focus:outline-none">
+                        <option :value="null">Nobody</option>
+                        <template x-for="u in (users || [])" :key="u.id">
+                            <option :value="u.id" x-text="u.name" :selected="setupLead === u.id"></option>
+                        </template>
+                    </select>
+                </label>
+                <label class="block col-span-2">
+                    <span class="block text-[11px] font-medium uppercase tracking-wide text-faint mb-1.5">Description</span>
+                    <textarea x-model="setupForm.description" class="h-auto min-h-[76px] w-full rounded-md border border-line bg-bg px-2.5 py-2 text-sm leading-relaxed text-text placeholder:text-faint hover:border-faint focus:border-accent focus:outline-none"></textarea>
+                </label>
+            </div>
+            <div class="mt-4 flex items-center gap-2">
+                <button @click="saveSetupDetails()" :disabled="setupSaving" class="press inline-flex select-none items-center justify-center gap-1.5 whitespace-nowrap rounded-md font-medium disabled:cursor-not-allowed h-8 px-3 text-[13px] bg-accent text-on-accent shadow-[inset_0_-1px_0_rgba(0,0,0,0.12)] hover:bg-accent-hover disabled:bg-hover disabled:text-faint disabled:shadow-none">
+                    <span x-text="setupSaving ? 'Saving…' : 'Save changes'"></span>
+                </button>
+                <button @click="initSetupForm()" class="press inline-flex select-none items-center justify-center gap-1.5 whitespace-nowrap rounded-md font-medium disabled:cursor-not-allowed h-8 px-3 text-[13px] text-muted hover:bg-hover hover:text-text">Discard</button>
+            </div>
+        </section>
+
+        <!-- GitHub -->
+        <section class="surface rounded-xl border border-line p-5">
+            <div class="flex items-center justify-between gap-3">
+                <div>
+                    <h3 class="text-[16px] font-bold text-text">GitHub</h3>
+                    <p class="text-[13px] text-muted mt-0.5">Engineers keep working in GitHub; this project stays the PMO layer</p>
+                </div>
+                <span x-show="githubBoardConfig?.repo" class="inline-flex h-[22px] items-center gap-1 whitespace-nowrap rounded px-2 text-xs font-medium bg-tone-green-bg text-tone-green">Connected</span>
+            </div>
+            <div class="mt-4 space-y-4">
+                <p class="text-[13px] font-medium text-text">Sync this project with a repository</p>
+                <label class="block">
+                    <span class="block text-[11px] font-medium uppercase tracking-wide text-faint mb-1.5">Repository</span>
+                    <input type="text" x-model="githubBoardConfig.repo" placeholder="owner/name" class="h-8 w-full rounded-md border border-line bg-bg px-2.5 text-sm text-text placeholder:text-faint hover:border-faint focus:border-accent focus:outline-none">
+                </label>
+                <div>
+                    <span class="block text-[11px] font-medium uppercase tracking-wide text-faint mb-1.5">Project board</span>
+                    <div class="flex items-center gap-2">
+                        <select x-model="githubBoardConfig.auto_export ? githubBoardConfig.export_trigger_phase : ''" @change="$event.target.value === '' ? (githubBoardConfig.auto_export = false) : (githubBoardConfig.auto_export = true, githubBoardConfig.export_trigger_phase = $event.target.value)" class="h-8 w-auto rounded-md border border-line bg-bg px-2.5 text-sm text-text cursor-pointer pr-7 hover:border-faint focus:border-accent focus:outline-none">
+                            <option value="">Only when exported manually</option>
+                            <template x-for="p in githubExportPhaseOptions()" :key="p">
+                                <option :value="p" x-text="'Create issues when an item reaches ' + p"></option>
+                            </template>
+                        </select>
+                    </div>
+                    <p class="mt-1.5 text-[12px] text-muted">Items before this phase stay in Obelion only</p>
+                </div>
+                <label class="block">
+                    <span class="block text-[11px] font-medium uppercase tracking-wide text-faint mb-1.5">Item code prefix</span>
+                    <input type="text" x-model="githubBoardConfig.issue_title_prefix" class="h-8 w-full rounded-md border border-line bg-bg px-2.5 text-sm text-text placeholder:text-faint hover:border-faint focus:border-accent focus:outline-none">
+                </label>
+                <label class="block">
+                    <span class="block text-[11px] font-medium uppercase tracking-wide text-faint mb-1.5">Default labels</span>
+                    <input type="text" x-model="githubBoardConfig.default_labels" placeholder="Comma separated" class="h-8 w-full rounded-md border border-line bg-bg px-2.5 text-sm text-text placeholder:text-faint hover:border-faint focus:border-accent focus:outline-none">
+                </label>
+                <label class="flex items-center gap-2 text-[13px] text-text">
+                    <input type="checkbox" x-model="githubBoardConfig.include_acceptance_criteria" class="w-[18px] h-[18px] rounded-[5px] border border-faint accent-[var(--accent)] cursor-pointer">
+                    Put acceptance criteria in the issue body
+                </label>
+                <div class="flex items-center gap-3 text-[12px] text-muted">
+                    <span><span class="tabular-nums" x-text="githubSyncStatus?.synced_items ?? 0"></span> of <span class="tabular-nums" x-text="githubSyncStatus?.total_items ?? 0"></span> items linked to issues</span>
+                    <span x-show="(githubSyncStatus?.unsynced_items ?? 0) > 0" class="text-tone-orange"><span class="tabular-nums" x-text="githubSyncStatus?.unsynced_items ?? 0"></span> waiting to export</span>
+                    <span x-show="githubSyncStatus?.last_sync_at" x-text="'Last sync ' + githubSyncStatus?.last_sync_at"></span>
+                </div>
+                <div class="flex items-center gap-2">
+                    <button @click="saveGithubBoardConfig()" class="press inline-flex select-none items-center justify-center gap-1.5 whitespace-nowrap rounded-md font-medium disabled:cursor-not-allowed h-8 px-3 text-[13px] bg-accent text-on-accent shadow-[inset_0_-1px_0_rgba(0,0,0,0.12)] hover:bg-accent-hover disabled:bg-hover disabled:text-faint disabled:shadow-none">Save changes</button>
+                    <button @click="disconnectGithub()" x-show="githubBoardConfig?.repo" class="press inline-flex select-none items-center justify-center gap-1.5 whitespace-nowrap rounded-md font-medium disabled:cursor-not-allowed h-8 px-3 text-[13px] text-muted hover:bg-hover hover:text-text">Disconnect</button>
+                    <button @click="importFromGithub()" x-show="(githubSyncStatus?.synced_items ?? 0) > 0" :disabled="githubImporting" class="press inline-flex select-none items-center justify-center gap-1.5 whitespace-nowrap rounded-md font-medium disabled:cursor-not-allowed h-8 px-3 text-[13px] text-muted hover:bg-hover hover:text-text">
+                        <span x-text="githubImporting ? 'Syncing…' : 'Sync now'"></span>
+                    </button>
+                </div>
+            </div>
+        </section>
+
+        <!-- Environments -->
+        <section class="surface rounded-xl border border-line p-5">
+            <h3 class="text-[16px] font-bold text-text">Environments</h3>
+            <p class="text-[13px] text-muted mt-0.5">Shown under Resources on the overview</p>
+            <div class="mt-4 grid grid-cols-2 gap-3">
+                <template x-for="e in (infraEnvironments || [])" :key="e.id">
+                    <div class="rounded-lg border border-line bg-bg p-3">
+                        <div class="flex items-center justify-between gap-2">
+                            <span class="text-[13px] font-medium text-text" x-text="e.name"></span>
+                            <span class="inline-flex h-[22px] items-center whitespace-nowrap rounded px-2 text-xs font-medium" :class="e.health === 'down' ? 'bg-tone-red-bg text-tone-red' : e.health === 'degraded' ? 'bg-tone-yellow-bg text-tone-yellow' : 'bg-tone-green-bg text-tone-green'" x-text="(e.health || 'healthy').charAt(0).toUpperCase() + (e.health || 'healthy').slice(1)"></span>
+                        </div>
+                        <p class="mt-1 text-[12px] text-muted truncate" x-text="e.url || '—'"></p>
+                    </div>
+                </template>
+                <div x-show="!(infraEnvironments || []).length" class="col-span-2 rounded-lg border border-dashed border-line px-3 py-6 text-center text-xs text-faint">No environments yet</div>
+            </div>
+            <div class="mt-4 flex items-end gap-2">
+                <label class="block flex-1">
+                    <span class="block text-[11px] font-medium uppercase tracking-wide text-faint mb-1.5">Name</span>
+                    <input type="text" x-model="setupEnvForm.name" class="h-8 w-full rounded-md border border-line bg-bg px-2.5 text-sm text-text placeholder:text-faint hover:border-faint focus:border-accent focus:outline-none">
+                </label>
+                <label class="block flex-1">
+                    <span class="block text-[11px] font-medium uppercase tracking-wide text-faint mb-1.5">URL</span>
+                    <input type="text" x-model="setupEnvForm.url" class="h-8 w-full rounded-md border border-line bg-bg px-2.5 text-sm text-text placeholder:text-faint hover:border-faint focus:border-accent focus:outline-none">
+                </label>
+                <button @click="addSetupEnvironment()" :disabled="!setupEnvForm.name.trim()" class="press inline-flex select-none items-center justify-center gap-1.5 whitespace-nowrap rounded-md font-medium disabled:cursor-not-allowed h-8 px-3 text-[13px] bg-accent text-on-accent shadow-[inset_0_-1px_0_rgba(0,0,0,0.12)] hover:bg-accent-hover disabled:bg-hover disabled:text-faint disabled:shadow-none">Add</button>
+            </div>
+        </section>
+    </div>
+
+<!-- Risk detail modal (view + inline edit in the same panel) -->
     <template x-if="selectedRisk"><div x-show="selectedRisk" x-cloak class="fixed inset-0 z-50 flex items-center justify-center p-4" @keydown.escape.window="closeRisk()">
         <div class="absolute inset-0 bg-black/30 backdrop-blur-sm" @click="closeRisk()"></div>
         <div class="relative surface rounded-3xl shadow-modal w-full max-w-lg max-h-[85vh] overflow-y-auto modal-enter border border-black/[0.06]">

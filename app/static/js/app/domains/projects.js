@@ -292,4 +292,73 @@ memberOpenTotal(userId) {
     return w ? w.total : null;
 },
 
+
+    // ─── Setup tab (handoff 29): details + GitHub sync + environments ───
+    setupForm: { name: '', status: 'Active', client_id: null, description: '' },
+    setupLead: null,
+    setupSaving: false,
+    setupEnvForm: { name: '', url: '' },
+    initSetupForm() {
+        const p = this.selectedProject || {};
+        this.setupForm = {
+            name: p.name || '',
+            status: p.status || 'Active',
+            client_id: p.client_id || null,
+            description: p.description || '',
+        };
+        this.setupLead = p.project_manager_id || null;
+        this.setupEnvForm = { name: '', url: '' };
+    },
+    async saveSetupDetails() {
+        if (!this.selectedProject?.id) return;
+        this.setupSaving = true;
+        try {
+            const updated = await this.api('PUT', `/projects/${this.selectedProject.id}`, this.setupForm);
+            this.selectedProject = { ...this.selectedProject, ...updated };
+            const idx = this.projects.findIndex(x => x.id === updated.id);
+            if (idx >= 0) this.projects[idx] = { ...this.projects[idx], ...updated };
+            if (this.setupLead !== (updated.project_manager_id ?? null)) {
+                await this.api('PUT', `/projects/${this.selectedProject.id}/project-manager`, { project_manager_id: this.setupLead });
+                this.selectedProject.project_manager_id = this.setupLead;
+            }
+            this.showToast('Details saved', 'success');
+        } catch (e) {
+            this.showToast(e.message || 'Failed to save details', 'error');
+        } finally {
+            this.setupSaving = false;
+        }
+    },
+    async addSetupEnvironment() {
+        const projectId = this.selectedProject?.id;
+        if (!projectId || !this.setupEnvForm.name.trim()) return;
+        try {
+            await this.api('POST', `/projects/${projectId}/infra/environments`, {
+                name: this.setupEnvForm.name.trim(),
+                url: this.setupEnvForm.url.trim() || null,
+            });
+            this.setupEnvForm = { name: '', url: '' };
+            this.infraEnvironments = await this.api('GET', `/projects/${projectId}/infra/environments`);
+            this.showToast('Environment added', 'success');
+        } catch (e) {
+            this.showToast(e.message || 'Failed to add environment', 'error');
+        }
+    },
+    async disconnectGithub() {
+        const projectId = this.selectedProject?.id;
+        if (!projectId) return;
+        try {
+            this.githubBoardConfig = await this.api('PUT', `/projects/${projectId}/github-config`, {
+                ...this.githubBoardConfig,
+                repo: '', project_node_id: '', project_title: '', project_url: '',
+            });
+            await this.loadGithubSyncStatus(projectId);
+            this.showToast('Repository disconnected', 'success');
+        } catch (e) {
+            this.showToast(e.message || 'Failed to disconnect', 'error');
+        }
+    },
+    githubExportPhaseOptions() {
+        return ['Requirements', 'Design', 'Development', 'Testing', 'Ready for UAT'];
+    },
+
 };

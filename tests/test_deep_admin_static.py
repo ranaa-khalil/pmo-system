@@ -72,8 +72,9 @@ def test_the_tab_bar_is_cockpit_plus_nine_deep_admin_tabs():
     # the fine-grained tabs live in planning.js's projectGroupMembers map
     js = _read(PLANNING_JS)
     members = re.findall(r"tab: '([a-z-]+)'", js)
-    assert members == ["kpis", "roadmap", "risks", "docs", "approvals",
-                       "stakeholders", "infrastructure", "github", "env"], \
+    assert members == ["kpis", "roadmap", "risks", "decisions", "docs",
+                       "approvals", "stakeholders", "infrastructure", "github",
+                       "env"], \
         f"unexpected sub-tab set: {members}"
 
 

@@ -24,7 +24,11 @@ decisionDetailLoading: false,
 decisionEdit: false,
 decisionEditForm: { title: '', decision: '', rationale: '', alternatives: '' },
 decisionNew: false,
-decisionNewForm: { title: '', decision: '', rationale: '', alternatives: '', project_id: null, source: 'manual' },
+decisionNewForm: { title: '', decision: '', rationale: '', alternatives: '', project_id: null, source: 'manual', release_id: null, item_ids: [] },
+decisionItemPickerOpen: false,      // handoff 26 "Items it affects" picker
+decisionFormReleases: [],           // the form project's releases (lazy)
+decisionFormItems: [],              // the form project's items (lazy)
+decisionFormLoadedFor: null,        // project id whose options are loaded
 decisionSupersedeOpen: false,
 decisionSupersedeForm: { title: '', decision: '', rationale: '' },
 decisionPredecessor: null,      // chained_from_id record (lineage)
@@ -257,17 +261,59 @@ startNewDecision() {
     this.decisionNewForm = {
         title: '', decision: '', rationale: '', alternatives: '',
         project_id: this.decisionProjectFilter ? Number(this.decisionProjectFilter) : null,
-        source: 'manual',
+        source: 'manual', release_id: null, item_ids: [],
     };
+    this.decisionItemPickerOpen = false;
+    this.loadDecisionFormOptions();
+},
+
+// Handoff 26: the form's Release select + "Items it affects" picker read the
+// selected project's releases and items — lazy-loaded per project.
+async loadDecisionFormOptions() {
+    const pid = this.decisionNewForm?.project_id;
+    if (!pid) { this.decisionFormReleases = []; this.decisionFormItems = []; this.decisionFormLoadedFor = null; return; }
+    if (this.decisionFormLoadedFor === pid) return;
+    this.decisionFormLoadedFor = pid;
+    try {
+        const [rel, items] = await Promise.all([
+            this.api('GET', `/projects/${pid}/releases`).catch(() => ({ releases: [] })),
+            this.api('GET', `/projects/${pid}/backlog`).catch(() => []),
+        ]);
+        this.decisionFormReleases = rel.releases || rel || [];
+        this.decisionFormItems = Array.isArray(items) ? items : (items.items || []);
+    } catch (e) { console.error('loadDecisionFormOptions', e); }
+},
+
+// Handoff 26: "Items it affects" — toggle an item in the multi-pick.
+toggleDecisionItem(id) {
+    const ids = this.decisionNewForm.item_ids || [];
+    this.decisionNewForm.item_ids = ids.includes(id)
+        ? ids.filter(x => x !== id)
+        : [...ids, id];
+},
+
+// "Saved as #N" — the next decision id (handoff 26 what-happens-next).
+get decisionNextId() {
+    const maxId = (this.decisions || []).reduce((m, d) => Math.max(m, d.id || 0), 0);
+    return maxId + 1;
+},
+
+// The picked items' facts for the what-happens-next line ("Shown on N item").
+get decisionPickedCount() {
+    return (this.decisionNewForm?.item_ids || []).length;
 },
 
 async createDecision() {
     if (!this.decisionNewForm.title.trim() || !this.decisionNewForm.decision.trim()) return;
     const payload = { ...this.decisionNewForm };
     if (!payload.project_id) delete payload.project_id;
+    if (!payload.release_id) delete payload.release_id;
+    if (!(payload.item_ids || []).length) delete payload.item_ids;
     try {
         const row = await this.api('POST', '/decisions', payload);
-        this.decisionNewForm = { title: '', decision: '', rationale: '', alternatives: '', project_id: null, source: 'manual' };
+        this.decisionNewForm = { title: '', decision: '', rationale: '', alternatives: '', project_id: null, source: 'manual', release_id: null, item_ids: [] };
+        this.decisionItemPickerOpen = false;
+        this.decisionFormLoadedFor = null;
         this.decisionNew = false;
         await this.loadDecisions();
         this.showToast('Decision recorded', 'success');

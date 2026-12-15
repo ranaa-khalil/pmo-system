@@ -3701,6 +3701,80 @@
         </div>
     </div>
 
+    <!-- Governance · Decisions sub-tab (handoff 25): filter row + rule line +
+         card rows. The drawer + record form live in pmo/views/decisions.html
+         (globally included — the drawer renders from every route). Entering the
+         tab scopes the server list to this project (decisionProjectFilter). -->
+    <div x-show="projectTab==='decisions'" class="max-w-5xl space-y-4" x-init="$watch('projectTab', (t) => { if (t === 'decisions') { decisionProjectFilter = String(selectedProject?.id || ''); loadDecisions(); } })">
+        <!-- Filter row: chips + search + show superseded + Record decision -->
+        <div class="flex flex-wrap items-center gap-2">
+            <button type="button" aria-pressed="true" :aria-pressed="decisionSourceFilter === 'all'" class="press h-7 shrink-0 rounded-full border px-2.5 text-[12px]" :class="decisionSourceFilter === 'all' ? 'border-text bg-text text-bg' : 'border-line text-muted hover:bg-hover hover:text-text'" @click="setDecisionSourceFilter('all')" x-text="'All ' + decisionCounts.all"></button>
+            <button type="button" aria-pressed="false" :aria-pressed="decisionSourceFilter === 'manual'" class="press h-7 shrink-0 rounded-full border px-2.5 text-[12px]" :class="decisionSourceFilter === 'manual' ? 'border-text bg-text text-bg' : 'border-line text-muted hover:bg-hover hover:text-text'" @click="setDecisionSourceFilter('manual')" x-text="'Manual ' + decisionCounts.manual"></button>
+            <button type="button" aria-pressed="false" :aria-pressed="decisionSourceFilter === 'gate'" class="press h-7 shrink-0 rounded-full border px-2.5 text-[12px]" :class="decisionSourceFilter === 'gate' ? 'border-text bg-text text-bg' : 'border-line text-muted hover:bg-hover hover:text-text'" @click="setDecisionSourceFilter('gate')" x-text="'Gate ' + decisionCounts.gate"></button>
+            <button type="button" aria-pressed="false" :aria-pressed="decisionSourceFilter === 'ai'" class="press h-7 shrink-0 rounded-full border px-2.5 text-[12px]" :class="decisionSourceFilter === 'ai' ? 'border-text bg-text text-bg' : 'border-line text-muted hover:bg-hover hover:text-text'" @click="setDecisionSourceFilter('ai')" x-text="'AI ' + decisionCounts.ai"></button>
+            <span class="flex-1"></span>
+            <input x-model="decisionSearch" @input="onDecisionSearchInput()" placeholder="Search decisions" class="text-[12px] px-3 py-1.5 rounded-lg border border-line bg-white text-text outline-none focus:ring-2 focus:ring-brand-400 w-44">
+            <label class="flex items-center gap-1.5 text-[12px] text-muted cursor-pointer select-none">
+                <input class="accent-[var(--accent)]" type="checkbox" :checked="decisionStatusFilter === 'all'" @change="decisionStatusFilter = $event.target.checked ? 'all' : 'active'">Show superseded</label>
+            <button type="button" class="press inline-flex select-none items-center justify-center gap-1.5 whitespace-nowrap rounded-md font-medium h-8 px-3 text-[12px] bg-accent text-on-accent shadow-[inset_0_-1px_0_rgba(0,0,0,0.12)] hover:bg-accent-hover" @click="startNewDecision()">
+                <svg xmlns="http://www.w3.org/2000/svg" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14"></path><path d="M12 5v14"></path></svg>
+                Record decision</button>
+        </div>
+        <p class="flex items-center gap-1.5 text-[12px] text-muted">
+            <svg xmlns="http://www.w3.org/2000/svg" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" class="shrink-0"><rect width="18" height="11" x="3" y="11" rx="2" ry="2"></rect><path d="M7 11V7a5 5 0 0 1 10 0v4"></path></svg>
+            Decisions can't be edited. To change one, supersede it: the old record stays, linked to the new one.
+        </p>
+
+        <!-- Loading / empty states (same rules as the top-level page) -->
+        <div x-show="decisionsLoading" class="rounded-lg border border-line p-5">
+            <div class="space-y-2.5"><div class="h-3 bg-tone-gray-bg rounded w-3/4 animate-pulse"></div><div class="h-3 bg-tone-gray-bg rounded w-1/2 animate-pulse"></div></div>
+        </div>
+        <div x-show="!decisionsLoading && decisions.length === 0" class="flex flex-col items-start gap-2 rounded-lg border border-dashed border-line p-6">
+            <p class="text-sm font-medium">No decisions here yet</p>
+            <p class="text-[13px] text-muted">Record the calls that shape the work, with the alternatives you considered. Gate approvals are recorded automatically.</p>
+            <button type="button" class="press inline-flex select-none items-center justify-center gap-1.5 whitespace-nowrap rounded-md font-medium h-8 px-3 text-[13px] bg-accent text-on-accent shadow-[inset_0_-1px_0_rgba(0,0,0,0.12)] hover:bg-accent-hover" @click="startNewDecision()">Record the first decision</button>
+        </div>
+        <div x-show="!decisionsLoading && decisions.length > 0 && filteredDecisions.length === 0" class="rounded-lg border border-dashed border-line p-6 text-center">
+            <p class="text-[13px] text-muted">No decisions match these filters.</p>
+            <button type="button" class="press mt-2 inline-flex select-none items-center justify-center gap-1.5 whitespace-nowrap rounded-md font-medium h-7 px-2.5 text-xs text-muted hover:bg-hover hover:text-text" @click="clearDecisionFilters()">Clear filters</button>
+        </div>
+
+        <!-- Card rows (handoff 25) -->
+        <ul class="flex flex-col gap-2" x-show="!decisionsLoading && filteredDecisions.length">
+            <template x-for="(d, di) in filteredDecisions" :key="'pdec-' + d.id">
+                <li class="rounded-lg border border-line p-4 transition-colors">
+                    <div class="flex flex-wrap items-start gap-2">
+                        <span class="mt-0.5 text-[13px] font-semibold tabular-nums text-muted" x-text="'#' + d.id"></span>
+                        <h3 class="min-w-[200px] flex-1 text-[15px] font-medium" :class="(d.status || 'active') === 'superseded' ? 'text-muted line-through decoration-faint' : ''">
+                            <button type="button" class="text-left hover:underline" @click="openDecision(d)" x-text="d.title"></button>
+                        </h3>
+                        <span class="inline-flex h-[22px] items-center gap-1 whitespace-nowrap rounded px-2 text-xs font-medium bg-tone-gray-bg text-tone-gray" x-text="(d.source || 'manual') === 'manual' ? 'Manual' : d.source === 'gate' ? 'Gate' : 'AI'"></span>
+                        <span class="inline-flex h-[22px] items-center gap-1 whitespace-nowrap rounded px-2 text-xs font-medium" :class="(d.status || 'active') === 'active' ? 'bg-tone-green-bg text-tone-green' : 'bg-tone-gray-bg text-tone-gray'" x-text="(d.status || 'active') === 'active' ? 'Current' : ('Superseded by #' + (decisionSuccessor(d)))"></span>
+                    </div>
+                    <p class="mt-2 text-sm leading-relaxed" x-text="d.decision"></p>
+                    <p class="mt-2 text-[13px] text-muted" x-show="d.alternatives"><span class="font-medium">Considered:</span> <span x-text="d.alternatives"></span></p>
+                    <div class="mt-2 flex items-center gap-1.5 text-[13px] text-muted" x-show="d.chained_from_id">
+                        <svg xmlns="http://www.w3.org/2000/svg" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" class="shrink-0"><path d="M4 7V5a1 1 0 0 1 1-1h5"></path><path d="M20 17v2a1 1 0 0 1-1 1h-5"></path><path d="m9 20 3-3-3-3"></path><path d="m15 4-3 3 3 3"></path></svg>
+                        Replaces #<span x-text="d.chained_from_id"></span> "<span x-text="decisionOriginalTitle(d.chained_from_id)"></span>"
+                    </div>
+                    <div class="mt-3 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted">
+                        <span class="flex items-center gap-1.5">
+                            <span aria-hidden="true" :title="decisionMadeBy(d.made_by)" class="inline-flex shrink-0 items-center justify-center rounded-full font-semibold" style="width: 20px; height: 20px; font-size: 9px;" :class="initialTone(decisionMadeBy(d.made_by) || 'System')" x-text="initials(decisionMadeBy(d.made_by) || 'System')"></span>
+                            <span x-text="decisionMadeBy(d.made_by)"></span>
+                        </span>
+                        <span x-text="decisionDate(d.made_at)"></span>
+                        <span x-show="d.release" x-text="d.release ? (d.release.version + ' ' + d.release.name) : ''"></span>
+                        <span x-show="(d.items || []).length" x-text="(d.items || []).length + ' item' + ((d.items || []).length === 1 ? '' : 's')"></span>
+                        <span x-show="(d.notified || []).length" x-text="(d.notified || []).length + ' notified'"></span>
+                        <span class="flex-1"></span>
+                        <button type="button" class="text-link hover:underline" @click="openDecision(d)">Impact</button>
+                        <button type="button" class="text-link hover:underline" x-show="(d.status || 'active') === 'active'" @click="selectedDecision = d; startSupersede()">Supersede</button>
+                    </div>
+                </li>
+            </template>
+        </ul>
+    </div>
+
     <!-- Risk detail modal (view + inline edit in the same panel) -->
     <template x-if="selectedRisk"><div x-show="selectedRisk" x-cloak class="fixed inset-0 z-50 flex items-center justify-center p-4" @keydown.escape.window="closeRisk()">
         <div class="absolute inset-0 bg-black/30 backdrop-blur-sm" @click="closeRisk()"></div>

@@ -25,8 +25,11 @@ from app.database import get_db
 from app.dependencies import get_current_user
 from app.models.approval import ApprovalRequest
 from app.models.backlog_item import BacklogItem
-from app.models.decision_record import SOURCES, DecisionRecord
+from app.models.decision_record import SOURCES, DecisionRecord, decision_items
 from app.models.project import Project
+from app.models.release import Release as ReleaseModel
+from app.models.role import Role
+from app.models.role_assignment import RoleAssignment
 from app.models.tenant import Tenant
 from app.models.user import User
 from app.permissions import can_manage_project, is_tenant_admin
@@ -47,6 +50,8 @@ class DecisionBody(BaseModel):
     project_id: int | None = None
     item_id: int | None = None
     approval_request_id: int | None = None
+    release_id: int | None = None
+    item_ids: list[int] | None = None  # handoff 26 "Items it affects" multi-pick
     source: str = "manual"
 
 
@@ -59,7 +64,31 @@ class DecisionUpdate(BaseModel):
     alternatives: str | None = None
 
 
-def _decision_row(d: DecisionRecord) -> dict:
+def _notified_ids(db: Session, record: DecisionRecord) -> list[int]:
+    """Who the decision notifies: the owners of its work (assignees of the
+    affected items) + the project's gate and PM role holders. The recorder is
+    never notified about their own decision."""
+    ids: list[int] = []
+    item_ids = [i.id for i in (record.affected_items or [])]
+    if record.item_id:
+        item_ids.append(record.item_id)
+    for iid in item_ids:
+        it = db.query(BacklogItem).filter(BacklogItem.id == iid).first()
+        if it is not None and it.assigned_to:
+            ids.append(it.assigned_to)
+    if record.project_id:
+        rows = (
+            db.query(RoleAssignment)
+            .join(Role, Role.id == RoleAssignment.role_id)
+            .filter(RoleAssignment.project_id == record.project_id)
+            .filter(or_(Role.name.ilike("%gate%"), Role.name == "Product Manager"))
+            .all()
+        )
+        ids.extend(r.user_id for r in rows)
+    return sorted({i for i in ids if i and i != record.made_by})
+
+
+def _decision_row(d: DecisionRecord, db: Session | None = None) -> dict:
     return {
         "id": d.id,
         "tenant_id": d.tenant_id,
@@ -75,6 +104,20 @@ def _decision_row(d: DecisionRecord) -> dict:
         "approval_request_id": d.approval_request_id,
         "chained_from_id": d.chained_from_id,
         "status": d.status,
+        # handoff 26/27: Release select + Items it affects + Notified
+        "release_id": d.release_id,
+        "release": (
+            {
+                "id": d.release.id,
+                "version": d.release.version,
+                "name": d.release.name,
+                "status": d.release.status,
+            }
+            if d.release
+            else None
+        ),
+        "items": [{"id": i.id, "title": i.title} for i in (d.affected_items or [])],
+        "notified": _notified_ids(db, d) if db is not None else [],
     }
 
 
@@ -92,6 +135,28 @@ def _validate_links(db: Session, current_tenant: Tenant, req: DecisionBody) -> N
 
     if req.item_id is not None:
         item = db.query(BacklogItem).filter(BacklogItem.id == req.item_id).first()
+        if not item:
+            raise HTTPException(404, "Backlog item not found")
+        ok = item.tenant_id == current_tenant.id
+        if not ok and item.project_id:
+            proj = db.query(Project).filter(Project.id == item.project_id).first()
+            ok = proj is not None and proj.tenant_id == current_tenant.id
+        if not ok:
+            raise HTTPException(404, "Backlog item not found")
+
+    if req.release_id is not None:
+        release = db.query(ReleaseModel).filter(ReleaseModel.id == req.release_id).first()
+        if not release:
+            raise HTTPException(404, "Release not found")
+        ok = release.tenant_id == current_tenant.id
+        if not ok and release.project_id:
+            proj = db.query(Project).filter(Project.id == release.project_id).first()
+            ok = proj is not None and proj.tenant_id == current_tenant.id
+        if not ok:
+            raise HTTPException(404, "Release not found")
+
+    for iid in req.item_ids or []:
+        item = db.query(BacklogItem).filter(BacklogItem.id == iid).first()
         if not item:
             raise HTTPException(404, "Backlog item not found")
         ok = item.tenant_id == current_tenant.id
@@ -154,11 +219,16 @@ def create_decision(
         source=req.source,
         item_id=req.item_id,
         approval_request_id=req.approval_request_id,
+        release_id=req.release_id,
         status="active",
     )
     db.add(record)
     db.flush()
     db.refresh(record)  # loads id + made_at from the server default
+    # handoff 26: the affected items (m2m — set after the id exists)
+    for iid in set(req.item_ids or []):
+        db.execute(decision_items.insert().values(decision_id=record.id, item_id=iid))
+    db.flush()
     entry = append_artifact(
         db, current_tenant.id, "decision", record.id, "created",
         actor_id=current_user.id, actor_name=current_user.name,
@@ -168,7 +238,7 @@ def create_decision(
     db.commit()  # append_artifact flushes but does not commit
     db.refresh(record)
 
-    row = _decision_row(record)
+    row = _decision_row(record, db)
     row["chain"] = {"seq": entry.seq, "hash": entry.hash}
     return row
 
@@ -224,7 +294,7 @@ def get_decision(
     current_tenant: Tenant = Depends(get_current_tenant),
 ):
     record = _get_tenant_decision(db, decision_id, current_tenant)
-    return _decision_row(record)
+    return _decision_row(record, db)
 
 
 @router.put("/decisions/{decision_id}")
@@ -284,6 +354,7 @@ def supersede_decision(
         approval_request_id=(
             req.approval_request_id if req.approval_request_id is not None else old.approval_request_id
         ),
+        release_id=req.release_id if req.release_id is not None else old.release_id,
         chained_from_id=old.id,
         status="active",
     )
@@ -291,6 +362,13 @@ def supersede_decision(
     db.add(successor)
     db.flush()
     db.refresh(successor)  # loads id + made_at
+    # handoff 26: the affected items — the body's list or the old record's
+    linked = set(req.item_ids) if req.item_ids is not None else {
+        i.id for i in (old.affected_items or [])
+    }
+    for iid in linked:
+        db.execute(decision_items.insert().values(decision_id=successor.id, item_id=iid))
+    db.flush()
     created_entry = append_artifact(
         db, current_tenant.id, "decision", successor.id, "created",
         actor_id=current_user.id, actor_name=current_user.name,
@@ -310,7 +388,7 @@ def supersede_decision(
     db.refresh(successor)
     db.refresh(old)
 
-    row = _decision_row(successor)
+    row = _decision_row(successor, db)
     row["chain"] = {"seq": created_entry.seq, "hash": created_entry.hash}
     row["superseded_chain"] = {"seq": superseded_entry.seq, "hash": superseded_entry.hash}
     return row

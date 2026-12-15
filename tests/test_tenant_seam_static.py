@@ -163,6 +163,7 @@ COLD_ALLOWED_INLINE = {
         "ok = item.tenant_id",  # Python authorization check, not a query filter
         "ok = proj is not None and proj.tenant_id",  # Python authorization check
         "ok = request.tenant_id",  # Python authorization check
+        "ok = release.tenant_id",  # Revision D: the linked release must resolve in-tenant
     ],
     "app/routers/engagements.py": [
         "TenantMembership.tenant_id == current_tenant.id",  # lead membership check
@@ -309,7 +310,7 @@ def test_s3c_cold_files_keep_only_the_documented_inline_exclusions():
     remaining fragment must carry a documented exclusion."""
     EXPECTED_INLINE = {
         "app/routers/tenant.py": 19,
-        "app/routers/decisions.py": 4,
+        "app/routers/decisions.py": 8,
         "app/routers/engagements.py": 1,
         "app/routers/views.py": 1,
         "app/routers/risks.py": 1,

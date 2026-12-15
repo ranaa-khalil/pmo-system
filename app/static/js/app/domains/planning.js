@@ -665,6 +665,7 @@ projectTab: 'cockpit',
         backlog: ['backlogRail'],
         docs: ['releases', 'vision'],
         risks: ['risks'],
+        decisions: ['decisions'],
         releases: ['releases', 'driftRadar'],
         stakeholders: ['stakeholders'],
         infrastructure: ['infrastructure'],
@@ -683,7 +684,7 @@ projectTab: 'cockpit',
         kpis: 'plan', roadmap: 'plan',
         backlog: 'work',
         releases: 'releases',
-        risks: 'governance', docs: 'governance', approvals: 'governance',
+        risks: 'governance', docs: 'governance', approvals: 'governance', decisions: 'governance',
         stakeholders: 'team', infrastructure: 'team', github: 'team', env: 'team',
     },
     projectGroupDefaults: { overview: 'cockpit', plan: 'roadmap', work: 'backlog', releases: 'releases', governance: 'risks', team: 'stakeholders' },
@@ -1347,6 +1348,7 @@ runProjectTabLoader(ds) {
         case 'releases': this.loadReleases(); break;
         case 'approvals': this.loadApprovals(); break;
         case 'risks': this.loadRisks(); break;
+        case 'decisions': this.loadDecisions(); break;
         case 'driftRadar': this.loadDriftRadar(); break;
         case 'backlog': this.loadBacklog(); break;
         case 'backlogRail': this.loadBacklogRail(this.selectedProject.id); break;
@@ -1437,7 +1439,7 @@ projectTabGroup(tab) {
 projectGroupMembers(group) {
     const M = {
         plan: [ { tab: 'kpis', label: 'Strategy' }, { tab: 'roadmap', label: 'Roadmap' } ],
-        governance: [ { tab: 'risks', label: 'RAID' }, { tab: 'docs', label: 'Docs' }, { tab: 'approvals', label: 'Approvals' } ],
+        governance: [ { tab: 'risks', label: 'RAID' }, { tab: 'decisions', label: 'Decisions' }, { tab: 'docs', label: 'Docs' }, { tab: 'approvals', label: 'Approvals' } ],
         team: [ { tab: 'stakeholders', label: 'Stakeholders' }, { tab: 'infrastructure', label: 'Infrastructure' }, { tab: 'github', label: 'GitHub Board' }, { tab: 'env', label: 'Env & Personas' } ],
     };
     return M[group] || [];

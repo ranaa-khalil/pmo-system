@@ -24,6 +24,8 @@ EXPECTED_ROUTES = [
     ("GET", "/api/releases/{release_id}", 200, "get_release"),
     ("PUT", "/api/releases/{release_id}", 200, "update_release"),
     ("POST", "/api/releases/{release_id}/advance", 200, "advance_phase"),
+    ("POST", "/api/releases/{release_id}/freeze-scope", 200, "freeze_scope"),
+    ("POST", "/api/releases/{release_id}/send-back", 200, "send_back"),
     ("DELETE", "/api/releases/{release_id}", 204, "delete_release"),
     ("POST", "/api/releases/{release_id}/items/{backlog_item_id}", 201, "add_item_to_release"),
     ("DELETE", "/api/releases/{release_id}/items/{backlog_item_id}", 204, "remove_item_from_release"),

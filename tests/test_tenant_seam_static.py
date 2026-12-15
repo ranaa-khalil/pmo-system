@@ -56,7 +56,7 @@ SEAM_SITES = {
     "app/routers/backlog.py": 27,
     # releases split (2026-11-29): the family's 29 seam sites distributed
     # across the sub-routers (13 + 3 + 10 + 3)
-    "app/routers/release_crud.py": 13,
+    "app/routers/release_crud.py": 16,
     "app/routers/release_gates.py": 3,
     "app/routers/release_docs.py": 10,
     "app/routers/release_signoff.py": 3,

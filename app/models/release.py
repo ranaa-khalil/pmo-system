@@ -28,6 +28,10 @@ class Release(Base):
     target_date = Column(String(50), nullable=True)
     release_date = Column(String(50), nullable=True)
     release_notes = Column(Text, nullable=True)
+    # Phase 4 Revision B: the Scope card's freeze (handoff 23) — links newer
+    # than scope_frozen_at are the unplanned items flagged before UAT.
+    scope_frozen_at = Column(String(50), nullable=True)
+    scope_frozen_by = Column(Integer, ForeignKey("users.id", ondelete="SET NULL"), nullable=True)
     milestone_id = Column(Integer, ForeignKey("milestones.id", ondelete="SET NULL"), nullable=True)
     created_by = Column(Integer, ForeignKey("users.id", ondelete="SET NULL"), nullable=True)
     created_at = Column(DateTime(timezone=True), server_default=func.now(), nullable=False)
@@ -56,6 +60,10 @@ class ReleaseItem(Base):
     tenant_id = Column(Integer, nullable=True, index=True)
     release_id = Column(Integer, ForeignKey("releases.id", ondelete="CASCADE"), nullable=False, index=True)
     backlog_item_id = Column(Integer, ForeignKey("backlog_items.id", ondelete="CASCADE"), nullable=False)
+    # Phase 4 Revision B: when the item was linked — the scope diff reads it
+    # (links newer than releases.scope_frozen_at are unplanned). Existing
+    # links stay NULL = planned by definition.
+    added_at = Column(String(50), nullable=True)
 
     # Relationship
     backlog_item = relationship("BacklogItem", backref="release_links")

@@ -35,7 +35,7 @@ from app.models.tenant import Tenant
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
 ALEMBIC_INI = REPO_ROOT / "alembic.ini"
-REVISION = "a1b3c5d7e9f1"  # Phase 4 Revision A — the chain now heads here; the tenant-RLS revision runs inside it
+REVISION = "b1c3d5e7f9a1"  # Phase 4 Revision B (scope freeze) — the chain now heads here
 PREVIOUS_HEAD = "a7c2e9f41d05"
 
 

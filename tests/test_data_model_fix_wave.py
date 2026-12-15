@@ -41,7 +41,7 @@ from app.models.user import User
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
 ALEMBIC_INI = REPO_ROOT / "alembic.ini"
-NEW_HEAD = "a1b3c5d7e9f1"  # Phase 4 Revision A (source + direction) — chains from the tenant-RLS revision
+NEW_HEAD = "b1c3d5e7f9a1"  # Phase 4 Revision B (scope freeze) — chains from Revision A
 PREVIOUS_HEAD = "c9d4e8f2a6b1"
 
 

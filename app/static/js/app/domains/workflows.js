@@ -914,6 +914,27 @@ async approveReleaseStep(approvalId, stepId) {
     } catch (e) { this.showToast(e.message, 'error'); }
 },
 
+// Handoff 23: Send back — the release returns one stage on its ladder
+// (rework before the gate). The API refuses status edits outside this path.
+async sendBackRelease(releaseId) {
+    try {
+        const result = await this.api('POST', `/releases/${releaseId}/send-back`);
+        await this.openRelease({ id: releaseId });
+        await this.loadReleases();
+        this.showToast(result.message || 'Sent back', 'success');
+    } catch (e) { this.showToast(e.message, 'error'); }
+},
+
+// Handoff 23 Scope card: re-freeze stamps the snapshot; links newer than
+// the stamp are the unplanned items the card flags before UAT.
+async freezeScope(releaseId) {
+    try {
+        const result = await this.api('POST', `/releases/${releaseId}/freeze-scope`);
+        await this.openRelease({ id: releaseId });
+        this.showToast(`Scope frozen with ${result.items} item(s)`, 'success');
+    } catch (e) { this.showToast(e.message, 'error'); }
+},
+
 async deleteRelease(id) {
     try {
         await this.api('DELETE', `/releases/${id}`);

@@ -11,12 +11,14 @@ Included by the app/routers/releases.py aggregator in the original
 registration order. Gate helpers live in release_gates.py, the release docs
 in release_docs.py, the sign-off PDF in release_signoff.py.
 """
+from datetime import UTC, datetime
+
 from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy.orm import Session
 
 from app.database import get_db
 from app.dependencies import get_current_user
-from app.models.approval import ApprovalRequest, ApprovalStep
+from app.models.approval import ApprovalChecklistItem, ApprovalRequest, ApprovalStep
 from app.models.backlog_item import BacklogItem
 from app.models.form_template import FormInstance, FormTemplate
 from app.models.milestone import Milestone
@@ -133,6 +135,7 @@ def get_release(
                 "id": bi.id, "title": bi.title, "description": bi.description,
                 "current_phase": bi.current_phase, "status": bi.status,
                 "priority": bi.priority, "kpi_id": bi.kpi_id,
+                "item_type": bi.item_type, "added_at": ri.added_at,
                 "is_done": bi.current_phase in done_phases,
             })
 
@@ -176,6 +179,8 @@ def get_release(
         current_step = None
         approver_name = None
         decided_at = None
+        decided_comment = None
+        approved_role = None
         for s in steps:
             if s.status == "Pending":
                 current_step = {"role_name": s.role_name, "step_order": s.step_order, "id": s.id}
@@ -185,6 +190,8 @@ def get_release(
                 approver_name = approver_user.name if approver_user else s.role_name
                 if s.status == "Approved":
                     decided_at = str(s.decided_at) if s.decided_at else None
+                    decided_comment = s.comment
+                    approved_role = s.role_name
         approval_data = {
             "id": ar.id, "title": ar.title, "status": ar.status,
             "target_phase": ar.target_phase,
@@ -193,6 +200,23 @@ def get_release(
             "current_step": current_step,
             "approver_name": approver_name,
             "decided_at": decided_at,
+            "decided_comment": decided_comment,
+            "approved_role": approved_role,
+            # Gate checklist (Phase 4 Batch 2, handoff 23): readiness items are
+            # blocking — approve unlocks when each is verified (server rule).
+            "checklist": [
+                {
+                    "id": ci.id, "text": ci.text, "source": ci.source,
+                    "verified": ci.verified, "evidence_url": ci.evidence_url,
+                    "verified_by_name": (
+                        db.query(User).filter(User.id == ci.verified_by).first().name
+                        if ci.verified_by else None
+                    ),
+                }
+                for ci in tenant_scoped(db, ApprovalChecklistItem, current_tenant.id).filter(
+                    ApprovalChecklistItem.request_id == ar.id
+                ).all()
+            ],
         }
         approvals.append(approval_data)
         if ar.status == "Pending" and not pending_approval:
@@ -219,6 +243,26 @@ def get_release(
             for i, s in enumerate(stages)
         ]
 
+    # Scope freeze (Phase 4 Revision B, handoff 23): links stamped after the
+    # freeze are the unplanned items the card flags before UAT. Links with no
+    # added_at predate the column — planned by definition.
+    frozen_by_name = None
+    if release.scope_frozen_by:
+        fu = db.query(User).filter(User.id == release.scope_frozen_by).first()
+        frozen_by_name = fu.name if fu else None
+    frozen_at = release.scope_frozen_at
+    if frozen_at:
+        unplanned = [i for i in items if i.get("added_at") and str(i["added_at"]) > str(frozen_at)]
+    else:
+        unplanned = []
+    scope = {
+        "frozen_at": frozen_at,
+        "frozen_by_name": frozen_by_name,
+        "planned_count": total_items - len(unplanned),
+        "unplanned": unplanned,
+        "delivering_exactly": frozen_at is not None and len(unplanned) == 0,
+    }
+
     return {
         "id": release.id,
         "project_id": release.project_id,
@@ -232,6 +276,7 @@ def get_release(
         "milestone_id": release.milestone_id,
         "milestone": milestone,
         "created_by": release.created_by,
+        "scope": scope,
         "items": items,
         "total_items": total_items,
         "completed_items": completed_items,
@@ -309,6 +354,56 @@ def advance_phase(
     return advance_release_phase(db, current_tenant, current_user, release)
 
 
+@router.post("/releases/{release_id}/freeze-scope", response_model=dict)
+def freeze_scope(
+    release_id: int,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+    current_tenant: Tenant = Depends(get_current_tenant),
+):
+    """Freeze the Scope (handoff 23): stamp scope_frozen_at/by. Links newer
+    than the stamp are the unplanned items the Scope card flags before UAT.
+    Re-freezing re-stamps — the snapshot is always 'now' with the current
+    items."""
+    release = tenant_scoped(db, Release, current_tenant.id).filter(Release.id == release_id).first()
+    if not release:
+        raise HTTPException(status_code=404, detail="Release not found")
+    release.scope_frozen_at = datetime.now(UTC).isoformat()
+    release.scope_frozen_by = current_user.id
+    db.commit()
+    count = db.query(ReleaseItem).filter(ReleaseItem.release_id == release.id).count()
+    return {
+        "message": "Scope frozen",
+        "frozen_at": release.scope_frozen_at,
+        "frozen_by": current_user.name,
+        "items": count,
+    }
+
+
+@router.post("/releases/{release_id}/send-back", response_model=dict)
+def send_back(
+    release_id: int,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+    current_tenant: Tenant = Depends(get_current_tenant),
+):
+    """Send the release back one stage on its ladder (handoff 23's Send back
+    verb — rework before the gate). Status changes only through this path:
+    the PUT /releases route refuses status edits (see update_release)."""
+    release = tenant_scoped(db, Release, current_tenant.id).filter(Release.id == release_id).first()
+    if not release:
+        raise HTTPException(status_code=404, detail="Release not found")
+    project = db.query(Project).filter(Project.id == release.project_id).first()
+    ladder = release_lifecycle(db, current_tenant.id, getattr(project, "project_type", None))
+    stages = ladder["stages"]
+    idx = stages.index(release.status) if release.status in stages else -1
+    if idx <= 0:
+        raise HTTPException(status_code=400, detail="Already at the first stage")
+    release.status = stages[idx - 1]
+    db.commit()
+    return {"message": f"Sent back to {release.status}", "status": release.status}
+
+
 @router.delete("/releases/{release_id}", status_code=204)
 def delete_release(
     release_id: int,
@@ -345,7 +440,8 @@ def add_item_to_release(
     ).first()
     if existing:
         raise HTTPException(status_code=400, detail="Item already in this release")
-    ri = ReleaseItem(release_id=release_id, backlog_item_id=backlog_item_id, tenant_id=current_tenant.id)
+    ri = ReleaseItem(release_id=release_id, backlog_item_id=backlog_item_id, tenant_id=current_tenant.id,
+                     added_at=datetime.now(UTC).isoformat())
     db.add(ri)
     db.commit()
     return {"message": "Item added to release"}

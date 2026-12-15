@@ -126,9 +126,9 @@ async loadItemTypes() {
 itemTypeColor(key) {
     const classes = {
         blue: 'bg-tone-blue-bg text-tone-blue', rose: 'bg-tone-red-bg text-tone-red',
-        amber: 'bg-tone-yellow-bg text-tone-yellow', violet: 'bg-tone-purple-bg text-accent',
+        amber: 'bg-tone-yellow-bg text-tone-yellow', violet: 'bg-tone-purple-bg text-tone-purple',
         ink: 'bg-callout text-muted', emerald: 'bg-tone-green-bg text-tone-green',
-        indigo: 'bg-tone-blue-bg text-accent',
+        indigo: 'bg-tone-blue-bg text-tone-blue',
     };
     const t = (this.itemTypes || []).find(x => x.key === key);
     return (t && classes[t.color]) || 'bg-callout text-muted';

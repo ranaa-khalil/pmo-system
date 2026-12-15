@@ -41,18 +41,18 @@
     <!-- dedupe inline + Confirm/Dismiss (nothing executes before the tap) -->
     <div x-show="result" x-cloak class="mt-2.5 rounded-lg border border-line bg-tone-yellow-bg p-2.5">
         <div class="flex items-center gap-1.5 mb-2">
-            <span class="text-[10px] font-bold uppercase tracking-wider text-tone-yellow shrink-0">Confirm capture</span>
+            <span class="text-[11px] font-medium uppercase tracking-wide text-tone-yellow shrink-0">Confirm capture</span>
             <span class="text-[10.5px] text-tone-yellow truncate" x-text="result?.message"></span>
         </div>
         <div class="space-y-1.5 max-h-52 overflow-y-auto">
             <template x-for="d in (result?.items || [])" :key="d.key">
-                <label class="flex items-start gap-2 rounded-lg bg-white/70 border border-line px-2 py-1.5 cursor-pointer">
+                <label class="flex items-start gap-2 rounded-lg bg-[color-mix(in_srgb,var(--bg)_70%,transparent)] border border-line px-2 py-1.5 cursor-pointer">
                     <input type="checkbox" x-model="checked[d.key]" class="mt-0.5 w-3.5 h-3.5 rounded border-line text-tone-yellow focus:ring-accent">
                     <span class="min-w-0 flex-1">
                         <span class="block text-[12px] font-medium text-text break-words" x-text="d.title"></span>
                         <span class="flex items-center gap-1.5 mt-0.5 flex-wrap">
                             <span class="text-[9.5px] px-1.5 py-0.5 rounded-full bg-callout text-muted" x-text="d.item_type"></span>
-                            <span class="text-[9.5px] px-1.5 py-0.5 rounded-full bg-brand-50 text-brand-600" x-show="d.epic" x-text="d.epic"></span>
+                            <span class="text-[9.5px] px-1.5 py-0.5 rounded-full bg-tone-blue-bg text-tone-blue" x-show="d.epic" x-text="d.epic"></span>
                             <span class="text-[9.5px] px-1.5 py-0.5 rounded-full bg-tone-yellow-bg text-tone-yellow font-semibold" x-show="d.needs_structuring">needs structuring</span>
                             <span class="text-[9.5px] font-medium text-tone-yellow" x-show="d.dedupe" x-text="'Already captured as #' + (d.dedupe?.item_id ?? '') + ' — merge?'"></span>
                         </span>
@@ -63,7 +63,7 @@
         <!-- Parking lot: a no-project line needs a filed project before it lands -->
         <div x-show="result?.parking_lot" x-cloak class="mt-2">
             <select x-model="parkProjectId"
-                    class="w-full px-2.5 py-1.5 rounded-lg border border-line bg-white text-[11.5px] outline-none focus:ring-2 focus:ring-accent">
+                    class="w-full px-2.5 py-1.5 rounded-lg border border-line bg-bg text-[11.5px] outline-none focus:ring-2 focus:ring-accent">
                 <option value="">Parking lot — pick a project to file it…</option>
                 <template x-for="p in (store()?.projects || [])" :key="p.id">
                     <option :value="p.id" x-text="p.name"></option>

@@ -14,15 +14,15 @@
             </div>
             <form @submit.prevent="saveProject()" class="px-5 py-4 space-y-4">
                 <div>
-                    <label class="block text-[11px] font-semibold text-muted uppercase tracking-wider mb-1.5">Name *</label>
+                    <label class="block text-[11px] font-medium uppercase tracking-wide text-faint mb-1.5">Name *</label>
                     <input x-model="editingProject.name" type="text" required
                            class="input-premium w-full text-[13px] px-3 py-2"
                            placeholder="Project name">
                 </div>
                 <div>
-                    <label class="block text-[11px] font-semibold text-muted uppercase tracking-wider mb-1.5">Client *</label>
+                    <label class="block text-[11px] font-medium uppercase tracking-wide text-faint mb-1.5">Client *</label>
                     <select x-model="editingProject.client_id" required
-                            class="input-premium w-full text-[13px] bg-white">
+                            class="input-premium w-full text-[13px] bg-bg">
                         <option value="">Select a client...</option>
                         <template x-for="c in clients" :key="c.id">
                             <option :value="c.id" x-text="c.name"></option>
@@ -31,20 +31,20 @@
                 </div>
                 <div class="grid grid-cols-2 gap-4">
                     <div>
-                        <label class="block text-[11px] font-semibold text-muted uppercase tracking-wider mb-1.5">Status</label>
+                        <label class="block text-[11px] font-medium uppercase tracking-wide text-faint mb-1.5">Status</label>
                         <!-- Vocabulary mirrors app/models/project.py PROJECT_STATUSES (projects.js projectStatuses) -->
                         <select x-model="editingProject.status"
-                                class="input-premium w-full text-[13px] bg-white">
+                                class="input-premium w-full text-[13px] bg-bg">
                             <template x-for="s in projectStatuses" :key="s">
                                 <option :value="s" x-text="s"></option>
                             </template>
                         </select>
                     </div>
                     <div>
-                        <label class="block text-[11px] font-semibold text-muted uppercase tracking-wider mb-1.5">Health</label>
+                        <label class="block text-[11px] font-medium uppercase tracking-wide text-faint mb-1.5">Health</label>
                         <!-- Vocabulary mirrors app/models/project.py PROJECT_HEALTHS (projects.js projectHealths) -->
                         <select x-model="editingProject.health"
-                                class="input-premium w-full text-[13px] bg-white">
+                                class="input-premium w-full text-[13px] bg-bg">
                             <option value="">Not set</option>
                             <template x-for="h in projectHealths" :key="h">
                                 <option :value="h" x-text="h"></option>
@@ -52,31 +52,31 @@
                         </select>
                     </div>
                     <div>
-                        <label class="block text-[11px] font-semibold text-muted uppercase tracking-wider mb-1.5">Budget hours</label>
+                        <label class="block text-[11px] font-medium uppercase tracking-wide text-faint mb-1.5">Budget hours</label>
                         <input type="number" step="1" min="0" x-model="editingProject.budget_hours" placeholder="e.g. 120"
-                               class="input-premium w-full text-[13px] bg-white">
+                               class="input-premium w-full text-[13px] bg-bg">
                     </div>
                     <div>
-                        <label class="block text-[11px] font-semibold text-muted uppercase tracking-wider mb-1.5">Budget cost (SAR)</label>
+                        <label class="block text-[11px] font-medium uppercase tracking-wide text-faint mb-1.5">Budget cost (SAR)</label>
                         <input type="number" step="0.01" min="0" x-model="editingProject.budget_amount" placeholder="e.g. 50000"
-                               class="input-premium w-full text-[13px] bg-white">
+                               class="input-premium w-full text-[13px] bg-bg">
                     </div>
                     <div>
-                        <label class="block text-[11px] font-semibold text-muted uppercase tracking-wider mb-1.5">GitHub Repo</label>
+                        <label class="block text-[11px] font-medium uppercase tracking-wide text-faint mb-1.5">GitHub Repo</label>
                         <input x-model="editingProject.github_repo" type="text"
                                class="input-premium w-full font-mono text-[13px]"
                                placeholder="org/repo">
                     </div>
                 </div>
                 <div>
-                    <label class="block text-[11px] font-semibold text-muted uppercase tracking-wider mb-1.5">Starting Version (SemVer prefix)</label>
+                    <label class="block text-[11px] font-medium uppercase tracking-wide text-faint mb-1.5">Starting Version (SemVer prefix)</label>
                     <input x-model="editingProject.version_prefix" type="text"
                            class="input-premium w-full font-mono text-[13px]"
                            placeholder="Version">
                     <p class="text-[10px] text-faint mt-1">Set the base version. Releases auto-increment: 1.0.0 → 1.1.0 → 1.2.0 (minor), 1.0.1 (patch), 2.0.0 (major).</p>
                 </div>
                 <div>
-                    <label class="block text-[11px] font-semibold text-muted uppercase tracking-wider mb-1.5">Description</label>
+                    <label class="block text-[11px] font-medium uppercase tracking-wide text-faint mb-1.5">Description</label>
                     <textarea x-model="editingProject.description" rows="3"
                               class="input-premium w-full text-[13px] resize-none"
                               placeholder="Brief description..."></textarea>
@@ -84,19 +84,19 @@
                 </div>
                 <div class="grid grid-cols-3 gap-3">
                     <div>
-                        <label class="block text-[11px] font-semibold text-muted uppercase tracking-wider mb-1.5">Dev URL</label>
+                        <label class="block text-[11px] font-medium uppercase tracking-wide text-faint mb-1.5">Dev URL</label>
                         <input x-model="editingProject.dev_url" type="url"
                                class="input-premium w-full text-[13px] px-3 py-2"
                                placeholder="https://dev...">
                     </div>
                     <div>
-                        <label class="block text-[11px] font-semibold text-muted uppercase tracking-wider mb-1.5">UAT URL</label>
+                        <label class="block text-[11px] font-medium uppercase tracking-wide text-faint mb-1.5">UAT URL</label>
                         <input x-model="editingProject.uat_url" type="url"
                                class="input-premium w-full text-[13px] px-3 py-2"
                                placeholder="https://uat...">
                     </div>
                     <div>
-                        <label class="block text-[11px] font-semibold text-muted uppercase tracking-wider mb-1.5">Prod URL</label>
+                        <label class="block text-[11px] font-medium uppercase tracking-wide text-faint mb-1.5">Prod URL</label>
                         <input x-model="editingProject.prod_url" type="url"
                                class="input-premium w-full text-[13px] px-3 py-2"
                                placeholder="https://prod...">
@@ -104,7 +104,7 @@
                 </div>
                 <div class="flex justify-end gap-2 pt-3">
                     <button type="button" @click="projectModalOpen = false" class="text-[13px] font-medium text-muted px-4 py-2.5 rounded-xl hover:bg-callout transition-colors">Cancel</button>
-                    <button type="submit" class="text-[13px] font-medium text-white bg-brand-600 px-5 py-2.5 rounded-xl shadow-sm hover:shadow-xl hover:shadow-brand-600/25 transition-all">Save Project</button>
+                    <button type="submit" class="text-[13px] font-medium text-white bg-accent px-5 py-2.5 rounded-xl shadow-sm hover:shadow-xl hover:shadow-[0_0_0_3px_color-mix(in_srgb,var(--accent)_25%,transparent)] transition-all">Save Project</button>
                 </div>
             </form>
         </div>

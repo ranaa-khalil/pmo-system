@@ -6,7 +6,7 @@
 <!-- viewports (the phone rule). Write layer: planning.js (Slice 3b).       -->
 <div x-show="selectedWorkItem" x-cloak class="fixed inset-0 z-50" style="pointer-events: none;" @keydown.escape.window="closeWorkItem()">
     <div class="absolute inset-0 bg-overlay" @click="closeWorkItem()" style="pointer-events: auto;"></div>
-    <div class="absolute right-0 top-0 bottom-0 w-full max-w-[520px] bg-white shadow-2xl overflow-y-auto"
+    <div class="absolute right-0 top-0 bottom-0 w-full max-w-[520px] bg-bg shadow-2xl overflow-y-auto"
          x-transition:enter="transition ease-out duration-200"
          x-transition:enter-start="translate-x-full"
          x-transition:enter-end="translate-x-0"
@@ -15,7 +15,7 @@
         <!-- ── NEW-ITEM MODE — the drawer's + New item: capture box + the form fallback ── -->
         <template x-if="workItemNew">
             <div class="flex flex-col min-h-full">
-                <div class="sticky top-0 bg-white border-b border-line px-5 py-3.5 flex items-start justify-between gap-3 z-10">
+                <div class="sticky top-0 bg-bg border-b border-line px-5 py-3.5 flex items-start justify-between gap-3 z-10">
                     <div class="min-w-0">
                         <div class="text-[11px] font-mono text-faint">+ New item</div>
                         <h2 class="text-base font-bold text-text mt-0.5">Capture or add a work item</h2>
@@ -24,10 +24,10 @@
                 </div>
                 <div class="p-5 space-y-3">
                     {% with box_id = 'drawer-new-item', show_fallback = 'false' %}{% include 'components/capture_box.html' %}{% endwith %}
-                    <p class="text-[10px] font-bold uppercase tracking-wider text-faint pt-1">Or add with the form</p>
+                    <p class="text-[11px] font-medium uppercase tracking-wide text-faint pt-1">Or add with the form</p>
                     <div class="space-y-2.5">
                         <select x-model="newItemForm.project_id"
-                                class="input-premium text-[12px] px-3 py-2 rounded-xl bg-white w-full">
+                                class="input-premium text-[12px] px-3 py-2 rounded-xl bg-bg w-full">
                             <option :value="null" disabled>Pick a project…</option>
                             <template x-for="p in projects" :key="'nf-' + p.id">
                                 <option :value="p.id" x-text="p.name"></option>
@@ -38,16 +38,16 @@
                         <textarea x-model="newItemForm.description" rows="3" placeholder="Description"
                                   class="input-premium text-[13px] px-3 py-2 w-full"></textarea>
                         <div class="grid grid-cols-2 gap-2.5">
-                            <select x-model="newItemForm.priority" class="input-premium text-[12px] px-3 py-2 rounded-xl bg-white">
+                            <select x-model="newItemForm.priority" class="input-premium text-[12px] px-3 py-2 rounded-xl bg-bg">
                                 <option>Low</option><option>Medium</option><option>High</option><option>Critical</option>
                             </select>
-                            <select x-model="newItemForm.item_type" class="input-premium text-[12px] px-3 py-2 rounded-xl bg-white">
+                            <select x-model="newItemForm.item_type" class="input-premium text-[12px] px-3 py-2 rounded-xl bg-bg">
                                 <option>Feature</option><option>Enhancement</option><option>Bug</option><option>Chore</option>
                             </select>
                         </div>
                     </div>
                 </div>
-                <div class="sticky bottom-0 bg-white border-t border-line px-5 py-3 flex items-center gap-2 mt-auto">
+                <div class="sticky bottom-0 bg-bg border-t border-line px-5 py-3 flex items-center gap-2 mt-auto">
                     <button @click="closeWorkItem()" class="text-[12px] text-muted hover:text-text">Cancel</button>
                     <button @click="saveNewItem()" :disabled="!newItemForm.title?.trim() || !newItemForm.project_id"
                             class="ml-auto text-[12px] font-semibold text-white bg-accent px-4 py-2 rounded-xl hover:opacity-90 transition-all disabled:opacity-40">Add to Requirements</button>
@@ -59,7 +59,7 @@
         <template x-if="selectedWorkItem && !workItemNew">
             <div class="flex flex-col min-h-full">
                 <!-- Header: #N · project mono + ✕ -->
-                <div class="sticky top-0 bg-white border-b border-line px-5 py-3.5 flex items-start justify-between gap-3 z-10">
+                <div class="sticky top-0 bg-bg border-b border-line px-5 py-3.5 flex items-start justify-between gap-3 z-10">
                     <div class="min-w-0">
                         <div class="text-[11px] font-mono text-faint" x-text="'#' + selectedWorkItem?.id + ' · ' + (selectedWorkItem?.project || '')"></div>
                         <h2 class="text-base font-bold text-text mt-0.5" x-text="workItemEdit ? workItemEditForm.title : selectedWorkItem?.title"></h2>
@@ -72,14 +72,14 @@
                     <div class="flex items-center gap-1.5 flex-wrap">
                         <div class="relative">
                             <button @click="workItemMoveOpen = !workItemMoveOpen"
-                                    class="text-[10px] px-2 py-0.5 rounded-full bg-brand-50 text-brand-600 font-medium hover:bg-brand-100 transition-all flex items-center gap-1"
+                                    class="text-[10px] px-2 py-0.5 rounded-full bg-tone-blue-bg text-tone-blue font-medium hover:bg-hover transition-all flex items-center gap-1"
                                     title="Move to another phase">
                                 <span x-text="workCurrentPhase()"></span>
                                 <svg class="w-2.5 h-2.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.5"><path stroke-linecap="round" stroke-linejoin="round" d="M19 9l-7 7-7-7"/></svg>
                             </button>
                             <!-- Move menu: the phase chip IS the move affordance -->
-                            <div x-show="workItemMoveOpen" x-cloak class="absolute left-0 top-full mt-1 w-52 bg-white rounded-xl shadow-lift border border-line p-1.5 z-20" @click.away="workItemMoveOpen = false">
-                                <p class="px-2 py-1 text-[10px] font-semibold text-faint uppercase tracking-wider">Move to</p>
+                            <div x-show="workItemMoveOpen" x-cloak class="absolute left-0 top-full mt-1 w-52 bg-bg rounded-xl shadow-lift border border-line p-1.5 z-20" @click.away="workItemMoveOpen = false">
+                                <p class="px-2 py-1 text-[12px] font-medium text-muted">Move to</p>
                                 <template x-for="ph in itemPhases" :key="'mv-' + ph">
                                     <button @click="moveWorkItemTo(ph)"
                                             class="w-full text-left px-2.5 py-1.5 rounded-lg text-[11.5px] font-medium hover:bg-callout flex items-center justify-between gap-2"
@@ -119,7 +119,7 @@
                     <template x-if="!workItemEdit">
                         <div class="grid grid-cols-2 gap-2">
                             <div class="rounded-xl bg-callout border border-line px-3 py-2">
-                                <div class="text-[9px] font-bold uppercase tracking-wider text-faint">Status</div>
+                                <div class="text-[11px] font-medium uppercase tracking-wide text-faint">Status</div>
                                 <div class="flex items-center gap-1.5 mt-1 flex-wrap">
                                     <span class="text-[11px] font-medium" :class="(workDetail?.item?.status || selectedWorkItem?.status) === 'Blocked' ? 'text-tone-yellow' : 'text-text'" x-text="workDetail?.item?.status || selectedWorkItem?.status"></span>
                                     <template x-if="(workDetail?.item?.status || selectedWorkItem?.status) === 'Blocked'">
@@ -129,15 +129,15 @@
                                 <div class="text-[9px] text-faint mt-1 leading-snug" x-show="(workDetail?.item?.status || selectedWorkItem?.status) === 'Blocked'">Shows on Home and in the gate checks until cleared</div>
                             </div>
                             <div class="rounded-xl bg-callout border border-line px-3 py-2">
-                                <div class="text-[9px] font-bold uppercase tracking-wider text-faint">Type</div>
+                                <div class="text-[11px] font-medium uppercase tracking-wide text-faint">Type</div>
                                 <div class="text-[11px] font-medium text-text mt-1" x-text="selectedWorkItem?.item_type || '—'"></div>
                             </div>
                             <div class="rounded-xl bg-callout border border-line px-3 py-2">
-                                <div class="text-[9px] font-bold uppercase tracking-wider text-faint">Priority</div>
+                                <div class="text-[11px] font-medium uppercase tracking-wide text-faint">Priority</div>
                                 <div class="text-[11px] font-medium text-text mt-1" x-text="selectedWorkItem?.priority || '—'"></div>
                             </div>
                             <div class="rounded-xl bg-callout border border-line px-3 py-2">
-                                <div class="text-[9px] font-bold uppercase tracking-wider text-faint">Owner</div>
+                                <div class="text-[11px] font-medium uppercase tracking-wide text-faint">Owner</div>
                                 <div class="flex items-center gap-1.5 mt-1">
                                     <template x-if="selectedWorkItem?.assigned_to_name">
                                         <span class="inline-flex items-center gap-1">
@@ -149,24 +149,24 @@
                                 </div>
                             </div>
                             <div class="rounded-xl bg-callout border border-line px-3 py-2">
-                                <div class="text-[9px] font-bold uppercase tracking-wider text-faint">Release</div>
+                                <div class="text-[11px] font-medium uppercase tracking-wide text-faint">Release</div>
                                 <div class="text-[11px] font-medium text-text mt-1" x-text="selectedWorkItem?.target_release || 'Unplanned'"></div>
                                 <div class="text-[9px] text-faint mt-0.5" x-show="selectedWorkItem?.target_release && (projectReleases || []).find(r => r.version === selectedWorkItem?.target_release)" x-text="(() => { const r = (projectReleases || []).find(x => x.version === selectedWorkItem?.target_release); return r ? r.name + ' (' + r.status + ')' : ''; })()"></div>
                             </div>
                             <div class="rounded-xl bg-callout border border-line px-3 py-2">
-                                <div class="text-[9px] font-bold uppercase tracking-wider text-faint">Epic</div>
+                                <div class="text-[11px] font-medium uppercase tracking-wide text-faint">Epic</div>
                                 <div class="text-[11px] font-medium text-text mt-1 truncate" x-text="selectedWorkItem?.epic || 'None'"></div>
                             </div>
                             <div class="rounded-xl bg-callout border border-line px-3 py-2">
-                                <div class="text-[9px] font-bold uppercase tracking-wider text-faint">Primary actor</div>
+                                <div class="text-[11px] font-medium uppercase tracking-wide text-faint">Primary actor</div>
                                 <div class="text-[11px] font-medium text-text mt-1 truncate" x-text="selectedWorkItem?.primary_actor || 'No persona'"></div>
                             </div>
                             <div class="rounded-xl bg-callout border border-line px-3 py-2">
-                                <div class="text-[9px] font-bold uppercase tracking-wider text-faint">Moves KPI</div>
+                                <div class="text-[11px] font-medium uppercase tracking-wide text-faint">Moves KPI</div>
                                 <div class="text-[11px] font-medium text-text mt-1 truncate" x-text="(() => { const k = (this.traceability?.kpis || this.kpis || []).find(x => String(x.id) === String(selectedWorkItem?.kpi_id)); return k ? k.name : 'None'; })()"></div>
                             </div>
                             <div class="rounded-xl bg-callout border border-line px-3 py-2">
-                                <div class="text-[9px] font-bold uppercase tracking-wider text-faint">Points</div>
+                                <div class="text-[11px] font-medium uppercase tracking-wide text-faint">Points</div>
                                 <div class="text-[11px] font-medium text-text mt-1" x-text="selectedWorkItem?.story_points || '—'"></div>
                             </div>
                         </div>
@@ -177,13 +177,13 @@
                         <div class="space-y-3">
                             <div x-show="workDetailLoading" class="text-[11px] text-faint">loading…</div>
                             <div>
-                                <h3 class="text-[10px] font-bold uppercase tracking-wider text-faint mb-1">Description</h3>
+                                <h3 class="text-[11px] font-medium uppercase tracking-wide text-faint mb-1">Description</h3>
                                 <div class="text-[12.5px] text-text leading-relaxed md-content" x-show="workItemDescription()"
                                      x-html="renderMarkdown(workItemDescription() || '')"></div>
                                 <p class="text-[11.5px] text-faint italic" x-show="!workItemDescription()">No description yet — Edit to add one.</p>
                             </div>
                             <div x-show="workItemAcceptance()">
-                                <h3 class="text-[10px] font-bold uppercase tracking-wider text-faint mb-1">Acceptance criteria</h3>
+                                <h3 class="text-[11px] font-medium uppercase tracking-wide text-faint mb-1">Acceptance criteria</h3>
                                 <div class="text-[12.5px] text-text leading-relaxed md-content" x-html="renderMarkdown(workItemAcceptance() || '')"></div>
                             </div>
                         </div>
@@ -194,8 +194,8 @@
                          validation blocks. All three gate the release leaving
                          Planning — approve stays server-enforced. -->
                     <template x-if="!workItemEdit">
-                        <div class="rounded-2xl border border-line bg-white p-4">
-                            <h3 class="text-[10px] font-bold uppercase tracking-wider text-faint mb-1">Requirement checks</h3>
+                        <div class="rounded-xl border border-line bg-bg p-4">
+                            <h3 class="text-[11px] font-medium uppercase tracking-wide text-faint mb-1">Requirement checks</h3>
                             <p class="text-[10px] text-faint leading-relaxed mb-2.5">Ready: has a description, acceptance criteria and an owner. Validated: confirmed by both the Product Owner and the client. All three are needed before the release can leave Planning.</p>
                             <!-- Requirement readiness -->
                             <div class="rounded-xl bg-callout border border-line px-3 py-2.5">
@@ -211,8 +211,8 @@
                                 <div class="flex items-center justify-between gap-2 mt-2">
                                     <span class="text-[10px] font-medium text-muted" x-text="workRequirement?.derived ? 'Follow the rule' : 'Set by hand'"></span>
                                     <div class="flex items-center gap-1.5">
-                                        <button @click="setRequirementReady('ready')" class="text-[10px] font-medium text-tone-green border border-line px-2 py-1 rounded-lg hover:bg-white transition-all" x-text="workRequirement?.ready === 'ready' && !workRequirement?.derived ? '✓ Ready (by hand)' : 'Ready (by hand)'"></button>
-                                        <button @click="setRequirementReady('not_ready')" class="text-[10px] font-medium text-tone-yellow border border-line px-2 py-1 rounded-lg hover:bg-white transition-all" x-text="workRequirement?.ready === 'not_ready' && !workRequirement?.derived ? '✓ Not ready (by hand)' : 'Not ready (by hand)'"></button>
+                                        <button @click="setRequirementReady('ready')" class="text-[10px] font-medium text-tone-green border border-line px-2 py-1 rounded-lg hover:bg-bg transition-all" x-text="workRequirement?.ready === 'ready' && !workRequirement?.derived ? '✓ Ready (by hand)' : 'Ready (by hand)'"></button>
+                                        <button @click="setRequirementReady('not_ready')" class="text-[10px] font-medium text-tone-yellow border border-line px-2 py-1 rounded-lg hover:bg-bg transition-all" x-text="workRequirement?.ready === 'not_ready' && !workRequirement?.derived ? '✓ Not ready (by hand)' : 'Not ready (by hand)'"></button>
                                         <button @click="setRequirementReady(null)" class="text-[10px] text-faint hover:text-text px-1.5" title="Follow the rule again">↺</button>
                                     </div>
                                 </div>
@@ -229,14 +229,14 @@
                                     <span class="text-[10px] text-muted" x-text="'Product Owner' + (workRequirement?.req?.po ? ' — ' + workRequirement.req.po + (workRequirement.req.po_at ? ' · ' + workRequirement.req.po_at.slice(0, 10) : '') : '')"></span>
                                     <div class="flex items-center gap-1.5">
                                         <span class="text-[11px] text-tone-green" x-show="workRequirement?.req?.po">✓</span>
-                                        <button @click="validateRequirement('po', workRequirement?.req?.po)" class="text-[10px] font-medium text-brand-600 border border-line px-2 py-1 rounded-lg hover:bg-white transition-all" x-text="workRequirement?.req?.po ? 'Undo' : 'Sign'"></button>
+                                        <button @click="validateRequirement('po', workRequirement?.req?.po)" class="text-[10px] font-medium text-link border border-line px-2 py-1 rounded-lg hover:bg-bg transition-all" x-text="workRequirement?.req?.po ? 'Undo' : 'Sign'"></button>
                                     </div>
                                 </div>
                                 <div class="flex items-center justify-between gap-2 mt-1">
                                     <span class="text-[10px] text-muted" x-text="'Client' + (workRequirement?.req?.client ? ' — ' + workRequirement.req.client + (workRequirement.req.client_at ? ' · ' + workRequirement.req.client_at.slice(0, 10) : '') : '')"></span>
                                     <div class="flex items-center gap-1.5">
                                         <span class="text-[11px] text-tone-green" x-show="workRequirement?.req?.client">✓</span>
-                                        <button @click="validateRequirement('client', workRequirement?.req?.client)" class="text-[10px] font-medium text-brand-600 border border-line px-2 py-1 rounded-lg hover:bg-white transition-all" x-text="workRequirement?.req?.client ? 'Undo' : 'Sign'"></button>
+                                        <button @click="validateRequirement('client', workRequirement?.req?.client)" class="text-[10px] font-medium text-link border border-line px-2 py-1 rounded-lg hover:bg-bg transition-all" x-text="workRequirement?.req?.client ? 'Undo' : 'Sign'"></button>
                                     </div>
                                 </div>
                             </div>
@@ -252,14 +252,14 @@
                                     <span class="text-[10px] text-muted" x-text="'Product Owner' + (workRequirement?.criteria?.po ? ' — ' + workRequirement.criteria.po + (workRequirement.criteria.po_at ? ' · ' + workRequirement.criteria.po_at.slice(0, 10) : '') : '')"></span>
                                     <div class="flex items-center gap-1.5">
                                         <span class="text-[11px] text-tone-green" x-show="workRequirement?.criteria?.po">✓</span>
-                                        <button @click="validateCriteria('po', workRequirement?.criteria?.po)" class="text-[10px] font-medium text-brand-600 border border-line px-2 py-1 rounded-lg hover:bg-white transition-all" x-text="workRequirement?.criteria?.po ? 'Undo' : 'Sign'"></button>
+                                        <button @click="validateCriteria('po', workRequirement?.criteria?.po)" class="text-[10px] font-medium text-link border border-line px-2 py-1 rounded-lg hover:bg-bg transition-all" x-text="workRequirement?.criteria?.po ? 'Undo' : 'Sign'"></button>
                                     </div>
                                 </div>
                                 <div class="flex items-center justify-between gap-2 mt-1">
                                     <span class="text-[10px] text-muted" x-text="'Client' + (workRequirement?.criteria?.client ? ' — ' + workRequirement.criteria.client + (workRequirement.criteria.client_at ? ' · ' + workRequirement.criteria.client_at.slice(0, 10) : '') : '')"></span>
                                     <div class="flex items-center gap-1.5">
                                         <span class="text-[11px] text-tone-green" x-show="workRequirement?.criteria?.client">✓</span>
-                                        <button @click="validateCriteria('client', workRequirement?.criteria?.client)" class="text-[10px] font-medium text-brand-600 border border-line px-2 py-1 rounded-lg hover:bg-white transition-all" x-text="workRequirement?.criteria?.client ? 'Undo' : 'Sign'"></button>
+                                        <button @click="validateCriteria('client', workRequirement?.criteria?.client)" class="text-[10px] font-medium text-link border border-line px-2 py-1 rounded-lg hover:bg-bg transition-all" x-text="workRequirement?.criteria?.client ? 'Undo' : 'Sign'"></button>
                                     </div>
                                 </div>
                             </div>
@@ -269,7 +269,7 @@
                     <!-- Depends on (handoff 21): '+ Add a dependency…' + list -->
                     <template x-if="!workItemEdit">
                         <div>
-                            <div class="text-[10px] font-bold uppercase tracking-wider text-faint mb-1.5">Depends on</div>
+                            <div class="text-[11px] font-medium uppercase tracking-wide text-faint mb-1.5">Depends on</div>
                             <div class="space-y-1.5" x-show="(workDetail?.item?.depends_on || []).length > 0 || (selectedWorkItem?.depends_on || []).length > 0">
                                 <template x-for="dep in ((workDetail?.item?.depends_on || []).length ? workDetail.item.depends_on : (selectedWorkItem?.depends_on || []))" :key="'wdep-' + dep.id">
                                     <div class="flex items-center gap-2 px-2.5 py-2 rounded-xl bg-callout border border-line">
@@ -281,10 +281,10 @@
                             </div>
                             <div class="relative mt-1.5" @click.away="workDependencyPickerOpen = false">
                                 <button type="button" @click="workDependencyPickerOpen = !workDependencyPickerOpen"
-                                        class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full border border-dashed border-line text-[11px] font-medium text-muted hover:border-brand-400 hover:text-brand-600 transition-colors">
+                                        class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full border border-dashed border-line text-[11px] font-medium text-muted hover:border-line hover:text-text transition-colors">
                                     + Add a dependency…
                                 </button>
-                                <div x-show="workDependencyPickerOpen" x-cloak class="absolute z-20 mt-1 w-full rounded-xl border border-line bg-white shadow-lg p-2 left-0 max-h-52 overflow-y-auto">
+                                <div x-show="workDependencyPickerOpen" x-cloak class="absolute z-20 mt-1 w-full rounded-xl border border-line bg-bg shadow-lg p-2 left-0 max-h-52 overflow-y-auto">
                                     <template x-for="opt in workDependencyOptions" :key="'wdopt-' + opt.id">
                                         <button type="button" @click="addWorkDependency(opt.id)" class="w-full flex items-center gap-2 px-2 py-1.5 rounded-lg hover:bg-callout text-left transition-colors">
                                             <span class="font-mono text-[10px] text-faint flex-shrink-0" x-text="itemCode(opt)"></span>
@@ -303,7 +303,7 @@
                     <!-- Edit mode: swaps inline in place (interaction rule 4) -->
                     <template x-if="workItemEdit">
                         <div class="space-y-2.5">
-                            <h4 class="text-[13px] font-bold text-brand-600">✎ Edit item</h4>
+                            <h4 class="text-[13px] font-bold text-link">✎ Edit item</h4>
                             <input x-model="workItemEditForm.title" placeholder="Title"
                                    class="input-premium text-[13px] px-3 py-2 w-full">
                             <textarea x-model="workItemEditForm.description" rows="4" placeholder="Description"
@@ -312,10 +312,10 @@
                             <textarea x-model="workItemEditForm.acceptance_criteria" rows="2" placeholder="Acceptance criteria"
                                       class="input-premium text-[13px] px-3 py-2 w-full"></textarea>
                             <div class="grid grid-cols-3 gap-2.5">
-                                <select x-model="workItemEditForm.priority" class="input-premium text-[12px] px-2 py-2 rounded-xl bg-white">
+                                <select x-model="workItemEditForm.priority" class="input-premium text-[12px] px-2 py-2 rounded-xl bg-bg">
                                     <option>Low</option><option>Medium</option><option>High</option><option>Critical</option>
                                 </select>
-                                <select x-model="workItemEditForm.item_type" class="input-premium text-[12px] px-2 py-2 rounded-xl bg-white">
+                                <select x-model="workItemEditForm.item_type" class="input-premium text-[12px] px-2 py-2 rounded-xl bg-bg">
                                     <option value="">Type</option><option>Feature</option><option>Enhancement</option><option>Bug</option><option>Chore</option>
                                 </select>
                                 <input x-model="workItemEditForm.story_points" type="number" placeholder="Points"
@@ -335,14 +335,14 @@
                         <div class="absolute left-0 top-0 bottom-0 w-0.5 bg-accent "></div>
                         <div class="flex items-center gap-2 mb-1.5">
                             <svg class="w-3.5 h-3.5 text-accent" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M13 10V3L4 14h7v7l9-11h-7z"/></svg>
-                            <span class="text-[9px] font-bold uppercase tracking-wider text-accent">Project Brief</span>
+                            <span class="text-[11px] font-medium uppercase tracking-wide text-accent">Project Brief</span>
                         </div>
                         <p class="text-[12px] text-muted leading-relaxed" x-text="workDetail?.brief?.narrative || ''"></p>
                     </div>
 
                     <!-- Tags row — the SAME tag picker, re-hosted (modals/task.html pattern) -->
                     <div>
-                        <div class="text-[10px] font-bold uppercase tracking-wider text-faint mb-1.5">Tags</div>
+                        <div class="text-[11px] font-medium uppercase tracking-wide text-faint mb-1.5">Tags</div>
                         <div class="flex items-center gap-1.5 flex-wrap">
                             <template x-for="tag in (selectedWorkItem?.tags || [])" :key="'wt-' + tag.id">
                                 <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full border text-[11px] font-medium" :class="tagChipClass(tag.color)">
@@ -354,16 +354,16 @@
                             </template>
                             <div class="relative" @click.away="workTagPickerOpen = false">
                                 <button type="button" @click="workTagPickerOpen = !workTagPickerOpen"
-                                        class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full border border-dashed border-line text-[11px] font-medium text-muted hover:border-brand-400 hover:text-brand-600 transition-colors">
+                                        class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full border border-dashed border-line text-[11px] font-medium text-muted hover:border-line hover:text-text transition-colors">
                                     + Add tag
                                 </button>
-                                <div x-show="workTagPickerOpen" x-cloak class="absolute z-20 mt-1 w-60 rounded-xl border border-line bg-white shadow-lg p-2.5 left-0">
+                                <div x-show="workTagPickerOpen" x-cloak class="absolute z-20 mt-1 w-60 rounded-xl border border-line bg-bg shadow-lg p-2.5 left-0">
                                     <input x-model="workTagName" type="text" placeholder="New tag name…" @keydown.enter.prevent="createWorkTagInline()"
-                                           class="w-full px-2.5 py-1.5 rounded-lg border border-line text-[12px] outline-none focus:ring-2 focus:ring-brand-400 focus:border-brand-400 mb-1.5">
+                                           class="w-full px-2.5 py-1.5 rounded-lg border border-line text-[12px] outline-none focus:ring-2 focus:border-accent focus:border-line mb-1.5">
                                     <div class="flex items-center gap-1.5 mb-2">
                                         <template x-for="c in ['indigo', 'violet', 'blue', 'emerald', 'amber', 'rose', 'slate']" :key="'wtc-' + c">
                                             <button type="button" @click="workTagColor = c" class="w-4 h-4 rounded-full border border-black/10 transition-all"
-                                                    :class="[tagDotClass(c), workTagColor === c ? 'ring-2 ring-offset-1 ring-brand-300' : '']"></button>
+                                                    :class="[tagDotClass(c), workTagColor === c ? 'ring-2 ring-offset-1 ring-line' : '']"></button>
                                         </template>
                                     </div>
                                     <div class="max-h-40 overflow-y-auto space-y-0.5">
@@ -383,7 +383,7 @@
 
                     <!-- Assignees row — the same toggle picker (single assignee on backlog items) -->
                     <div>
-                        <div class="text-[10px] font-bold uppercase tracking-wider text-faint mb-1.5">Assignee</div>
+                        <div class="text-[11px] font-medium uppercase tracking-wide text-faint mb-1.5">Assignee</div>
                         <div class="flex items-center gap-1.5 flex-wrap">
                             <template x-if="selectedWorkItem?.assigned_to_name">
                                 <span class="inline-flex items-center gap-1.5 pl-1 pr-2 py-0.5 rounded-full bg-callout text-[11px] font-medium text-text">
@@ -398,16 +398,16 @@
                             </template>
                             <div class="relative" @click.away="workAssigneeOpen = false">
                                 <button type="button" @click="workAssigneeOpen = !workAssigneeOpen"
-                                        class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full border border-dashed border-line text-[11px] font-medium text-muted hover:border-brand-400 hover:text-brand-600 transition-colors">
+                                        class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full border border-dashed border-line text-[11px] font-medium text-muted hover:border-line hover:text-text transition-colors">
                                     <span x-text="selectedWorkItem?.assigned_to_name ? 'Change' : 'Assign'"></span>
                                 </button>
-                                <div x-show="workAssigneeOpen" x-cloak class="absolute z-20 mt-1 w-56 rounded-xl border border-line bg-white shadow-lg p-2 left-0 max-h-48 overflow-y-auto">
+                                <div x-show="workAssigneeOpen" x-cloak class="absolute z-20 mt-1 w-56 rounded-xl border border-line bg-bg shadow-lg p-2 left-0 max-h-48 overflow-y-auto">
                                     <template x-for="u in users" :key="'wau-' + u.id">
                                         <button type="button" @click="setWorkItemAssignee(u.id)" class="w-full flex items-center gap-2 px-2 py-1.5 rounded-lg hover:bg-callout text-left transition-colors">
                                             <span class="w-5 h-5 rounded-full text-[8px] font-bold text-white flex items-center justify-center flex-shrink-0" :class="avatarColor(u.name || '?')"
                                                   x-text="(u.name || '?').split(' ').map(w => w[0]).join('').slice(0, 2)"></span>
                                             <span class="text-[12px] font-medium text-text flex-1" x-text="u.name"></span>
-                                            <svg x-show="selectedWorkItem?.assigned_to === u.id" class="w-3.5 h-3.5 text-brand-600" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.5"><path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7"/></svg>
+                                            <svg x-show="selectedWorkItem?.assigned_to === u.id" class="w-3.5 h-3.5 text-link" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.5"><path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7"/></svg>
                                         </button>
                                     </template>
                                     <div x-show="users.length === 0" class="text-[11px] text-faint px-2 py-1.5">No members loaded yet.</div>
@@ -418,7 +418,7 @@
 
                     <!-- Comment thread — append-only, input pinned at the block bottom, Enter posts -->
                     <div>
-                        <div class="text-[10px] font-bold uppercase tracking-wider text-faint mb-1.5">
+                        <div class="text-[11px] font-medium uppercase tracking-wide text-faint mb-1.5">
                             Comments <span x-show="workItemComments.length > 0" x-text="'(' + workItemComments.length + ')'"></span>
                         </div>
                         <div class="space-y-2.5 max-h-56 overflow-y-auto mb-2">
@@ -439,15 +439,15 @@
                         </div>
                         <div class="flex items-center gap-2">
                             <input x-model="workItemCommentForm" type="text" placeholder="Add a comment…" @keydown.enter.prevent="postWorkItemComment()"
-                                   class="flex-1 min-w-0 px-3 py-1.5 rounded-lg border border-line text-[12px] bg-white outline-none focus:ring-2 focus:ring-brand-400">
-                            <button @click="postWorkItemComment()" class="px-2.5 py-1.5 rounded-lg bg-brand-600 text-white text-[11px] font-semibold hover:bg-brand-700 transition-colors">Post</button>
+                                   class="flex-1 min-w-0 px-3 py-1.5 rounded-lg border border-line text-[12px] bg-bg outline-none focus:ring-2 focus:border-accent">
+                            <button @click="postWorkItemComment()" class="px-2.5 py-1.5 rounded-lg bg-accent text-white text-[11px] font-semibold hover:bg-accent-hover transition-colors">Post</button>
                         </div>
                     </div>
 
                     <!-- Proofs / sub-items -->
                     <div class="grid grid-cols-2 gap-3" x-show="workItemProofs.length > 0 || workItemSubitems.length > 0">
                         <div x-show="workItemProofs.length > 0">
-                            <div class="text-[10px] font-bold uppercase tracking-wider text-faint mb-1.5" x-text="'Proofs (' + workItemProofs.length + ')'"></div>
+                            <div class="text-[11px] font-medium uppercase tracking-wide text-faint mb-1.5" x-text="'Proofs (' + workItemProofs.length + ')'"></div>
                             <div class="space-y-1">
                                 <template x-for="pr in workItemProofs" :key="'wpr-' + pr.id">
                                     <div class="flex items-center gap-1.5 text-[11.5px] text-muted">
@@ -458,7 +458,7 @@
                             </div>
                         </div>
                         <div x-show="workItemSubitems.length > 0">
-                            <div class="text-[10px] font-bold uppercase tracking-wider text-faint mb-1.5" x-text="'Sub-items (' + workItemSubitems.length + ')'"></div>
+                            <div class="text-[11px] font-medium uppercase tracking-wide text-faint mb-1.5" x-text="'Sub-items (' + workItemSubitems.length + ')'"></div>
                             <div class="space-y-1">
                                 <template x-for="sub in workItemSubitems" :key="'wsub-' + sub.id">
                                     <div class="flex items-center gap-1.5 text-[11.5px] text-muted">
@@ -473,16 +473,16 @@
 
                 <!-- Footer: view mode → Close | Open in Projects | Edit + phase verbs -->
                 <template x-if="!workItemEdit">
-                    <div class="sticky bottom-0 bg-white border-t border-line px-5 py-3 flex items-center gap-2 mt-auto">
+                    <div class="sticky bottom-0 bg-bg border-t border-line px-5 py-3 flex items-center gap-2 mt-auto">
                         <button @click="closeWorkItem()" class="text-[12px] text-muted hover:text-text">Close</button>
                         <button @click="openProjectById(selectedWorkItem?.project_id)"
-                                class="text-[11.5px] font-medium text-brand-700 border border-brand-200 bg-white px-3 py-1.5 rounded-xl hover:bg-brand-50 transition-all">Open in Projects</button>
+                                class="text-[11.5px] font-medium text-text border border-line bg-bg px-3 py-1.5 rounded-xl hover:bg-callout transition-all">Open in Projects</button>
                         <span class="text-[10px] text-faint" x-show="!workItemEdit">Changes save as you go</span>
                         <div class="flex items-center gap-2 ml-auto">
                             <button x-show="workCurrentPhase() === 'Testing'" @click="sendBackWorkItem(selectedWorkItem?.id)"
                                     class="text-[11.5px] font-medium text-tone-red bg-tone-red-bg hover:bg-tone-red-bg px-3 py-1.5 rounded-lg transition-all">↩ Send back to Dev</button>
                             <button @click="startWorkItemEdit()"
-                                    class="text-[11.5px] font-medium text-brand-600 bg-brand-50 hover:bg-brand-100 px-3 py-1.5 rounded-lg transition-all">✏ Edit</button>
+                                    class="text-[11.5px] font-medium text-link bg-callout hover:bg-hover px-3 py-1.5 rounded-lg transition-all">✏ Edit</button>
                             <button x-show="workAdvanceAllowed()" @click="advanceWorkItem(selectedWorkItem?.id)"
                                     class="text-[11.5px] font-medium text-white btn-primary px-3 py-1.5 rounded-lg transition-all" x-text="workAdvanceLabel()"></button>
                             <span x-show="workCurrentPhase() === 'Ready for UAT'" class="text-[10.5px] text-tone-green font-medium">✓ Ready for UAT — add to a release</span>
@@ -491,7 +491,7 @@
                 </template>
                 <!-- Footer: edit mode → Save | Cancel -->
                 <template x-if="workItemEdit">
-                    <div class="sticky bottom-0 bg-white border-t border-line px-5 py-3 flex items-center gap-2 mt-auto">
+                    <div class="sticky bottom-0 bg-bg border-t border-line px-5 py-3 flex items-center gap-2 mt-auto">
                         <button @click="workItemEdit = false" class="text-[12px] text-muted hover:text-text">Cancel</button>
                         <button @click="saveWorkItemEdit()"
                                 class="ml-auto text-[12px] font-semibold text-white bg-accent px-4 py-2 rounded-xl hover:opacity-90 transition-all">Save Changes</button>

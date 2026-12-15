@@ -163,7 +163,7 @@
                         </div>
                             <div class="grid grid-cols-2 gap-2.5">
                                 <div>
-                                    <label class="text-[10px] font-bold uppercase tracking-wider text-faint">Release <span class="normal-case font-medium opacity-70">optional</span></label>
+                                    <label class="text-[11px] font-medium uppercase tracking-wide text-faint">Release <span class="normal-case font-medium opacity-70">optional</span></label>
                                     <select x-model="decisionNewForm.release_id" @change="loadDecisionFormOptions()" class="input-premium text-[12px] px-3 py-2 rounded-xl bg-bg w-full">
                                         <option :value="null">None</option>
                                         <template x-for="r in decisionFormReleases" :key="'dfr-' + r.id">
@@ -172,19 +172,19 @@
                                     </select>
                                 </div>
                                 <div>
-                                    <label class="text-[10px] font-bold uppercase tracking-wider text-faint">What happens next</label>
+                                    <label class="text-[11px] font-medium uppercase tracking-wide text-faint">What happens next</label>
                                     <div class="text-[10px] text-faint leading-relaxed pt-1.5" x-text="'Saved as #' + decisionNextId + ', dated today. It can\'t be edited after this.'"></div>
                                 </div>
                             </div>
                             <!-- Items it affects (handoff 26): multi-pick over the project's items -->
                             <div>
-                                <label class="text-[10px] font-bold uppercase tracking-wider text-faint">Items it affects <span class="normal-case font-medium opacity-70" x-text="'optional · ' + decisionPickedCount + ' picked'"></span></label>
+                                <label class="text-[11px] font-medium uppercase tracking-wide text-faint">Items it affects <span class="normal-case font-medium opacity-70" x-text="'optional · ' + decisionPickedCount + ' picked'"></span></label>
                                 <div class="relative mt-1" @click.away="decisionItemPickerOpen = false">
                                     <button type="button" @click="decisionItemPickerOpen = !decisionItemPickerOpen"
-                                            class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full border border-dashed border-line text-[11px] font-medium text-muted hover:border-brand-400 hover:text-brand-600 transition-colors">
+                                            class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full border border-dashed border-line text-[11px] font-medium text-muted hover:border-line hover:text-text transition-colors">
                                         <span x-text="decisionPickedCount ? decisionPickedCount + ' picked' : 'Pick items…'"></span>
                                     </button>
-                                    <div x-show="decisionItemPickerOpen" x-cloak class="absolute z-20 mt-1 w-full rounded-xl border border-line bg-white shadow-lg p-2 left-0 max-h-52 overflow-y-auto">
+                                    <div x-show="decisionItemPickerOpen" x-cloak class="absolute z-20 mt-1 w-full rounded-xl border border-line bg-bg shadow-lg p-2 left-0 max-h-52 overflow-y-auto">
                                         <template x-for="opt in decisionFormItems" :key="'dfi-' + opt.id">
                                             <button type="button" @click="toggleDecisionItem(opt.id)" class="w-full flex items-center gap-2 px-2 py-1.5 rounded-lg hover:bg-callout text-left transition-colors">
                                                 <span class="text-[11px] w-3.5 text-tone-green" x-text="(decisionNewForm.item_ids || []).includes(opt.id) ? '✓' : ''"></span>
@@ -198,7 +198,7 @@
                                 <div class="text-[10px] text-faint mt-1" x-text="'Shown on ' + decisionPickedCount + ' item' + (decisionPickedCount === 1 ? '' : 's') + ', so anyone opening them sees why.'"></div>
                             </div>
                             <div class="rounded-xl bg-callout border border-line px-3 py-2.5">
-                                <div class="text-[10px] font-bold uppercase tracking-wider text-faint mb-1">What happens next</div>
+                                <div class="text-[11px] font-medium uppercase tracking-wide text-faint mb-1">What happens next</div>
                                 <ul class="text-[10px] text-muted leading-relaxed space-y-0.5">
                                     <li x-text="'· Saved as #' + decisionNextId + ', dated today. It can\'t be edited after this.'"></li>
                                     <li>· 2 people are notified: the project lead, gate role holders and owners of its work.</li>
@@ -252,29 +252,29 @@
                         <template x-if="!decisionEdit">
                             <div class="space-y-3">
                                 <div>
-                                    <p class="text-[10px] font-bold uppercase tracking-wider text-faint">Decision</p>
+                                    <p class="text-[11px] font-medium uppercase tracking-wide text-faint">Decision</p>
                                     <p class="text-[13px] text-text whitespace-pre-wrap mt-1" x-text="decisionDetail?.decision || selectedDecision.decision"></p>
                                 </div>
                                 <div x-show="decisionDetail?.rationale">
-                                    <p class="text-[10px] font-bold uppercase tracking-wider text-faint">Rationale</p>
+                                    <p class="text-[11px] font-medium uppercase tracking-wide text-faint">Rationale</p>
                                     <p class="text-[13px] text-text whitespace-pre-wrap mt-1" x-text="decisionDetail?.rationale"></p>
                                 </div>
                                 <div x-show="decisionDetail?.alternatives">
-                                    <p class="text-[10px] font-bold uppercase tracking-wider text-faint">Alternatives considered</p>
+                                    <p class="text-[11px] font-medium uppercase tracking-wide text-faint">Alternatives considered</p>
                                     <p class="text-[13px] text-text whitespace-pre-wrap mt-1" x-text="decisionDetail?.alternatives"></p>
                                 </div>
 
                                 <!-- Lineage: chained predecessor · approval request · backlog item · successors -->
                                 <div x-show="decisionPredecessor || decisionApproval || decisionDetail?.item_id || decisionSuccessors.length > 0" class="border-t border-line pt-3">
-                                    <p class="text-[10px] font-bold uppercase tracking-wider text-faint mb-2">Lineage</p>
+                                    <p class="text-[11px] font-medium uppercase tracking-wide text-faint mb-2">Lineage</p>
                                     <div class="space-y-1.5">
                                         <button x-show="decisionPredecessor" @click="openDecisionById(decisionPredecessor.id)"
-                                                class="inline-flex items-center gap-1.5 text-[11px] font-medium text-brand-700 bg-brand-50 border border-brand-200 px-2.5 py-1 rounded-full hover:bg-brand-100 transition-all">
+                                                class="inline-flex items-center gap-1.5 text-[11px] font-medium text-text bg-callout border border-line px-2.5 py-1 rounded-full hover:bg-hover transition-all">
                                             <span x-text="'Supersedes #' + decisionPredecessor?.id"></span>
                                             <span class="text-faint truncate max-w-40" x-text="decisionPredecessor?.title"></span>
                                         </button>
                                         <button x-show="decisionApproval" @click="openApprovalProject()"
-                                                class="inline-flex items-center gap-1.5 text-[11px] font-medium text-brand-700 bg-brand-50 border border-brand-200 px-2.5 py-1 rounded-full hover:bg-brand-100 transition-all">
+                                                class="inline-flex items-center gap-1.5 text-[11px] font-medium text-text bg-callout border border-line px-2.5 py-1 rounded-full hover:bg-hover transition-all">
                                             <span x-text="'Approval #' + decisionApproval?.id"></span>
                                             <span class="text-faint truncate max-w-40" x-text="decisionApproval?.title"></span>
                                         </button>
@@ -297,24 +297,24 @@
                                      Phase change (gate) + History -->
                                 <div class="border-t border-line pt-3 grid grid-cols-2 gap-2">
                                     <div class="rounded-xl bg-callout border border-line px-3 py-2">
-                                        <div class="text-[9px] font-bold uppercase tracking-wider text-faint">Release</div>
+                                        <div class="text-[11px] font-medium uppercase tracking-wide text-faint">Release</div>
                                         <div class="text-[11px] font-medium text-text mt-1 truncate" x-text="decisionDetail?.release ? (decisionDetail.release.version + ' ' + decisionDetail.release.name) : 'None'"></div>
                                     </div>
                                     <div class="rounded-xl bg-callout border border-line px-3 py-2">
-                                        <div class="text-[9px] font-bold uppercase tracking-wider text-faint">Items</div>
+                                        <div class="text-[11px] font-medium uppercase tracking-wide text-faint">Items</div>
                                         <div class="text-[11px] font-medium text-text mt-1 truncate" x-text="(decisionDetail?.items || []).length ? decisionDetail.items.map(i => i.title).join(', ') : 'None linked'"></div>
                                     </div>
                                 </div>
                                 <div class="border-t border-line pt-3">
-                                    <p class="text-[10px] font-bold uppercase tracking-wider text-faint">Notified · <span x-text="(decisionDetail?.notified || []).length"></span></p>
+                                    <p class="text-[11px] font-medium uppercase tracking-wide text-faint">Notified · <span x-text="(decisionDetail?.notified || []).length"></span></p>
                                     <p class="text-[10px] text-faint mt-1" x-text="(decisionDetail?.notified || []).length ? 'The project lead, gate role holders and owners of its work.' : 'No one else was notified.'"></p>
                                 </div>
                                 <div class="border-t border-line pt-3" x-show="decisionDetail?.source === 'gate' && decisionApproval?.target_phase">
-                                    <p class="text-[10px] font-bold uppercase tracking-wider text-faint mb-1">Phase change</p>
+                                    <p class="text-[11px] font-medium uppercase tracking-wide text-faint mb-1">Phase change</p>
                                     <p class="text-[11px] text-muted">→ <span x-text="decisionApproval?.target_phase"></span></p>
                                 </div>
                                 <div class="border-t border-line pt-3">
-                                    <p class="text-[10px] font-bold uppercase tracking-wider text-faint mb-1">History</p>
+                                    <p class="text-[11px] font-medium uppercase tracking-wide text-faint mb-1">History</p>
                                     <div class="space-y-1">
                                         <template x-if="decisionPredecessor">
                                             <button @click="openDecisionById(decisionPredecessor.id)" class="w-full flex items-center gap-2 text-left px-2 py-1 rounded-lg hover:bg-callout transition-colors">
@@ -362,7 +362,7 @@
 
                         <!-- SUPERSEDE: the successor form (POST /decisions/{id}/supersede → 201) -->
                         <div x-show="decisionSupersedeOpen && !decisionEdit" x-cloak class="border-t border-line pt-3 space-y-2.5">
-                            <p class="text-[10px] font-bold uppercase tracking-wider text-tone-yellow">Supersede this decision</p>
+                            <p class="text-[11px] font-medium uppercase tracking-wide text-tone-yellow">Supersede this decision</p>
                             <p class="text-[11px] text-faint leading-snug">The new decision chains to this one (#<span x-text="decisionDetail?.id || selectedDecision.id"></span>); this record is marked superseded.</p>
                             <input x-model="decisionSupersedeForm.title" placeholder="Successor title"
                                    class="input-premium text-[13px] px-3 py-2 w-full">

@@ -1701,8 +1701,8 @@ phaseDotColor(phase) {
 priorityColor(priority) {
     return {
         'Critical': 'bg-tone-red-bg text-tone-red',
-        'High': 'bg-tone-yellow-bg text-tone-yellow',
-        'Medium': 'bg-tone-purple-bg text-accent',
+        'High': 'bg-tone-orange-bg text-tone-orange',
+        'Medium': 'bg-tone-yellow-bg text-tone-yellow',
         'Low': 'bg-callout text-muted',
     }[priority] || 'bg-callout text-muted';
 },

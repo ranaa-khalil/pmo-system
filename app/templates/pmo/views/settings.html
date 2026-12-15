@@ -43,7 +43,7 @@
                 <div x-show="settingsTab === 'workspace'" x-cloak class="space-y-6">
                     <div x-show="canManageUsers" class="contents">
                     <!-- Tenant General card -->
-                    <div class="surface rounded-2xl border border-line p-6">
+                    <div class="surface rounded-xl border border-line p-6">
                         <h3 class="text-[14px] font-semibold text-text mb-4">Organisation</h3>
                         <div class="space-y-3 text-[13px]">
                             <div class="flex justify-between py-2 border-b border-line">
@@ -56,7 +56,7 @@
                             </div>
                             <div class="flex justify-between py-2 border-b border-line">
                                 <span class="text-faint">Plan</span>
-                                <span class="font-medium text-brand-600 capitalize" x-text="currentTenant?.plan || 'free'"></span>
+                                <span class="font-medium text-link capitalize" x-text="currentTenant?.plan || 'free'"></span>
                             </div>
                             <div class="flex justify-between py-2 border-b border-line">
                                 <span class="text-faint">Status</span>
@@ -73,30 +73,30 @@
                     </div>
                     <div x-show="canManageUsers" class="contents">
                     <!-- Plan card (read-only — assigned by system admin) -->
-                    <div class="surface rounded-2xl border border-line p-6">
+                    <div class="surface rounded-xl border border-line p-6">
                         <h3 class="text-[14px] font-semibold text-text mb-1">Plan and usage</h3>
                         <p class="text-[11px] text-faint mb-4">Your plan is assigned by the system administrator.</p>
                         <div class="flex items-center gap-3 mb-4">
                             <span class="text-[20px] font-bold text-text" x-text="usageCurrent.plan_name || 'No plan assigned'"></span>
-                            <span class="text-[10px] font-bold px-2 py-1 rounded uppercase tracking-wider bg-brand-50 text-brand-600" x-show="usageCurrent.plan_name">Active</span>
+                            <span class="text-[10px] font-bold px-2 py-1 rounded uppercase tracking-wide bg-tone-blue-bg text-tone-blue" x-show="usageCurrent.plan_name">Active</span>
                         </div>
                         <div class="grid grid-cols-3 gap-3" x-show="usageCurrent.plan_name">
                             <div class="bg-callout rounded-xl p-3 text-center">
-                                <div class="text-[10px] font-semibold uppercase tracking-wider text-faint">Members</div>
+                                <div class="text-[11px] font-medium uppercase tracking-wide text-faint">Members</div>
                                 <div class="text-[16px] font-bold text-text mt-1">
                                     <span x-text="usageCurrent.users || 0"></span>
                                     <span class="text-[11px] text-faint" x-text="' / ' + (tenantLimitsForm.max_users >= 999999 ? '∞' : tenantLimitsForm.max_users)"></span>
                                 </div>
                             </div>
                             <div class="bg-callout rounded-xl p-3 text-center">
-                                <div class="text-[10px] font-semibold uppercase tracking-wider text-faint">Projects</div>
+                                <div class="text-[11px] font-medium uppercase tracking-wide text-faint">Projects</div>
                                 <div class="text-[16px] font-bold text-text mt-1">
                                     <span x-text="usageCurrent.projects || 0"></span>
                                     <span class="text-[11px] text-faint" x-text="' / ' + (tenantLimitsForm.max_projects >= 999999 ? '∞' : tenantLimitsForm.max_projects)"></span>
                                 </div>
                             </div>
                             <div class="bg-callout rounded-xl p-3 text-center">
-                                <div class="text-[10px] font-semibold uppercase tracking-wider text-faint">Clients</div>
+                                <div class="text-[11px] font-medium uppercase tracking-wide text-faint">Clients</div>
                                 <div class="text-[16px] font-bold text-text mt-1">
                                     <span x-text="usageCurrent.clients || 0"></span>
                                     <span class="text-[11px] text-faint" x-text="' / ' + (tenantLimitsForm.max_clients >= 999999 ? '∞' : tenantLimitsForm.max_clients)"></span>
@@ -104,7 +104,7 @@
                             </div>
                             <!-- FR-T6 counters: AI calls (month), proof storage, client portals -->
                             <div class="bg-callout rounded-xl p-3 text-center">
-                                <div class="text-[10px] font-semibold uppercase tracking-wider text-faint">AI Calls</div>
+                                <div class="text-[11px] font-medium uppercase tracking-wide text-faint">AI Calls</div>
                                 <div class="text-[16px] font-bold text-text mt-1">
                                     <span x-text="usageCurrent.ai_calls || 0"></span>
                                     <span class="text-[11px] text-faint" x-text="' / ' + ((usageCurrent.ai_calls_limit ?? 999999) >= 999999 ? '∞' : usageCurrent.ai_calls_limit)"></span>
@@ -119,11 +119,11 @@
                                 </div>
                             </div>
                             <div class="bg-callout rounded-xl p-3 text-center">
-                                <div class="text-[10px] font-semibold uppercase tracking-wider text-faint">Storage</div>
+                                <div class="text-[11px] font-medium uppercase tracking-wide text-faint">Storage</div>
                                 <div class="text-[14px] font-bold text-text mt-1.5" x-text="usageCurrent.storage_display || '0 B / ∞'"></div>
                             </div>
                             <div class="bg-callout rounded-xl p-3 text-center">
-                                <div class="text-[10px] font-semibold uppercase tracking-wider text-faint">Portals</div>
+                                <div class="text-[11px] font-medium uppercase tracking-wide text-faint">Portals</div>
                                 <div class="text-[16px] font-bold text-text mt-1">
                                     <span x-text="usageCurrent.portals || 0"></span>
                                     <span class="text-[11px] text-faint" x-text="' / ' + ((usageCurrent.portals_limit ?? 999999) >= 999999 ? '∞' : usageCurrent.portals_limit)"></span>
@@ -134,7 +134,7 @@
 
                     </div>
                     <!-- System info card -->
-                    <div class="surface rounded-2xl border border-line p-6">
+                    <div class="surface rounded-xl border border-line p-6">
                         <h3 class="text-[14px] font-semibold text-text mb-4">System</h3>
                         <div class="space-y-2 text-[13px]">
                             <div class="flex justify-between py-2 border-b border-line">
@@ -143,7 +143,7 @@
                             </div>
                             <div class="flex justify-between py-2 border-b border-line">
                                 <span class="text-faint">API Docs</span>
-                                <a href="/docs" target="_blank" class="font-medium text-brand-600 hover:text-brand-700">Swagger UI →</a>
+                                <a href="/docs" target="_blank" class="font-medium text-link hover:text-text">Swagger UI →</a>
                             </div>
                             <div class="flex justify-between py-2 border-b border-line">
                                 <span class="text-faint">Models</span>
@@ -165,16 +165,16 @@
                     </div>
                     <div x-show="canManageUsers" class="contents">
                     <!-- Assign Account Manager card -->
-                    <div x-show="canAssignAM" x-cloak class="surface rounded-2xl border border-line p-6">
+                    <div x-show="canAssignAM" x-cloak class="surface rounded-xl border border-line p-6">
                         <h3 class="text-[14px] font-semibold text-text mb-4">Assign Account Manager to Client</h3>
                         <div class="grid grid-cols-2 gap-2">
-                            <select x-model="amForm.client_id" class="input-premium text-[13px] rounded-[10px] px-3 py-2 bg-white">
+                            <select x-model="amForm.client_id" class="input-premium text-[13px] rounded-[10px] px-3 py-2 bg-bg">
                                 <option value="">Select client...</option>
                                 <template x-for="c in clients" :key="c.id">
                                     <option :value="c.id" x-text="c.name"></option>
                                 </template>
                             </select>
-                            <select x-model="amForm.user_id" class="input-premium text-[13px] rounded-[10px] px-3 py-2 bg-white">
+                            <select x-model="amForm.user_id" class="input-premium text-[13px] rounded-[10px] px-3 py-2 bg-bg">
                                 <option value="">Select user...</option>
                                 <template x-for="u in users" :key="u.id">
                                     <option :value="u.id" x-text="u.name"></option>
@@ -186,16 +186,16 @@
                     </div>
                     <div x-show="canManageUsers" class="contents">
                     <!-- Assign Project Manager card -->
-                    <div x-show="canAssignPM" x-cloak class="surface rounded-2xl border border-line p-6">
+                    <div x-show="canAssignPM" x-cloak class="surface rounded-xl border border-line p-6">
                         <h3 class="text-[14px] font-semibold text-text mb-4">Assign Project Manager to Project</h3>
                         <div class="grid grid-cols-2 gap-2">
-                            <select x-model="pmForm.project_id" class="input-premium text-[13px] rounded-[10px] px-3 py-2 bg-white">
+                            <select x-model="pmForm.project_id" class="input-premium text-[13px] rounded-[10px] px-3 py-2 bg-bg">
                                 <option value="">Select project...</option>
                                 <template x-for="p in projects" :key="p.id">
                                     <option :value="p.id" x-text="p.name"></option>
                                 </template>
                             </select>
-                            <select x-model="pmForm.user_id" class="input-premium text-[13px] rounded-[10px] px-3 py-2 bg-white">
+                            <select x-model="pmForm.user_id" class="input-premium text-[13px] rounded-[10px] px-3 py-2 bg-bg">
                                 <option value="">Select user...</option>
                                 <template x-for="u in users" :key="u.id">
                                     <option :value="u.id" x-text="u.name"></option>
@@ -207,22 +207,22 @@
                     </div>
                     <div x-show="canManageUsers" class="contents">
                     <!-- Assign Role card -->
-                    <div x-show="canAssignRoles" x-cloak class="surface rounded-2xl border border-line p-6">
+                    <div x-show="canAssignRoles" x-cloak class="surface rounded-xl border border-line p-6">
                         <h3 class="text-[14px] font-semibold text-text mb-4">Assign RACI Role to User</h3>
                         <div class="grid grid-cols-3 gap-2">
-                            <select x-model="assignmentForm.user_id" class="input-premium text-[13px] rounded-[10px] px-3 py-2 bg-white">
+                            <select x-model="assignmentForm.user_id" class="input-premium text-[13px] rounded-[10px] px-3 py-2 bg-bg">
                                 <option value="">Select user...</option>
                                 <template x-for="u in users" :key="u.id">
                                     <option :value="u.id" x-text="u.name"></option>
                                 </template>
                             </select>
-                            <select x-model="assignmentForm.role_id" class="input-premium text-[13px] rounded-[10px] px-3 py-2 bg-white">
+                            <select x-model="assignmentForm.role_id" class="input-premium text-[13px] rounded-[10px] px-3 py-2 bg-bg">
                                 <option value="">Select role...</option>
                                 <template x-for="r in roles" :key="r.id">
                                     <option :value="r.id" x-text="r.name"></option>
                                 </template>
                             </select>
-                            <select x-model="assignmentForm.project_id" class="input-premium text-[13px] rounded-[10px] px-3 py-2 bg-white">
+                            <select x-model="assignmentForm.project_id" class="input-premium text-[13px] rounded-[10px] px-3 py-2 bg-bg">
                                 <option value="">Select project...</option>
                                 <template x-for="p in projects" :key="p.id">
                                     <option :value="p.id" x-text="p.name"></option>
@@ -234,7 +234,7 @@
                     </div>
                     <div x-show="canManageUsers" class="contents">
                     <!-- Item type vocabulary (tenant-scoped, D6 map) -->
-                    <div class="surface rounded-2xl border border-line p-6">
+                    <div class="surface rounded-xl border border-line p-6">
                         <h3 class="text-[14px] font-semibold text-text mb-1">Item Types</h3>
                         <p class="text-[11px] text-faint mb-4">Your tenant's backlog vocabulary — seeded with the standard types, extend with your own.</p>
                         <div class="space-y-1.5 mb-4">
@@ -251,10 +251,10 @@
                         </div>
                         <div class="flex gap-1.5">
                             <input x-model="itemTypeForm.key" placeholder="Key (e.g. Research)"
-                                   class="w-32 px-2.5 py-1.5 rounded-lg border border-line text-[11px] outline-none focus:ring-2 focus:ring-brand-400 bg-white">
+                                   class="w-32 px-2.5 py-1.5 rounded-lg border border-line text-[11px] outline-none focus:ring-2 focus:border-accent bg-bg">
                             <input x-model="itemTypeForm.label" placeholder="Label"
-                                   class="flex-1 min-w-0 px-2.5 py-1.5 rounded-lg border border-line text-[11px] outline-none focus:ring-2 focus:ring-brand-400 bg-white">
-                            <select x-model="itemTypeForm.color" class="w-24 px-2 py-1.5 rounded-lg border border-line text-[11px] bg-white outline-none">
+                                   class="flex-1 min-w-0 px-2.5 py-1.5 rounded-lg border border-line text-[11px] outline-none focus:ring-2 focus:border-accent bg-bg">
+                            <select x-model="itemTypeForm.color" class="w-24 px-2 py-1.5 rounded-lg border border-line text-[11px] bg-bg outline-none">
                                 <option value="blue">Blue</option>
                                 <option value="rose">Rose</option>
                                 <option value="amber">Amber</option>
@@ -280,7 +280,7 @@
                 <!-- ===== TAB: INTEGRATIONS ===== -->
                 <div x-show="settingsTab === 'integrations'" x-cloak class="space-y-6">
                     <!-- Slack digest integration (D4: second) -->
-                    <div x-show="canManageUsers" x-cloak class="surface rounded-2xl border border-line p-6">
+                    <div x-show="canManageUsers" x-cloak class="surface rounded-xl border border-line p-6">
                         <div class="flex items-center justify-between mb-4">
                             <h3 class="text-[14px] font-semibold text-text">Slack Digest</h3>
                             <div class="flex items-center gap-2">
@@ -298,9 +298,9 @@
                             </div>
                             <div class="flex items-end gap-2 flex-wrap">
                                 <div class="flex-1 min-w-[240px]">
-                                    <label class="block text-[10px] font-semibold text-muted uppercase tracking-wider mb-1.5">Incoming Webhook URL</label>
+                                    <label class="block text-[10px] font-semibold text-muted uppercase tracking-wide mb-1.5">Incoming Webhook URL</label>
                                     <input x-model="slackWebhook" :placeholder="slackConfig?.configured ? 'Replace webhook...' : 'https://hooks.slack.com/services/...'"
-                                           class="input-premium w-full text-[13px] bg-white" type="url">
+                                           class="input-premium w-full text-[13px] bg-bg" type="url">
                                 </div>
                                 <button @click="saveSlack()" :disabled="slackSaving"
                                         class="text-[12px] font-semibold text-white bg-accent px-4 py-2 rounded-lg shadow-sm transition-all disabled:opacity-50">
@@ -317,12 +317,12 @@
                             </div>
                         </div>
                     </div>
-                    <div class="surface rounded-2xl border border-line p-6">
+                    <div class="surface rounded-xl border border-line p-6">
                         <h3 class="text-[14px] font-semibold text-text mb-4">RACI Roles <span class="text-[11px] text-faint font-normal" x-text="'(' + roles.length + ' roles)'"></span></h3>
                         <div class="grid grid-cols-2 gap-2">
                             <template x-for="role in roles" :key="role.id">
                                 <div class="flex items-start gap-2 bg-callout rounded-xl p-2.5">
-                                    <div class="w-6 h-6 rounded-lg bg-brand-50 text-brand-600 text-[10px] font-bold flex items-center justify-center flex-shrink-0 mt-0.5" x-text="role.name.charAt(0)"></div>
+                                    <div class="w-6 h-6 rounded-lg bg-tone-blue-bg text-tone-blue text-[10px] font-bold flex items-center justify-center flex-shrink-0 mt-0.5" x-text="role.name.charAt(0)"></div>
                                     <div>
                                         <div class="text-[12px] font-medium text-text" x-text="role.name"></div>
                                         <div class="text-[10px] text-faint line-clamp-1" x-text="role.description || ''"></div>
@@ -333,7 +333,7 @@
                     </div>
                     <div x-show="canManageUsers" class="contents">
                     <!-- Integrations card -->
-                    <div class="surface rounded-2xl border border-line p-6">
+                    <div class="surface rounded-xl border border-line p-6">
                         <h3 class="text-[14px] font-semibold text-text mb-4">Integrations</h3>
                         <!-- GitHub Integration -->
                         <div class="mb-5">
@@ -347,7 +347,7 @@
                         <!-- AI Integration -->
                         <div class="mb-5">
                             <div class="flex items-center gap-2 mb-2">
-                                <svg class="w-4 h-4 text-brand-600" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M9.663 17h4.673M12 3v1m6.364 1.636l-.707.707M21 12h-1M4 12H3m3.343-5.657l-.707-.707m2.828 9.9a5 5 0 117.072 0l-.548.547A3.374 3.374 0 0014 18.469V19a2 2 0 11-4 0v-.531c0-.895-.356-1.754-.988-2.386l-.548-.547z"/></svg>
+                                <svg class="w-4 h-4 text-link" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M9.663 17h4.673M12 3v1m6.364 1.636l-.707.707M21 12h-1M4 12H3m3.343-5.657l-.707-.707m2.828 9.9a5 5 0 117.072 0l-.548.547A3.374 3.374 0 0014 18.469V19a2 2 0 11-4 0v-.531c0-.895-.356-1.754-.988-2.386l-.548-.547z"/></svg>
                                 <h4 class="text-[13px] font-semibold text-text">AI / LLM</h4>
                                 <span class="text-[10px] px-2 py-0.5 rounded-full" :class="integrations.ai_api_key === '[SET]' || integrations.ai_api_key === '[GLOBAL]' ? 'bg-tone-green-bg text-tone-green' : 'bg-callout text-faint'" x-text="integrations.ai_api_key === '[SET]' ? 'Configured' : integrations.ai_api_key === '[GLOBAL]' ? 'Global' : 'Not set'"></span>
                             </div>
@@ -367,7 +367,7 @@
                 <!-- ===== TAB: AUTOMATIONS ===== -->
                 <div x-show="settingsTab === 'automations' && canManageUsers" x-cloak class="space-y-6">
                     <!-- Officer card (Unified System v2 §2 route 10: rules ON by default, one click off, Scan now, digest schedule) -->
-                    <div class="surface rounded-2xl border border-line p-6">
+                    <div class="surface rounded-xl border border-line p-6">
                         <div class="flex items-center justify-between mb-1">
                             <h3 class="text-[14px] font-semibold text-text">Officer</h3>
                             <span class="text-[10px] font-medium px-2 py-0.5 rounded-md"
@@ -406,7 +406,7 @@
                         </div>
                         <!-- Last runs (from GET /api/officer/status) -->
                         <div class="mt-3">
-                            <div class="text-[10px] text-faint uppercase tracking-wider mb-1">Last runs</div>
+                            <div class="text-[12px] font-medium text-muted mb-1">Last runs</div>
                             <template x-for="job in officerLastRuns" :key="'officer-' + job.name">
                                 <div class="flex items-center justify-between gap-3 text-[12px] py-0.5">
                                     <span class="text-muted capitalize" x-text="job.name.replace('_', ' ')"></span>
@@ -418,10 +418,10 @@
                     </div>
 
                     <!-- P4: Automation Rules card -->
-                    <div class="surface rounded-2xl border border-line p-6">
+                    <div class="surface rounded-xl border border-line p-6">
                         <div class="flex items-center justify-between mb-1">
                             <h3 class="text-[14px] font-semibold text-text">Agent Library</h3>
-                            <button @click="runAutomationScan()" class="text-[12px] font-medium text-brand-600 hover:text-brand-700 bg-brand-50 hover:bg-brand-100 px-3 py-1.5 rounded-lg transition-all">Scan for patterns</button>
+                            <button @click="runAutomationScan()" class="text-[12px] font-medium text-link hover:text-text bg-callout hover:bg-hover px-3 py-1.5 rounded-lg transition-all">Scan for patterns</button>
                         </div>
                         <p class="text-[11px] text-faint mb-4">The system learns from your approvals, tasks, and activity — proposed rules with evidence. A rule only runs once you enable it.</p>
                         <!-- NL rule generation (describe it in plain language) -->
@@ -437,9 +437,9 @@
                             <div class="space-y-2.5">
                                 <!-- Trigger row -->
                                 <div class="flex items-center gap-2">
-                                    <span class="w-2 h-2 rounded-full bg-brand-500 flex-shrink-0"></span>
+                                    <span class="w-2 h-2 rounded-full bg-accent flex-shrink-0"></span>
                                     <span class="text-[11px] text-muted flex-shrink-0">When</span>
-                                    <select x-model="ruleDraft.trigger" class="flex-1 text-[12px] px-2.5 py-1.5 rounded-lg border border-line bg-white text-text outline-none focus:ring-2 focus:ring-brand-400">
+                                    <select x-model="ruleDraft.trigger" class="flex-1 text-[12px] px-2.5 py-1.5 rounded-lg border border-line bg-bg text-text outline-none focus:ring-2 focus:border-accent">
                                         <option value="">Select trigger</option>
                                         <option value="item_blocked">An item enters Blocked</option>
                                         <option value="item_sent_back">An item is sent back a phase</option>
@@ -453,13 +453,13 @@
                                 <div class="flex items-center gap-2">
                                     <span class="w-2 h-2 rounded-full bg-accent flex-shrink-0"></span>
                                     <span class="text-[11px] text-muted flex-shrink-0">Then</span>
-                                    <select x-model="ruleDraft.action" class="flex-1 text-[12px] px-2.5 py-1.5 rounded-lg border border-line bg-white text-text outline-none focus:ring-2 focus:ring-brand-400">
+                                    <select x-model="ruleDraft.action" class="flex-1 text-[12px] px-2.5 py-1.5 rounded-lg border border-line bg-bg text-text outline-none focus:ring-2 focus:border-accent">
                                         <option value="">Select action</option>
                                         <option value="notify">Notify a role</option>
                                         <option value="create_task">Create a follow-up task</option>
                                         <option value="flag">Flag in the daily briefing</option>
                                     </select>
-                                    <select x-model="ruleDraft.role" x-show="ruleDraft.action === 'notify'" class="text-[12px] px-2.5 py-1.5 rounded-lg border border-line bg-white outline-none focus:ring-2 focus:ring-brand-400">
+                                    <select x-model="ruleDraft.role" x-show="ruleDraft.action === 'notify'" class="text-[12px] px-2.5 py-1.5 rounded-lg border border-line bg-bg outline-none focus:ring-2 focus:border-accent">
                                         <option value="gate_owner">Gate owner</option>
                                         <option value="actor">Actor</option>
                                         <option value="project_manager">Project manager</option>
@@ -475,7 +475,7 @@
                         </div>
 
                             <textarea x-model="agentDescription" rows="2" placeholder="e.g. When an approval sits in a gate for 48 hours, notify the Tech Lead"
-                                      class="w-full px-3 py-2 rounded-lg border border-line text-[12px] outline-none focus:ring-2 focus:ring-brand-400 focus:border-brand-400 resize-none bg-white"></textarea>
+                                      class="w-full px-3 py-2 rounded-lg border border-line text-[12px] outline-none focus:ring-2 focus:border-accent focus:border-line resize-none bg-bg"></textarea>
                             <div class="flex items-center gap-2 mt-2">
                                 <button @click="generateAgentDraft()" x-show="!agentDraft" class="text-[11px] font-medium text-white btn-primary px-3 py-1.5 rounded-lg">Generate draft</button>
                                 <template x-if="agentDraft">
@@ -486,7 +486,7 @@
                                             <span class="text-[10px] text-faint" x-text="agentDraft.actions.map(a => a.type + (a.role ? ':' + a.role : '')).join(', ')"></span>
                                         </div>
                                         <div class="flex items-center gap-2">
-                                            <input x-model="agentDraft.name" class="flex-1 min-w-0 px-2.5 py-1.5 rounded-lg border border-line text-[12px] outline-none focus:ring-2 focus:ring-brand-400 bg-white" placeholder="Agent name">
+                                            <input x-model="agentDraft.name" class="flex-1 min-w-0 px-2.5 py-1.5 rounded-lg border border-line text-[12px] outline-none focus:ring-2 focus:border-accent bg-bg" placeholder="Agent name">
                                             <button @click="saveAgentDraft()" class="text-[11px] font-medium text-white btn-primary px-3 py-1.5 rounded-lg whitespace-nowrap">Save as agent</button>
                                             <button @click="agentDraft = null" class="text-[11px] text-faint hover:text-muted px-1">✕</button>
                                         </div>
@@ -495,10 +495,10 @@
                             </div>
                         </div>
                         <template x-if="automationScan && (automationScan.proposals || []).length">
-                            <div class="bg-brand-50/60 border border-brand-100 rounded-xl p-3 mb-3">
-                                <div class="text-[11px] font-semibold text-brand-700 mb-2" x-text="'Proposed from your last scan (' + (automationScan.proposals || []).length + ')'"></div>
+                            <div class="bg-hover border border-line rounded-xl p-3 mb-3">
+                                <div class="text-[11px] font-semibold text-text mb-2" x-text="'Proposed from your last scan (' + (automationScan.proposals || []).length + ')'"></div>
                                 <template x-for="p in (automationScan.proposals || [])" :key="'prop-' + p.id">
-                                    <div class="flex items-start gap-2 py-1.5 border-b border-brand-100/60 last:border-0">
+                                    <div class="flex items-start gap-2 py-1.5 border-b border-[color-mix(in_srgb,var(--line)_60%,transparent)] last:border-0">
                                         <div class="flex-1 min-w-0">
                                             <div class="text-[12px] font-medium text-text truncate" x-text="p.name"></div>
                                             <div class="text-[10px] text-faint" x-text="(p.evidence && p.evidence.matches ? p.evidence.matches + ' occurrences' : 'pattern') + ' · trigger: ' + p.trigger"></div>
@@ -517,8 +517,8 @@
                                         <div class="text-[12px] font-medium text-text truncate" x-text="r.name"></div>
                                         <div class="text-[10px] text-faint truncate" x-text="r.trigger + (r.fire_count ? ' · fired ' + r.fire_count + '×' : '')"></div>
                                     </div>
-                                    <span class="text-[10px] px-2 py-0.5 rounded-full capitalize" :class="r.source === 'mined' ? 'bg-brand-50 text-brand-600' : 'bg-callout text-faint'" x-text="r.source"></span>
-                                    <button x-show="!r.enabled" @click="enableRule(r.id)" class="text-[11px] font-medium text-brand-600 hover:text-brand-700 px-2">Enable</button>
+                                    <span class="text-[10px] px-2 py-0.5 rounded-full capitalize" :class="r.source === 'mined' ? 'bg-tone-blue-bg text-tone-blue' : 'bg-callout text-faint'" x-text="r.source"></span>
+                                    <button x-show="!r.enabled" @click="enableRule(r.id)" class="text-[11px] font-medium text-link hover:text-text px-2">Enable</button>
                                     <button x-show="r.enabled" @click="disableRule(r.id)" class="text-[11px] text-faint hover:text-muted px-2">Disable</button>
                                     <button @click="deleteRule(r.id)" class="text-[11px] text-faint hover:text-tone-red px-1">✕</button>
                                 </div>
@@ -533,10 +533,10 @@
                 <!-- ===== TAB: LIFECYCLE ===== -->
                 <div x-show="settingsTab === 'lifecycle' && canManageUsers" x-cloak class="space-y-6">
                     <!-- P4: Lifecycle Template Builder card -->
-                    <div class="surface rounded-2xl border border-line p-6">
+                    <div class="surface rounded-xl border border-line p-6">
                         <div class="flex items-center justify-between mb-1">
                             <h3 class="text-[14px] font-semibold text-text">Lifecycle Templates</h3>
-                            <button @click="showLifecycleForm = !showLifecycleForm" class="text-[12px] font-medium text-brand-600 hover:text-brand-700 bg-brand-50 hover:bg-brand-100 px-3 py-1.5 rounded-lg transition-all" x-text="showLifecycleForm ? 'Close' : '+ New Template'"></button>
+                            <button @click="showLifecycleForm = !showLifecycleForm" class="text-[12px] font-medium text-link hover:text-text bg-callout hover:bg-hover px-3 py-1.5 rounded-lg transition-all" x-text="showLifecycleForm ? 'Close' : '+ New Template'"></button>
                         </div>
                         <p class="text-[11px] text-faint mb-4">Define your own methodology for edge project types — phases, stages, gates. Built-in lifecycles (Software, AI/CPMAI, Marketing, Operations) stay as fallback.</p>
                         <!-- Builder form -->
@@ -581,8 +581,8 @@
                                         <div class="text-[12px] font-medium text-text truncate" x-text="t.name"></div>
                                         <div class="text-[10px] text-faint truncate" x-text="'type: ' + t.project_type + ' · ' + (t.item_phases || []).length + ' phases'"></div>
                                     </div>
-                                    <span class="text-[10px] px-2 py-0.5 rounded-full bg-brand-50 text-brand-600">Custom</span>
-                                    <button @click="editLifecycleTemplate(t)" class="text-[11px] font-medium text-brand-600 hover:text-brand-700 px-2">Edit</button>
+                                    <span class="text-[10px] px-2 py-0.5 rounded-full bg-tone-blue-bg text-tone-blue">Custom</span>
+                                    <button @click="editLifecycleTemplate(t)" class="text-[11px] font-medium text-link hover:text-text px-2">Edit</button>
                                     <button @click="deleteLifecycleTemplate(t.id)" class="text-[11px] text-faint hover:text-tone-red px-1">✕</button>
                                 </div>
                             </template>
@@ -595,7 +595,7 @@
                 <!-- ===== TAB: APPEARANCE ===== -->
                 <div x-show="settingsTab === 'appearance' && canManageUsers" x-cloak class="space-y-6">
                     <!-- Branding & Identity card -->
-                    <div class="surface rounded-2xl border border-line p-6">
+                    <div class="surface rounded-xl border border-line p-6">
                         <h3 class="text-[14px] font-semibold text-text mb-4">Branding & Identity</h3>
                         <p class="text-[12px] text-faint mb-4">Customize how the app looks for your organization. Changes apply on your subdomain.</p>
                         <div class="grid grid-cols-2 gap-4">
@@ -616,7 +616,7 @@
                                     <!-- Current logo preview -->
                                     <template x-if="tenantBrandingForm.logo_url">
                                         <div class="relative">
-                                            <img :src="tenantBrandingForm.logo_url" class="h-12 w-12 object-contain rounded-lg border border-line bg-white p-1" alt="Current logo">
+                                            <img :src="tenantBrandingForm.logo_url" class="h-12 w-12 object-contain rounded-lg border border-line bg-bg p-1" alt="Current logo">
                                         </div>
                                     </template>
                                     <template x-if="!tenantBrandingForm.logo_url">
@@ -626,7 +626,7 @@
                                     </template>
                                     <!-- Upload button -->
                                     <label class="cursor-pointer flex-1">
-                                        <span class="inline-flex items-center gap-2 text-[12px] font-medium text-brand-600 hover:text-brand-700 bg-brand-50 hover:bg-brand-100 px-3 py-2 rounded-lg transition-all">
+                                        <span class="inline-flex items-center gap-2 text-[12px] font-medium text-link hover:text-text bg-callout hover:bg-hover px-3 py-2 rounded-lg transition-all">
                                             <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M7 16a4 4 0 01-.88-7.903A5 5 0 1115.9 6L16 6a5 5 0 011 9.9M15 13l-3-3m0 0l-3 3m3-3v12"/></svg>
                                             Upload Logo
                                         </span>
@@ -642,7 +642,7 @@
                         </div>
                         <!-- Live preview -->
                         <div class="mt-4 bg-callout rounded-xl p-4 border border-black/[0.04]">
-                            <div class="text-[10px] font-semibold text-faint uppercase tracking-wider mb-2">Preview</div>
+                            <div class="text-[12px] font-medium text-muted mb-2">Preview</div>
                             <div class="flex items-center gap-3">
                                 <template x-if="tenantBrandingForm.logo_url">
                                     <img :src="tenantBrandingForm.logo_url" class="h-7" alt="Logo preview">

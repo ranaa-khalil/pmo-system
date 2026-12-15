@@ -418,7 +418,7 @@ def test_c2_backlog_rail_lives_on_the_work_board_only():
 def test_cockpit_uses_the_house_palette_only():
     """Redesign truth: chips-not-tabs, token vocabulary only (no old ink/amber)."""
     section = _cockpit_section(_read(PROJECT_DETAIL))
-    for cls in ("surface", "rounded-2xl", "border-line", "text-text",
+    for cls in ("surface", "rounded-xl", "border-line", "text-text",
                 "bg-tone-yellow-bg", "bg-callout", "text-muted", "rounded-full"):
         assert cls in section, f"token class {cls} missing"
     for old_cls in ("border-ink-", "text-ink-", "bg-ink-", "bg-amber-", "text-amber-"):

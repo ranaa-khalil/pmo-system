@@ -63,8 +63,9 @@ summary:focus-visible {
 
     /* Sidebar nav active — subtle tint, not gradient */
     .nav-active {
-        background: color-mix(in srgb, var(--brand-color, #7c3aed) 8%, transparent);
-        color: var(--brand-color, #7c3aed);
+        background: var(--active);
+        color: var(--text);
+        font-weight: 500;
     }
 
     /* Gradient text */
@@ -136,7 +137,6 @@ summary:focus-visible {
     }
     .surface.card-lift:hover {
         box-shadow: 0 8px 24px -6px rgba(13, 13, 15, 0.10), 0 0 0 1px rgba(13, 13, 15, 0.03);
-        border-color: color-mix(in srgb, var(--brand-color, #7c3aed) 25%, transparent);
     }
     /* Section-level cards (p-6/p-10, no card-lift) get a calmer hover */
     .surface:hover {
@@ -159,3 +159,6 @@ summary:focus-visible {
             scroll-behavior: auto !important;
         }
     }
+
+/* Reference row focus (backlog list): bg-hover + inset text line (10 Dec 26) */
+.row-focus { background-color: var(--hover); box-shadow: inset 2px 0 0 var(--text); }

@@ -8,12 +8,12 @@
      when transitionend never fires the leave sequence sticks at leave-start
      and the drawer stays visually open). Pattern: components/item_drawer.html. -->
 <div x-show="copilotOpen" x-cloak
-     class="fixed bottom-6 right-6 w-[400px] h-[600px] max-h-[calc(100vh-3rem)] z-50 surface rounded-2xl shadow-modal border border-line flex flex-col overflow-hidden"
+     class="fixed bottom-6 right-6 w-[400px] h-[600px] max-h-[calc(100vh-3rem)] z-50 surface rounded-xl shadow-modal border border-line flex flex-col overflow-hidden"
      @keydown.escape.window="copilotOpen = false">
     <!-- Header (no mode tabs — ONE Ask surface) -->
     <div class="px-4 py-3 border-b border-line flex items-center justify-between bg-accent ">
         <div class="flex items-center gap-2.5">
-            <div class="w-8 h-8 rounded-xl bg-white/15 flex items-center justify-center">
+            <div class="w-8 h-8 rounded-xl bg-[color-mix(in_srgb,var(--bg)_15%,transparent)] flex items-center justify-center">
                 <svg class="w-4.5 h-4.5 text-white" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
                     <path stroke-linecap="round" stroke-linejoin="round" d="M13 10V3L4 14h7v7l9-11h-7z"/>
                 </svg>
@@ -34,11 +34,11 @@
                  hidden for unlimited plans (999999) and until loaded -->
             <div x-show="copilotQuota && copilotQuota.limit != null && copilotQuota.limit < 999999" x-cloak
                  title="Monthly AI calls — fast lookups are free"
-                 class="px-2 py-0.5 rounded-full bg-white/15 text-[10px] font-semibold text-white/80 leading-tight whitespace-nowrap">
+                 class="px-2 py-0.5 rounded-full bg-[color-mix(in_srgb,var(--bg)_15%,transparent)] text-[10px] font-semibold text-white/80 leading-tight whitespace-nowrap">
                 <span x-text="copilotQuota ? (copilotQuota.used + '/' + copilotQuota.limit) : ''"></span>
                 <span class="text-white/75 font-medium">AI</span>
             </div>
-            <button @click="copilotOpen = false" class="p-1.5 rounded-lg hover:bg-white/10 transition-colors">
+            <button @click="copilotOpen = false" class="p-1.5 rounded-lg hover:bg-[color-mix(in_srgb,var(--bg)_10%,transparent)] transition-colors">
                 <svg class="w-4 h-4 text-white/80" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.5">
                     <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/>
                 </svg>
@@ -54,9 +54,9 @@
         <!-- Messages -->
         <template x-for="(msg, idx) in copilotMessages" :key="idx">
             <div :class="msg.role === 'user' ? 'flex justify-end' : 'flex justify-start'">
-                <div class="max-w-[85%] rounded-2xl px-3.5 py-2.5 text-[12.5px] leading-relaxed"
+                <div class="max-w-[85%] rounded-xl px-3.5 py-2.5 text-[12.5px] leading-relaxed"
                      :class="msg.role === 'user'
-                         ? 'bg-brand-600 text-white rounded-br-md'
+                         ? 'bg-accent text-white rounded-br-md'
                          : (msg.error ? 'bg-tone-red-bg text-tone-red border border-line rounded-bl-md' : 'bg-callout text-text rounded-bl-md')">
                     <!-- Structured answer: markdown rendered (bold, bullets, line breaks) -->
                     <template x-if="msg.role === 'user'">
@@ -84,9 +84,9 @@
                             <template x-for="(ref, ri) in msg.references" :key="'ref-' + idx + '-' + ri">
                                 <button @click="openReference(ref)" :disabled="!ref.url"
                                         title="Open this record"
-                                        class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-white border border-brand-200 text-[10px] font-semibold text-brand-700 hover:bg-brand-50 hover:border-brand-300 transition-colors disabled:opacity-50 disabled:cursor-not-allowed">
+                                        class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-bg border border-line text-[10px] font-semibold text-text hover:bg-callout hover:border-faint transition-colors disabled:opacity-50 disabled:cursor-not-allowed">
                                     <span x-text="ref.label"></span>
-                                    <span class="text-brand-400" x-show="ref.url">→</span>
+                                    <span class="text-accent" x-show="ref.url">→</span>
                                 </button>
                             </template>
                         </div>
@@ -105,7 +105,7 @@
                     <template x-if="msg.role !== 'user' && !(msg.references && msg.references.length > 0) && msg.sources && msg.sources.length > 0">
                         <div class="flex flex-wrap gap-1.5 mt-2">
                             <template x-for="(src, si) in msg.sources" :key="'src-' + idx + '-' + si">
-                                <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-white border border-line text-[10px] font-medium text-muted"
+                                <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-bg border border-line text-[10px] font-medium text-muted"
                                       x-text="src"></span>
                             </template>
                         </div>
@@ -139,16 +139,16 @@
         <!-- ── Kickoff paste card (in-panel capability: conversational initiation) ── -->
         <template x-if="intakeKickoffOpen && !intakeDraft && !intakeResult">
             <div class="space-y-3">
-                <div class="bg-callout rounded-2xl rounded-bl-md px-3.5 py-2.5 text-[12.5px] text-text leading-relaxed">
+                <div class="bg-callout rounded-xl rounded-bl-md px-3.5 py-2.5 text-[12.5px] text-text leading-relaxed">
                     Paste your kickoff notes — a paragraph, meeting notes, or a doc. I'll structure them into epics, features, personas, and KPIs. You review, edit, and Apply — nothing is created until you confirm. No project open? Applying creates the project first, then fills it.
                 </div>
                 <textarea x-model="intakeKickoff" rows="4"
                           placeholder="We are building a cloud platform for PNU to manage student services. Students log in with SSO and browse available courses. Faculty members approve registrations and publish grades…"
-                          class="w-full px-3.5 py-2.5 rounded-xl border border-line text-[12.5px] focus:ring-2 focus:ring-brand-400 focus:border-brand-400 outline-none transition-all bg-white resize-none"></textarea>
+                          class="w-full px-3.5 py-2.5 rounded-xl border border-line text-[12.5px] focus:ring-2 focus:border-accent focus:border-line outline-none transition-all bg-bg resize-none"></textarea>
                 <div class="flex items-center gap-2">
                     <button @click="intakeKickoffOpen = false" class="px-3 py-2 rounded-xl text-[12px] font-semibold text-muted hover:bg-callout transition-colors">Close</button>
                     <button @click="intakeStructure()" :disabled="intakeBusy || !intakeKickoff.trim()"
-                            class="flex-1 px-4 py-2.5 rounded-xl bg-brand-600 text-white text-[12.5px] font-semibold hover:shadow-md transition-shadow disabled:opacity-40 disabled:cursor-not-allowed flex items-center justify-center gap-2">
+                            class="flex-1 px-4 py-2.5 rounded-xl bg-accent text-white text-[12.5px] font-semibold hover:shadow-md transition-shadow disabled:opacity-40 disabled:cursor-not-allowed flex items-center justify-center gap-2">
                         <svg class="w-4 h-4" :class="intakeBusy ? 'animate-spin' : ''" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.5">
                             <path x-show="!intakeBusy" stroke-linecap="round" stroke-linejoin="round" d="M13 10V3L4 14h7v7l9-11h-7z"/>
                             <circle x-show="intakeBusy" cx="12" cy="12" r="9" stroke-dasharray="40" stroke-dashoffset="18"/>
@@ -164,19 +164,19 @@
             <div class="space-y-3">
                 <div class="surface rounded-xl border border-line p-3.5">
                     <div class="flex items-center gap-2 mb-2">
-                        <span class="px-2 py-0.5 rounded-full bg-tone-purple-bg text-accent text-[9px] font-bold uppercase tracking-wider">Draft</span>
+                        <span class="px-2 py-0.5 rounded-full bg-tone-purple-bg text-accent text-[11px] font-medium uppercase tracking-wide">Draft</span>
                         <span class="text-[10px] text-faint">review before Apply</span>
                     </div>
                     <p class="text-[12.5px] font-semibold text-text" x-text="intakeDraft.summary"></p>
                     <!-- Epics & features -->
                     <div class="mt-3 space-y-2.5" x-show="intakeDraft.epics && intakeDraft.epics.length">
                         <template x-for="(epic, ei) in intakeDraft.epics" :key="'epic-' + ei">
-                            <div class="border-l-2 border-brand-300 pl-2.5">
+                            <div class="border-l-2 border-line pl-2.5">
                                 <div class="text-[11.5px] font-bold text-text" x-text="epic.name"></div>
                                 <ul class="mt-1 space-y-0.5">
                                     <template x-for="(feat, fi) in epic.features" :key="'feat-' + ei + '-' + fi">
                                         <li class="text-[11.5px] text-muted flex items-start gap-1.5">
-                                            <span class="text-brand-400 mt-0.5">•</span>
+                                            <span class="text-accent mt-0.5">•</span>
                                             <span><span class="text-text font-medium" x-text="feat.title"></span> — <span x-text="feat.description"></span></span>
                                         </li>
                                     </template>
@@ -186,7 +186,7 @@
                     </div>
                     <!-- Personas -->
                     <div class="mt-3" x-show="intakeDraft.personas && intakeDraft.personas.length">
-                        <div class="text-[10px] font-bold text-faint uppercase tracking-wider mb-1">Personas</div>
+                        <div class="text-[10px] font-bold text-faint uppercase tracking-wide mb-1">Personas</div>
                         <div class="flex flex-wrap gap-1.5">
                             <template x-for="(p, pi) in intakeDraft.personas" :key="'persona-' + pi">
                                 <span class="px-2 py-0.5 rounded-full bg-callout border border-line text-[10.5px] font-medium text-muted" x-text="p.name"></span>
@@ -195,7 +195,7 @@
                     </div>
                     <!-- KPIs -->
                     <div class="mt-3" x-show="intakeDraft.kpis && intakeDraft.kpis.length">
-                        <div class="text-[10px] font-bold text-faint uppercase tracking-wider mb-1">KPIs</div>
+                        <div class="text-[10px] font-bold text-faint uppercase tracking-wide mb-1">KPIs</div>
                         <div class="space-y-0.5">
                             <template x-for="(k, ki) in intakeDraft.kpis" :key="'kpi-' + ki">
                                 <div class="text-[11.5px] text-muted"><span class="font-medium text-text" x-text="k.name"></span> — target <span x-text="k.target"></span></div>
@@ -204,7 +204,7 @@
                     </div>
                     <!-- Assumptions -->
                     <div class="mt-3 bg-tone-yellow-bg border border-line rounded-lg p-2.5" x-show="intakeDraft.assumptions && intakeDraft.assumptions.length">
-                        <div class="text-[10px] font-bold text-tone-yellow uppercase tracking-wider mb-1">Assumptions</div>
+                        <div class="text-[10px] font-bold text-tone-yellow uppercase tracking-wide mb-1">Assumptions</div>
                         <template x-for="(a, ai) in intakeDraft.assumptions" :key="'assumption-' + ai">
                             <div class="text-[11px] text-tone-yellow" x-text="'· ' + a"></div>
                         </template>
@@ -225,7 +225,7 @@
 
         <!-- ── Intake applied result ── -->
         <template x-if="intakeResult">
-            <div class="bg-tone-green-bg border border-line rounded-2xl p-4 space-y-2">
+            <div class="bg-tone-green-bg border border-line rounded-xl p-4 space-y-2">
                 <div class="flex items-center gap-2">
                     <svg class="w-4 h-4 text-tone-green" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="3"><path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7"/></svg>
                     <span class="text-[13px] font-bold text-tone-green">Intake applied</span>
@@ -259,13 +259,13 @@
                     </template>
                     <template x-if="intakeResult.project_name">
                         <button @click="openOutcomeRecord('feature')"
-                                class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-white border border-line text-[10px] font-semibold text-tone-green hover:bg-tone-green-bg transition-colors">
+                                class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-bg border border-line text-[10px] font-semibold text-tone-green hover:bg-tone-green-bg transition-colors">
                             <span x-text="intakeResult.project_name"></span>
                             <span class="text-tone-green">→</span>
                         </button>
                     </template>
                     <template x-if="intakeResult.features_skipped > 0">
-                        <span class="inline-flex items-center px-2 py-0.5 rounded-full bg-white border border-line text-[10px] font-medium text-faint"
+                        <span class="inline-flex items-center px-2 py-0.5 rounded-full bg-bg border border-line text-[10px] font-medium text-faint"
                               x-text="`${intakeResult.features_skipped} duplicate${intakeResult.features_skipped === 1 ? '' : 's'} skipped`"></span>
                     </template>
                 </div>
@@ -286,19 +286,19 @@
                     </div>
                     <span class="text-[10px] font-semibold text-faint" x-text="interviewSession.progress.current + ' of ' + interviewSession.progress.total"></span>
                     <button @click="interviewBack()" :disabled="interviewBusy"
-                            class="text-[10.5px] font-semibold text-brand-600 hover:text-brand-700 transition-colors disabled:opacity-40 whitespace-nowrap">← Back</button>
+                            class="text-[10.5px] font-semibold text-link hover:text-text transition-colors disabled:opacity-40 whitespace-nowrap">← Back</button>
                 </div>
                 <!-- Quick-pick chips for the current question -->
                 <div class="flex flex-wrap gap-1.5" x-show="interviewSession.question.choices && interviewSession.question.choices.length">
                     <template x-for="c in (interviewSession.question.choices || [])" :key="c">
                         <button @click="interviewAnswer(c)"
-                                class="px-3 py-1.5 rounded-full bg-white border border-brand-200 text-[11.5px] font-medium text-brand-700 hover:bg-brand-50 hover:border-brand-300 transition-all"
+                                class="px-3 py-1.5 rounded-full bg-bg border border-line text-[11.5px] font-medium text-text hover:bg-callout hover:border-faint transition-all"
                                 x-text="c"></button>
                     </template>
                 </div>
                 <!-- Answers so far (the draft grows live) -->
-                <div x-show="Object.keys(interviewSession.answers_so_far || {}).length > 0" class="rounded-xl border border-line bg-white px-3.5 py-3">
-                    <div class="text-[9px] font-bold uppercase tracking-wider text-faint mb-1.5">Your answers so far</div>
+                <div x-show="Object.keys(interviewSession.answers_so_far || {}).length > 0" class="rounded-xl border border-line bg-bg px-3.5 py-3">
+                    <div class="text-[11px] font-medium uppercase tracking-wide text-faint mb-1.5">Your answers so far</div>
                     <div class="space-y-1">
                         <template x-for="(val, key) in (interviewSession.answers_so_far || {})" :key="key">
                             <div class="text-[11px] text-muted flex gap-1.5">
@@ -318,22 +318,22 @@
                     <svg class="w-4 h-4 text-tone-green" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="3"><path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7"/></svg>
                     <span class="text-[12.5px] font-bold text-text">Draft ready — review before applying</span>
                 </div>
-                <div class="rounded-xl border border-line bg-white p-3.5 space-y-3" x-show="interviewFlow === 'project'">
+                <div class="rounded-xl border border-line bg-bg p-3.5 space-y-3" x-show="interviewFlow === 'project'">
                     <div>
-                        <div class="text-[9px] font-bold uppercase tracking-wider text-faint mb-1">Summary</div>
-                        <textarea x-model="interviewDraft.summary" rows="2" class="w-full text-[12px] text-text bg-callout border border-line rounded-lg px-2.5 py-2 focus:ring-1 focus:ring-brand-400 outline-none"></textarea>
+                        <div class="text-[11px] font-medium uppercase tracking-wide text-faint mb-1">Summary</div>
+                        <textarea x-model="interviewDraft.summary" rows="2" class="w-full text-[12px] text-text bg-callout border border-line rounded-lg px-2.5 py-2 focus:ring-1 focus:border-accent outline-none"></textarea>
                     </div>
                     <div>
-                        <div class="text-[9px] font-bold uppercase tracking-wider text-faint mb-1">Epics & features</div>
+                        <div class="text-[11px] font-medium uppercase tracking-wide text-faint mb-1">Epics & features</div>
                         <div class="space-y-2">
                             <template x-for="(epic, ei) in (interviewDraft.epics || [])" :key="'epic-' + ei">
-                                <div class="border-l-2 border-brand-300 pl-2.5">
+                                <div class="border-l-2 border-line pl-2.5">
                                     <div class="text-[12px] font-semibold text-text" x-text="epic.name"></div>
                                     <div class="ml-1 space-y-0.5 mt-0.5">
                                         <template x-for="(f, fi) in (epic.features || [])" :key="'epic-' + ei + '-f-' + fi">
                                             <div class="text-[11px] text-muted flex items-center gap-1.5">
-                                                <span class="w-1 h-1 rounded-full bg-brand-400 shrink-0"></span>
-                                                <input x-model="f.title" class="flex-1 bg-transparent border-0 border-b border-transparent hover:border-line focus:border-brand-400 outline-none text-[11px] text-muted p-0">
+                                                <span class="w-1 h-1 rounded-full bg-accent shrink-0"></span>
+                                                <input x-model="f.title" class="flex-1 bg-transparent border-0 border-b border-transparent hover:border-line focus:border-line outline-none text-[11px] text-muted p-0">
                                             </div>
                                         </template>
                                     </div>
@@ -343,7 +343,7 @@
                         </div>
                     </div>
                     <div x-show="interviewDraft.personas && interviewDraft.personas.length">
-                        <div class="text-[9px] font-bold uppercase tracking-wider text-faint mb-1">Personas</div>
+                        <div class="text-[11px] font-medium uppercase tracking-wide text-faint mb-1">Personas</div>
                         <div class="flex flex-wrap gap-1.5">
                             <template x-for="(p, pi) in (interviewDraft.personas || [])" :key="'persona-' + pi">
                                 <span class="px-2 py-0.5 rounded-full bg-callout border border-line text-[10.5px] font-medium text-muted" x-text="p.name"></span>
@@ -351,7 +351,7 @@
                         </div>
                     </div>
                     <div x-show="interviewDraft.kpis && interviewDraft.kpis.length">
-                        <div class="text-[9px] font-bold uppercase tracking-wider text-faint mb-1">KPIs</div>
+                        <div class="text-[11px] font-medium uppercase tracking-wide text-faint mb-1">KPIs</div>
                         <div class="space-y-0.5">
                             <template x-for="(k, ki) in (interviewDraft.kpis || [])" :key="'kpi-' + ki">
                                 <div class="text-[11.5px] text-muted"><span class="font-medium text-text" x-text="k.name"></span> — target <span x-text="k.target"></span></div>
@@ -360,8 +360,8 @@
                     </div>
                 </div>
                 <!-- Feature draft: these answers pre-fill the backlog form -->
-                <div class="rounded-xl border border-line bg-white p-3.5 space-y-2" x-show="interviewFlow === 'feature'">
-                    <div class="rounded-lg bg-brand-50/70 border border-brand-100 px-3 py-2 text-[11.5px] text-brand-700 leading-relaxed">
+                <div class="rounded-xl border border-line bg-bg p-3.5 space-y-2" x-show="interviewFlow === 'feature'">
+                    <div class="rounded-lg bg-[color-mix(in_srgb,var(--callout)_70%,transparent)] border border-line px-3 py-2 text-[11.5px] text-text leading-relaxed">
                         Applying opens the <span class="font-semibold">backlog form with these answers pre-filled</span> — review the fields (add a title), then save like any manual entry. Nothing is created until you save the form.
                     </div>
                     <template x-for="(val, key) in (interviewDraft || {})" :key="'feat-' + key">
@@ -372,7 +372,7 @@
                     </template>
                 </div>
                 <!-- Non-project drafts (risk / release / escalation) -->
-                <div class="rounded-xl border border-line bg-white p-3.5 space-y-1" x-show="interviewFlow === 'risk' || interviewFlow === 'release' || interviewFlow === 'escalation'">
+                <div class="rounded-xl border border-line bg-bg p-3.5 space-y-1" x-show="interviewFlow === 'risk' || interviewFlow === 'release' || interviewFlow === 'escalation'">
                     <template x-for="(val, key) in (interviewDraft || {})" :key="'draft-' + key">
                         <div class="text-[11.5px] text-muted flex gap-1.5">
                             <span class="font-medium text-text capitalize shrink-0" x-text="(key.replaceAll('_', ' ') + ':')"></span>
@@ -381,9 +381,9 @@
                     </template>
                     <!-- Escalation: pick the approval to escalate -->
                     <div x-show="interviewFlow === 'escalation'" class="pt-2">
-                        <div class="text-[9px] font-bold uppercase tracking-wider text-faint mb-1.5">Escalate which approval?</div>
+                        <div class="text-[11px] font-medium uppercase tracking-wide text-faint mb-1.5">Escalate which approval?</div>
                         <select x-model="interviewEscalationApprovalId"
-                                class="w-full text-[12px] rounded-lg border border-line px-2.5 py-2 bg-white focus:ring-1 focus:ring-brand-400 outline-none">
+                                class="w-full text-[12px] rounded-lg border border-line px-2.5 py-2 bg-bg focus:ring-1 focus:border-accent outline-none">
                             <option value="">— choose an approval —</option>
                             <template x-for="a in (interviewApprovals || [])" :key="a.id">
                                 <option :value="a.id" x-text="'#' + a.id + ' — ' + (a.title || a.request_type || 'Approval')"></option>
@@ -412,7 +412,7 @@
         <!-- ── Guided interview: applied result ── -->
         <template x-if="interviewResult">
             <div>
-                <div class="bg-tone-green-bg border border-line rounded-2xl p-4 space-y-2">
+                <div class="bg-tone-green-bg border border-line rounded-xl p-4 space-y-2">
                     <div class="flex items-center gap-2">
                         <svg class="w-4 h-4 text-tone-green" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="3"><path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7"/></svg>
                         <span class="text-[13px] font-bold text-tone-green">Draft applied</span>
@@ -469,7 +469,7 @@
         <!-- Typing indicator (hidden while tokens stream into the live bubble) -->
         <template x-if="copilotBusy && !copilotStreaming">
             <div class="flex justify-start">
-                <div class="bg-callout rounded-2xl rounded-bl-md px-4 py-3 flex items-center gap-1.5">
+                <div class="bg-callout rounded-xl rounded-bl-md px-4 py-3 flex items-center gap-1.5">
                     <span class="w-1.5 h-1.5 rounded-full bg-faint animate-bounce"></span>
                     <span class="w-1.5 h-1.5 rounded-full bg-faint animate-bounce" style="animation-delay: 0.15s"></span>
                     <span class="w-1.5 h-1.5 rounded-full bg-faint animate-bounce" style="animation-delay: 0.3s"></span>
@@ -532,10 +532,10 @@
             <div class="relative flex-1">
                 <input x-model="copilotInput" type="text" id="interview-input"
                        placeholder="Type your answer…"
-                       class="w-full pl-3.5 pr-3 py-2.5 rounded-xl border border-line text-[12.5px] focus:ring-2 focus:ring-brand-400 focus:border-brand-400 outline-none transition-all bg-white">
+                       class="w-full pl-3.5 pr-3 py-2.5 rounded-xl border border-line text-[12.5px] focus:ring-2 focus:border-accent focus:border-line outline-none transition-all bg-bg">
             </div>
             <button type="submit" :disabled="interviewBusy || !copilotInput.trim()"
-                    class="w-9 h-9 rounded-xl bg-brand-600 text-white flex items-center justify-center hover:bg-brand-700 transition-colors disabled:opacity-40 shrink-0">
+                    class="w-9 h-9 rounded-xl bg-accent text-white flex items-center justify-center hover:bg-accent-hover transition-colors disabled:opacity-40 shrink-0">
                 <svg class="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.5"><path stroke-linecap="round" stroke-linejoin="round" d="M5 12h14M13 6l6 6-6 6"/></svg>
             </button>
             <button type="button" @click="interviewAnswer('', true)" :disabled="interviewBusy || interviewSession.question.required"
@@ -546,10 +546,10 @@
         <form @submit.prevent="copilotSubmit()" class="relative">
             <input x-model="copilotInput" type="text" id="copilot-input"
                    placeholder="Ask, or type an action: 'move SSO to Testing'…"
-                   class="w-full pl-3.5 pr-10 py-2.5 rounded-xl border border-line text-[12.5px] focus:ring-2 focus:ring-brand-400 focus:border-brand-400 outline-none transition-all bg-white"
+                   class="w-full pl-3.5 pr-10 py-2.5 rounded-xl border border-line text-[12.5px] focus:ring-2 focus:border-accent focus:border-line outline-none transition-all bg-bg"
                    @keydown.escape="copilotOpen = false">
             <button type="submit" :disabled="copilotBusy || !copilotInput.trim()"
-                    class="absolute right-1.5 top-1/2 -translate-y-1/2 w-7 h-7 rounded-lg bg-brand-600 text-white flex items-center justify-center hover:bg-brand-700 transition-colors disabled:opacity-40 disabled:cursor-not-allowed">
+                    class="absolute right-1.5 top-1/2 -translate-y-1/2 w-7 h-7 rounded-lg bg-accent text-white flex items-center justify-center hover:bg-accent-hover transition-colors disabled:opacity-40 disabled:cursor-not-allowed">
                 <svg class="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.5">
                     <path stroke-linecap="round" stroke-linejoin="round" d="M5 12h14M13 6l6 6-6 6"/>
                 </svg>

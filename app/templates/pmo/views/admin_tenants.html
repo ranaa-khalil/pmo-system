@@ -14,14 +14,14 @@
                     <button @click="showCreateTenantForm = !showCreateTenantForm" class="inline-flex items-center gap-1.5 text-[13px] font-medium text-white btn-primary px-4 py-2.5 rounded-xl transition-all"
                             x-text="showCreateTenantForm ? 'Close' : '+ Add Tenant'"></button>
                 </div>
-                <div x-show="showCreateTenantForm" x-cloak class="surface rounded-2xl border border-line p-6">
+                <div x-show="showCreateTenantForm" x-cloak class="surface rounded-xl border border-line p-6">
                     <h3 class="text-[14px] font-semibold text-text mb-4">Create New Tenant</h3>
                     <div class="grid grid-cols-3 gap-3">
                         <input x-model="newTenantForm.tenant_name" class="input-premium text-[13px] rounded-[10px] px-3 py-2" placeholder="Company name">
                         <input x-model="newTenantForm.owner_name" class="input-premium text-[13px] rounded-[10px] px-3 py-2" placeholder="Owner name">
                         <input x-model="newTenantForm.owner_email" type="email" class="input-premium text-[13px] rounded-[10px] px-3 py-2" placeholder="Owner email">
                         <input x-model="newTenantForm.owner_password" type="password" class="input-premium text-[13px] rounded-[10px] px-3 py-2" placeholder="Password (min 8 chars)">
-                        <select x-model="newTenantForm.plan_id" class="input-premium text-[13px] rounded-[10px] px-3 py-2 bg-white">
+                        <select x-model="newTenantForm.plan_id" class="input-premium text-[13px] rounded-[10px] px-3 py-2 bg-bg">
                             <option value="" selected disabled>Select Plan</option>
                             <template x-for="p in (adminPlans || [])" :key="p.id">
                                 <option :value="p.id" x-text="p.name + ' (' + p.max_users + 'u / ' + p.max_projects + 'p / ' + p.max_clients + 'c)'"></option>
@@ -32,12 +32,12 @@
                 </div>
 
                 <!-- All tenants table -->
-                <div class="surface rounded-2xl border border-line p-6">
+                <div class="surface rounded-xl border border-line p-6">
                     <h3 class="text-[14px] font-semibold text-text mb-4">All Tenants</h3>
                     <div class="overflow-x-auto">
                         <table class="w-full text-[13px]">
                             <thead>
-                                <tr class="text-left text-[11px] font-semibold text-faint uppercase tracking-wider border-b border-line">
+                                <tr class="text-left text-[12px] font-medium text-muted border-b border-line">
                                     <th class="pb-3 pr-4">Tenant</th>
                                     <th class="pb-3 pr-4">Plan</th>
                                     <th class="pb-3 pr-4">Status</th>
@@ -57,10 +57,10 @@
                                             <div class="text-[11px] text-faint" x-text="t.slug"></div>
                                         </td>
                                         <td class="py-3 pr-4">
-                                            <span class="text-[9px] font-bold px-2 py-1 rounded uppercase tracking-wider bg-callout text-muted" x-text="t.plan"></span>
+                                            <span class="text-[9px] font-bold px-2 py-1 rounded uppercase tracking-wide bg-callout text-muted" x-text="t.plan"></span>
                                         </td>
                                         <td class="py-3 pr-4">
-                                            <span class="text-[9px] font-bold px-2 py-1 rounded uppercase tracking-wider"
+                                            <span class="text-[9px] font-bold px-2 py-1 rounded uppercase tracking-wide"
                                                   :class="{'bg-tone-green-bg text-tone-green': t.status === 'active', 'bg-tone-red-bg text-tone-red': t.status === 'suspended', 'bg-callout text-muted': t.status === 'cancelled'}"
                                                   x-text="t.status"></span>
                                         </td>
@@ -71,13 +71,13 @@
                                         <td class="py-3 pr-4 text-[11px] text-faint" x-text="t.created_at ? new Date(t.created_at).toLocaleDateString() : ''"></td>
                                         <td class="py-3" @click.stop>
                                             <div class="flex items-center gap-1">
-                                                <select @change="assignTenantPlan(t.id, $event.target.value); $event.target.value=''" class="input-premium text-[10px] rounded-lg px-2 py-1 bg-white" x-cloak>
+                                                <select @change="assignTenantPlan(t.id, $event.target.value); $event.target.value=''" class="input-premium text-[10px] rounded-lg px-2 py-1 bg-bg" x-cloak>
                                                     <option value="" selected disabled>Plan</option>
                                                     <template x-for="p in (adminPlans || [])" :key="p.id">
                                                         <option :value="p.id" x-text="p.name"></option>
                                                     </template>
                                                 </select>
-                                                <select @change="updateTenantStatus(t.id, $event.target.value); $event.target.value=''" class="input-premium text-[10px] rounded-lg px-2 py-1 bg-white" x-cloak>
+                                                <select @change="updateTenantStatus(t.id, $event.target.value); $event.target.value=''" class="input-premium text-[10px] rounded-lg px-2 py-1 bg-bg" x-cloak>
                                                     <option value="" selected disabled>Status</option>
                                                     <option value="active">Activate</option>
                                                     <option value="suspended">Suspend</option>

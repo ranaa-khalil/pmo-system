@@ -16,7 +16,7 @@
                 </div>
 
                 <!-- Add/Edit plan form -->
-                <div x-show="showPlanForm" x-cloak class="surface rounded-2xl border border-line p-6">
+                <div x-show="showPlanForm" x-cloak class="surface rounded-xl border border-line p-6">
                     <h3 class="text-[14px] font-semibold text-text mb-4" x-text="editingPlanId ? 'Edit Plan' : 'Create New Plan'"></h3>
                     <div class="grid grid-cols-2 md:grid-cols-3 gap-3">
                         <input x-model="planForm.name" class="input-premium text-[13px] rounded-[10px] px-3 py-2" placeholder="Plan name">
@@ -38,12 +38,12 @@
                 </div>
 
                 <!-- Plans table -->
-                <div class="surface rounded-2xl border border-line p-6">
+                <div class="surface rounded-xl border border-line p-6">
                     <h3 class="text-[14px] font-semibold text-text mb-4">All Plans</h3>
                     <div class="overflow-x-auto">
                         <table class="w-full text-[13px]">
                             <thead>
-                                <tr class="text-left text-[11px] font-semibold text-faint uppercase tracking-wider border-b border-line">
+                                <tr class="text-left text-[12px] font-medium text-muted border-b border-line">
                                     <th class="pb-3 pr-4">Plan</th>
                                     <th class="pb-3 pr-4">Users</th>
                                     <th class="pb-3 pr-4">Projects</th>
@@ -69,13 +69,13 @@
                                         <td class="py-3 pr-4 text-text" x-text="p.price_yearly > 0 ? p.price_yearly + ' SAR' : '—'"></td>
                                         <td class="py-3 pr-4 text-center font-medium text-text" x-text="p.tenant_count || 0"></td>
                                         <td class="py-3 pr-4">
-                                            <span class="text-[9px] font-bold px-2 py-1 rounded uppercase tracking-wider"
+                                            <span class="text-[9px] font-bold px-2 py-1 rounded uppercase tracking-wide"
                                                   :class="p.is_active ? 'bg-tone-green-bg text-tone-green' : 'bg-callout text-muted'"
                                                   x-text="p.is_active ? 'Active' : 'Inactive'"></span>
                                         </td>
                                         <td class="py-3" @click.stop>
                                             <div class="flex items-center gap-1">
-                                                <button @click="editPlan(p)" class="text-[10px] font-medium text-brand-600 hover:bg-brand-50 px-2 py-1 rounded-lg transition-colors">Edit</button>
+                                                <button @click="editPlan(p)" class="text-[10px] font-medium text-link hover:bg-callout px-2 py-1 rounded-lg transition-colors">Edit</button>
                                                 <button @click="deletePlan(p.id, p.name)" x-show="(p.tenant_count || 0) === 0" class="text-[10px] font-medium text-tone-red hover:bg-tone-red-bg px-2 py-1 rounded-lg transition-colors">Delete</button>
                                             </div>
                                         </td>

@@ -192,7 +192,7 @@
             <button @click="workPickProject()" class="mt-3 text-[12px] font-medium text-link border border-line bg-bg px-3.5 py-2 rounded-xl hover:bg-callout transition-all">Choose a project</button>
         </div>
 
-        <div x-show="workProjectFilter" class="surface rounded-2xl border border-line overflow-hidden">
+        <div x-show="workProjectFilter" class="surface rounded-xl border border-line overflow-hidden">
             <div class="px-5 py-4 border-b border-line flex items-center justify-between gap-4">
                 <h2 class="text-[14px] font-semibold text-text">Item Gantt</h2>
                 <div class="flex items-center gap-3">
@@ -222,7 +222,7 @@
                     <!-- Day header -->
                     <div class="flex sticky top-0 bg-bg border-b border-line z-10">
                         <div class="w-[240px] flex-shrink-0 px-4 py-2 border-r border-line sticky left-0 bg-bg z-20">
-                            <span class="text-[10px] font-semibold text-faint uppercase tracking-wider">Items</span>
+                            <span class="text-[12px] font-medium text-muted">Items</span>
                         </div>
                         <div class="flex">
                             <template x-for="d in ganttDayList()" :key="d.iso">
@@ -237,7 +237,7 @@
                     <template x-if="ganttReleaseLines().length > 0">
                         <div class="flex border-b border-line bg-hover">
                             <div class="w-[240px] flex-shrink-0 px-4 py-1.5 border-r border-line sticky left-0 bg-bg z-20">
-                                <span class="text-[9px] font-semibold text-faint uppercase tracking-wider">Releases</span>
+                                <span class="text-[9px] font-semibold text-faint uppercase tracking-wide">Releases</span>
                             </div>
                             <div class="relative" :style="'width: ' + (ganttDayList().length * 28) + 'px; min-height: 22px'">
                                 <template x-for="line in ganttReleaseLines()" :key="'lane' + line.id">
@@ -330,7 +330,7 @@
         <template x-for="section in workListGrouped" :key="section.key">
             <div class="mb-4">
                 <div class="flex items-center gap-2 mb-1.5 px-1">
-                    <span class="text-[10px] font-semibold text-muted uppercase tracking-wider" x-text="section.label"></span>
+                    <span class="text-[10px] font-semibold text-muted uppercase tracking-wide" x-text="section.label"></span>
                     <span class="text-[10px] px-1.5 py-0.5 rounded-full bg-tone-gray-bg text-faint" x-text="section.items.length"></span>
                 </div>
                 <div class="space-y-1.5">

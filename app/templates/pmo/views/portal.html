@@ -28,6 +28,19 @@
             <div class="space-y-6">
                 <!-- Projects with progress -->
                 <div class="space-y-4">
+                    <!-- Tab rail (handoff 35): Progress | Sign-offs | To validate | Reports | Decisions | Requests -->
+                <nav class="flex flex-wrap gap-1 rounded-lg border border-line bg-bg p-1" aria-label="Portal sections">
+                    <template x-for="t in [['progress','Progress'],['signoffs','Sign-offs'],['validate','To validate'],['reports','Reports'],['decisions','Decisions'],['requests','Requests']]" :key="t[0]">
+                        <button type="button" @click="setPortalTab(t[0])" :aria-pressed="portalTab === t[0]"
+                                class="rounded-md px-3 py-1.5 text-[13px] transition-colors"
+                                :class="portalTab === t[0] ? 'bg-accent text-on-accent font-medium' : 'text-muted hover:bg-hover hover:text-text'"
+                                x-text="t[1]"></button>
+                    </template>
+                </nav>
+
+                <!-- ============ PROGRESS (existing) ============ -->
+                <div x-show="portalTab === 'progress'" class="flex flex-col gap-4">
+                <div class="flex items-center justify-between">
                     <h2 class="text-[15px] font-bold text-text">Projects</h2>
                     <template x-if="portalData.projects.length === 0">
                         <div class="surface rounded-xl border border-line p-8 text-center text-[13px] text-faint">No active projects yet.</div>
@@ -113,8 +126,143 @@
                         </template>
                     </div>
                 </div>
+                </div>
+
+                <!-- ============ SIGN-OFFS (handoff 36) ============ -->
+                <div x-show="portalTab === 'signoffs'" x-cloak class="flex flex-col gap-4">
+                    <template x-for="rel in (portalData.releases || []).filter(r => r.status === 'UAT')" :key="'ps-' + rel.id">
+                        <div class="flex flex-col gap-3 rounded-lg border border-line bg-bg p-4">
+                            <div class="flex flex-wrap items-center gap-2">
+                                <span class="text-sm font-semibold text-text" x-text="rel.project_name + ' · ' + 'v' + rel.version"></span>
+                                <span x-show="rel.name" class="text-[13px] text-muted" x-text="rel.name"></span>
+                            </div>
+                            <p class="text-[13px] text-muted">Test these items in the UAT environment, then approve the release or send it back with what needs to change.</p>
+                            <ul class="flex flex-col divide-y divide-line rounded-lg border border-line">
+                                <template x-for="it in (portalTabData.signoffs?.items || []).filter(i => i.release_id === rel.id)" :key="'psi-' + it.item_code">
+                                    <li class="flex items-center gap-2 px-3 py-2 text-[13px]">
+                                        <span class="font-medium text-muted" x-text="it.item_code"></span>
+                                        <span class="truncate text-text" x-text="it.title"></span>
+                                    </li>
+                                </template>
+                            </ul>
+                            <div class="flex flex-wrap items-center gap-2">
+                                <button @click="portalSignoffForm.release_id = rel.id; portalSignoff('approve')" :disabled="portalActionBusy"
+                                        class="press inline-flex select-none items-center justify-center gap-1.5 whitespace-nowrap rounded-md font-medium disabled:cursor-not-allowed h-8 px-3 text-[13px] bg-accent text-on-accent shadow-[inset_0_-1px_0_rgba(0,0,0,0.12)] hover:bg-accent-hover disabled:bg-hover disabled:text-faint disabled:shadow-none">Approve UAT</button>
+                                <button @click="portalSignoffForm.release_id = rel.id; portalSignoffForm.action = 'changes'"
+                                        class="press inline-flex select-none items-center justify-center gap-1.5 whitespace-nowrap rounded-md font-medium disabled:cursor-not-allowed h-8 px-3 text-[13px] text-muted hover:bg-hover hover:text-text">Request changes</button>
+                            </div>
+                            <div x-show="portalSignoffForm.release_id === rel.id && portalSignoffForm.action === 'changes'" x-cloak class="flex flex-col gap-2">
+                                <textarea x-model="portalSignoffForm.comment" placeholder="What needs to change" class="h-auto min-h-[56px] w-full rounded-md border border-line bg-bg px-2.5 py-2 text-sm leading-relaxed text-text placeholder:text-faint hover:border-faint focus:border-accent focus:outline-none"></textarea>
+                                <button @click="portalSignoff('changes')" :disabled="portalActionBusy || !portalSignoffForm.comment.trim()"
+                                        class="press inline-flex select-none items-center justify-center gap-1.5 whitespace-nowrap rounded-md font-medium disabled:cursor-not-allowed h-8 px-3 text-[13px] bg-accent text-on-accent shadow-[inset_0_-1px_0_rgba(0,0,0,0.12)] hover:bg-accent-hover disabled:bg-hover disabled:text-faint disabled:shadow-none">Send back with changes</button>
+                            </div>
+                        </div>
+                    </template>
+                    <p x-show="!(portalData.releases || []).some(r => r.status === 'UAT')" class="text-[13px] text-muted">No releases are waiting for your sign-off.</p>
+                </div>
+
+                <!-- ============ TO VALIDATE (handoff 37) ============ -->
+                <div x-show="portalTab === 'validate'" x-cloak class="flex flex-col gap-4">
+                    <template x-for="it in (portalTabData.validate?.items || [])" :key="'pv-' + it.id">
+                        <div class="flex flex-col gap-2 rounded-lg border border-line bg-bg p-4">
+                            <div class="flex flex-wrap items-center justify-between gap-2">
+                                <div class="min-w-0">
+                                    <span class="font-medium text-muted" x-text="it.item_code"></span>
+                                    <span class="ml-2 text-sm text-text" x-text="it.title"></span>
+                                </div>
+                                <button @click="portalValidateToggle(it)"
+                                        class="press inline-flex select-none items-center justify-center gap-1.5 whitespace-nowrap rounded-md font-medium disabled:cursor-not-allowed h-7 px-2.5 text-[12px]"
+                                        :class="it.requirement_validated ? 'text-muted hover:bg-hover hover:text-text border border-line' : 'bg-accent text-on-accent shadow-[inset_0_-1px_0_rgba(0,0,0,0.12)] hover:bg-accent-hover'"
+                                        x-text="it.requirement_validated ? 'Undo' : 'Validate'"></button>
+                            </div>
+                            <div>
+                                <div class="text-[11px] font-medium uppercase tracking-wide text-faint">Requirement</div>
+                                <p class="text-[13px] text-text" x-text="it.requirement_text || '—'"></p>
+                            </div>
+                            <div x-show="it.requirement_criteria">
+                                <div class="text-[11px] font-medium uppercase tracking-wide text-faint">Acceptance criteria</div>
+                                <p class="whitespace-pre-line text-[13px] text-text" x-text="it.requirement_criteria"></p>
+                            </div>
+                            <p x-show="it.requirement_validated" class="text-xs text-tone-green">You validated this requirement.</p>
+                        </div>
+                    </template>
+                    <p x-show="!(portalTabData.validate?.items || []).length" class="text-[13px] text-muted">Nothing to validate right now.</p>
+                </div>
+
+                <!-- ============ REPORTS (handoff 38) ============ -->
+                <div x-show="portalTab === 'reports'" x-cloak class="flex flex-col gap-3">
+                    <template x-for="rep in (portalTabData.reports?.items || [])" :key="'pr-' + rep.id">
+                        <div class="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-line bg-bg px-4 py-3">
+                            <div class="min-w-0">
+                                <div class="truncate text-sm text-text" x-text="rep.title"></div>
+                                <div class="text-xs text-muted" x-text="rep.project_name + (rep.created_at ? ' · ' + rep.created_at.slice(0, 10) : '')"></div>
+                            </div>
+                        </div>
+                    </template>
+                    <p x-show="!(portalTabData.reports?.items || []).length" class="text-[13px] text-muted">No reports have been shared with you yet.</p>
+                </div>
+
+                <!-- ============ DECISIONS (handoff 39) ============ -->
+                <div x-show="portalTab === 'decisions'" x-cloak class="flex flex-col gap-3">
+                    <template x-for="d in (portalTabData.decisions?.items || [])" :key="'pd-' + d.id">
+                        <div class="flex flex-col gap-1.5 rounded-lg border border-line bg-bg px-4 py-3">
+                            <div class="flex flex-wrap items-center gap-2">
+                                <span class="text-sm font-semibold text-text" x-text="d.title"></span>
+                                <span class="rounded px-2 py-0.5 text-[11px] bg-hover font-medium" x-text="d.source === 'gate' ? 'Gate' : 'Manual'"></span>
+                            </div>
+                            <p class="text-[13px] text-muted" x-text="d.decision"></p>
+                            <div class="flex flex-wrap gap-2 text-xs text-faint">
+                                <span x-text="d.project_name"></span>
+                                <span x-show="d.made_at" x-text="'· ' + (d.made_at || '').slice(0, 10)"></span>
+                            </div>
+                        </div>
+                    </template>
+                    <p x-show="!(portalTabData.decisions?.items || []).length" class="text-[13px] text-muted">No decisions recorded yet.</p>
+                </div>
+
+                <!-- ============ REQUESTS (handoff 40) ============ -->
+                <div x-show="portalTab === 'requests'" x-cloak class="flex flex-col gap-4">
+                    <div class="flex flex-col gap-3 rounded-lg border border-line bg-bg p-4">
+                        <h3 class="text-[14px] font-semibold text-text">Raise a request</h3>
+                        <label class="block">
+                            <span class="block text-[11px] font-medium uppercase tracking-wide text-faint mb-1.5">Project</span>
+                            <select x-model="portalRequestForm.project_id" class="h-8 w-full max-w-md rounded-md border border-line bg-bg px-2.5 text-sm text-text cursor-pointer pr-7 hover:border-faint focus:border-accent focus:outline-none">
+                                <option value="">Choose a project…</option>
+                                <template x-for="p in (portalData.projects || [])" :key="'prj-' + p.id">
+                                    <option :value="p.id" x-text="p.name"></option>
+                                </template>
+                            </select>
+                        </label>
+                        <label class="block">
+                            <span class="block text-[11px] font-medium uppercase tracking-wide text-faint mb-1.5">What do you need?</span>
+                            <input type="text" x-model="portalRequestForm.title" class="h-8 w-full max-w-md rounded-md border border-line bg-bg px-2.5 text-sm text-text placeholder:text-faint hover:border-faint focus:border-accent focus:outline-none">
+                        </label>
+                        <label class="block">
+                            <span class="block text-[11px] font-medium uppercase tracking-wide text-faint mb-1.5">Details <span class="font-normal normal-case">optional</span></span>
+                            <textarea x-model="portalRequestForm.details" class="h-auto min-h-[60px] w-full max-w-md rounded-md border border-line bg-bg px-2.5 py-2 text-sm leading-relaxed text-text placeholder:text-faint hover:border-faint focus:border-accent focus:outline-none"></textarea>
+                        </label>
+                        <div class="flex items-center gap-3">
+                            <button @click="portalSendRequest()" :disabled="portalActionBusy || !portalRequestForm.title.trim() || !portalRequestForm.project_id"
+                                    class="press inline-flex select-none items-center justify-center gap-1.5 whitespace-nowrap rounded-md font-medium disabled:cursor-not-allowed h-8 px-3 text-[13px] bg-accent text-on-accent shadow-[inset_0_-1px_0_rgba(0,0,0,0.12)] hover:bg-accent-hover disabled:bg-hover disabled:text-faint disabled:shadow-none">Send request</button>
+                            <p class="text-xs text-muted">It goes straight into the project backlog, marked as a client request. You'll see its progress here.</p>
+                        </div>
+                    </div>
+                    <h3 class="text-[14px] font-semibold text-text">Your requests</h3>
+                    <template x-for="r in (portalTabData.requests?.items || [])" :key="'prr-' + r.item_code">
+                        <div class="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-line bg-bg px-4 py-3">
+                            <div class="min-w-0">
+                                <span class="font-medium text-muted" x-text="r.item_code"></span>
+                                <span class="ml-2 truncate text-sm text-text" x-text="r.title"></span>
+                            </div>
+                            <div class="flex gap-2 text-xs">
+                                <span class="rounded px-2 py-0.5 bg-hover font-medium" x-text="r.current_phase"></span>
+                            </div>
+                        </div>
+                    </template>
+                    <p x-show="!(portalTabData.requests?.items || []).length" class="text-[13px] text-muted">You haven't raised any requests yet.</p>
+                </div>
             </div>
         </template>
     </div>
 </div>
-
+</div>

@@ -31,7 +31,13 @@ portalSession: null,
 portalLoginForm: { email: '', passcode: '' },
 portalLoginBusy: false,
 portalLoginError: '',
-portalData: null,           // {projects, releases, milestones}
+portalData: null,           // {projects, releases, milestones, share}
+portalTab: 'progress',
+portalTabs: ['progress', 'signoffs', 'validate', 'reports', 'decisions', 'requests'],
+portalTabData: { signoffs: null, validate: null, reports: null, decisions: null, requests: null },
+portalSignoffForm: { release_id: '', action: 'approve', comment: '' },
+portalRequestForm: { project_id: '', title: '', details: '' },
+portalActionBusy: false,
 portalLoading: false,
 portalError: '',
 
@@ -149,6 +155,103 @@ async portalLogin() {
         this.portalLoginError = e.message;
     } finally {
         this.portalLoginBusy = false;
+    }
+},
+
+setPortalTab(t) {
+    this.portalTab = t;
+    const loaders = {
+        signoffs: 'loadPortalSignoffs', validate: 'loadPortalValidate',
+        reports: 'loadPortalReports', decisions: 'loadPortalDecisions',
+        requests: 'loadPortalRequests',
+    };
+    if (loaders[t] && this.portalTabData[t] === null) this[loaders[t]]();
+},
+
+async _portalGet(path) {
+    const token = localStorage.getItem('pmo_portal_token');
+    const res = await fetch('/api/portal/' + path, { headers: { 'Authorization': 'Bearer ' + token } });
+    const data = await res.json();
+    if (!res.ok) throw new Error(data.detail || 'Failed to load');
+    return data;
+},
+
+async _portalPost(path, body) {
+    const token = localStorage.getItem('pmo_portal_token');
+    const res = await fetch('/api/portal/' + path, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + token },
+        body: JSON.stringify(body),
+    });
+    const data = await res.json();
+    if (!res.ok) throw new Error(data.detail || 'Failed');
+    return data;
+},
+
+async loadPortalSignoffs() {
+    try { this.portalTabData = { ...this.portalTabData, signoffs: await this._portalGet('signoff') }; }
+    catch (e) { this.portalTabData = { ...this.portalTabData, signoffs: { items: [] } }; }
+},
+
+async loadPortalValidate() {
+    try { this.portalTabData = { ...this.portalTabData, validate: await this._portalGet('validate') }; }
+    catch (e) { this.portalTabData = { ...this.portalTabData, validate: { items: [] } }; }
+},
+
+async loadPortalReports() {
+    try { this.portalTabData = { ...this.portalTabData, reports: await this._portalGet('reports') }; }
+    catch (e) { this.portalTabData = { ...this.portalTabData, reports: { items: [] } }; }
+},
+
+async loadPortalDecisions() {
+    try { this.portalTabData = { ...this.portalTabData, decisions: await this._portalGet('decisions') }; }
+    catch (e) { this.portalTabData = { ...this.portalTabData, decisions: { items: [] } }; }
+},
+
+async loadPortalRequests() {
+    try { this.portalTabData = { ...this.portalTabData, requests: await this._portalGet('requests') }; }
+    catch (e) { this.portalTabData = { ...this.portalTabData, requests: { items: [] } }; }
+},
+
+async portalSignoff(action) {
+    if (this.portalActionBusy) return;
+    this.portalActionBusy = true;
+    try {
+        await this._portalPost('signoff', {
+            release_id: this.portalSignoffForm.release_id,
+            action,
+            comment: action === 'approve' ? '' : this.portalSignoffForm.comment,
+        });
+        this.portalSignoffForm = { release_id: '', action: 'approve', comment: '' };
+        await this.loadPortalSignoffs();
+        await this.loadPortalOverview();
+    } catch (e) {
+        this.portalError = e.message;
+    } finally {
+        this.portalActionBusy = false;
+    }
+},
+
+async portalValidateToggle(item) {
+    try {
+        await this._portalPost('validate', { item_id: item.id, validated: !item.requirement_validated });
+        await this.loadPortalValidate();
+    } catch (e) {
+        this.portalError = e.message;
+    }
+},
+
+async portalSendRequest() {
+    if (this.portalActionBusy) return;
+    this.portalActionBusy = true;
+    try {
+        await this._portalPost('requests', this.portalRequestForm);
+        this.portalRequestForm = { project_id: '', title: '', details: '' };
+        await this.loadPortalRequests();
+    } catch (e) {
+        this.portalError = e.message;
+    } finally {
+        this.portalActionBusy = false;
     }
 },
 

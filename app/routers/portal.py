@@ -26,6 +26,7 @@ from app.database import get_db
 from app.dependencies import get_current_user
 from app.models.backlog_item import BacklogItem
 from app.models.client import Client
+from app.models.decision_record import DecisionRecord
 from app.models.milestone import Milestone
 from app.models.portal_code import PortalCode
 from app.models.project import Project
@@ -246,6 +247,7 @@ def portal_overview(
 
     return {
         "client": {"id": client.id, "name": client.name},
+        "share": _client_share(client),
         "projects": project_data,
         "releases": all_releases,
         "milestones": all_milestones,
@@ -383,3 +385,289 @@ def resend_invite(
     client.portal_invite_sent_at = datetime.now(UTC)
     db.commit()
     return {"client_id": client.id, "invite_sent_at": str(client.portal_invite_sent_at)}
+
+
+# ── Portal sign-off / validation / requests / decisions / reports (handoff 36–40) ──
+
+
+def _share_allows(client: Client, key: str) -> bool:
+    try:
+        share = json.loads(client.portal_share) if client.portal_share else None
+    except (ValueError, TypeError):
+        share = None
+    if isinstance(share, dict) and key in share:
+        return bool(share[key])
+    return True
+
+
+def _client_projects(db: Session, client: Client) -> list:
+    return db.query(Project).filter(Project.client_id == client.id).all()
+
+
+def _item_code(project_name: str, item_id: int) -> str:
+    """Handoff 18 item code: project key + id (e.g. PNU-12) — same format as the app."""
+    words = (project_name or "").split()
+    if words and len(words[0]) >= 2 and words[0].isupper():
+        key = words[0][:5]
+    else:
+        key = "".join(w[0] for w in words if w).upper()[:3] or "ITEM"
+    return f"{key}-{item_id}"
+
+
+@router.get("/signoff")
+def portal_signoff_items(
+    client: Client = Depends(get_portal_client),
+    db: Session = Depends(get_db),
+):
+    """Releases waiting for the client's UAT sign-off, with their items (share-gated)."""
+    if not _share_allows(client, "signoff"):
+        return {"items": []}
+    projects = _client_projects(db, client)
+    items_out = []
+    for p in projects:
+        releases = db.query(Release).filter(Release.project_id == p.id, Release.status == "UAT").all()
+        for r in releases:
+            rows = db.query(BacklogItem).filter(BacklogItem.project_id == p.id).all()
+            for i in rows:
+                if i.current_phase == "UAT":
+                    items_out.append({
+                        "project_id": p.id,
+                        "project_name": p.name,
+                        "release_id": r.id,
+                        "release_version": r.version,
+                        "release_name": r.name,
+                        "item_code": _item_code(p.name, i.id),
+                        "title": i.title,
+                    })
+    return {"items": items_out}
+
+
+@router.post("/signoff")
+def portal_signoff(
+    req: dict,
+    client: Client = Depends(get_portal_client),
+    db: Session = Depends(get_db),
+):
+    """The client's UAT sign-off: approve a release or send it back with a comment.
+
+    Approve → the release moves to Pre-Release. Request changes → it moves
+    back to In Progress with the comment logged on the release.
+    """
+    if not _share_allows(client, "signoff"):
+        raise HTTPException(status_code=403, detail="Sign-off is not shared with you")
+    release_id = req.get("release_id")
+    action = req.get("action")
+    comment = (req.get("comment") or "").strip() or None
+    if action not in ("approve", "changes"):
+        raise HTTPException(status_code=400, detail="action must be approve or changes")
+    if action == "changes" and not comment:
+        raise HTTPException(status_code=400, detail="A comment is required to request changes")
+    projects = _client_projects(db, client)
+    release = (
+        db.query(Release)
+        .filter(Release.id == release_id, Release.project_id.in_([p.id for p in projects]))
+        .first()
+    )
+    if not release:
+        raise HTTPException(status_code=404, detail="Release not found")
+    if release.status != "UAT":
+        raise HTTPException(status_code=400, detail="This release is not waiting for sign-off")
+    release.status = "Pre-Release" if action == "approve" else "In Progress"
+    if action == "changes":
+        release.description = comment
+    db.commit()
+    return {
+        "release_id": release.id,
+        "status": release.status,
+        "message": "Sign-off recorded",
+    }
+
+
+@router.get("/validate")
+def portal_validate_items(
+    client: Client = Depends(get_portal_client),
+    db: Session = Depends(get_db),
+):
+    """The requirements awaiting the client's validation (share-gated)."""
+    if not _share_allows(client, "validation"):
+        return {"items": []}
+    projects = _client_projects(db, client)
+    items_out = []
+    for p in projects:
+        rows = (
+            db.query(BacklogItem)
+            .filter(BacklogItem.project_id == p.id)
+            .order_by(BacklogItem.id)
+            .all()
+        )
+        for i in rows:
+            if not i.description:
+                continue
+            items_out.append({
+                "project_id": p.id,
+                "project_name": p.name,
+                "item_code": _item_code(p.name, i.id),
+                "id": i.id,
+                "title": i.title,
+                "requirement_text": i.description,
+                "requirement_criteria": i.acceptance_criteria,
+                "requirement_validated": bool(i.req_validated_at),
+            })
+    return {"items": items_out}
+
+
+@router.post("/validate")
+def portal_validate(
+    req: dict,
+    client: Client = Depends(get_portal_client),
+    db: Session = Depends(get_db),
+):
+    """Validate or undo validation of one requirement."""
+    if not _share_allows(client, "validation"):
+        raise HTTPException(status_code=403, detail="Validation is not shared with you")
+    item_id = req.get("item_id")
+    validated = bool(req.get("validated"))
+    projects = _client_projects(db, client)
+    item = (
+        db.query(BacklogItem)
+        .filter(BacklogItem.id == item_id, BacklogItem.project_id.in_([p.id for p in projects]))
+        .first()
+    )
+    if not item:
+        raise HTTPException(status_code=404, detail="Item not found")
+    from datetime import datetime
+    item.req_validated_at = datetime.now(UTC).isoformat() if validated else None
+    db.commit()
+    return {"item_id": item.id, "requirement_validated": bool(item.req_validated_at)}
+
+
+@router.get("/decisions")
+def portal_decisions(
+    client: Client = Depends(get_portal_client),
+    db: Session = Depends(get_db),
+):
+    """Current decisions for the client's projects, read-only (share-gated)."""
+    if not _share_allows(client, "decisions"):
+        return {"items": []}
+    projects = _client_projects(db, client)
+    rows = (
+        db.query(DecisionRecord)
+        .filter(DecisionRecord.project_id.in_([p.id for p in projects]))
+        .order_by(DecisionRecord.made_at.desc())
+        .all()
+    )
+    name_of = {p.id: p.name for p in projects}
+    return {"items": [{
+        "id": d.id,
+        "project_name": name_of.get(d.project_id),
+        "title": d.title,
+        "decision": d.decision,
+        "source": d.source,
+        "made_at": d.made_at,
+    } for d in rows]}
+
+
+@router.get("/reports")
+def portal_reports(
+    client: Client = Depends(get_portal_client),
+    db: Session = Depends(get_db),
+):
+    """Client-audience status reports (share-gated)."""
+    if not _share_allows(client, "reports"):
+        return {"items": []}
+    from app.models.artifact_chain import ArtifactChain
+
+    projects = _client_projects(db, client)
+    rows = (
+        db.query(ArtifactChain)
+        .filter(
+            ArtifactChain.entity_type == "report",
+            ArtifactChain.entity_id.in_([p.id for p in projects]),
+            ArtifactChain.action == "sent",
+        )
+        .order_by(ArtifactChain.created_at.desc())
+        .limit(50)
+        .all()
+    )
+    name_of = {p.id: p.name for p in projects}
+    items_out = []
+    for a in rows:
+        payload = a.payload if isinstance(a.payload, dict) else {}
+        report = payload.get("report") or {}
+        draft = payload.get("draft") or {}
+        audience = draft.get("audience") or "client"
+        if audience != "client":
+            continue
+        project_name = (report.get("project") or {}).get("name") or name_of.get(a.project_id)
+        items_out.append({
+            "id": a.id,
+            "project_name": project_name,
+            "generated_at": report.get("generated_at") or (str(a.created_at) if a.created_at else None),
+            "generated_by": report.get("generated_by"),
+        })
+    return {"items": items_out}
+
+
+@router.get("/requests")
+def portal_requests(
+    client: Client = Depends(get_portal_client),
+    db: Session = Depends(get_db),
+):
+    """The client's raised requests (source='Client request'), share-gated."""
+    if not _share_allows(client, "requests"):
+        return {"items": []}
+    projects = _client_projects(db, client)
+    items_out = []
+    for p in projects:
+        rows = (
+            db.query(BacklogItem)
+            .filter(BacklogItem.project_id == p.id, BacklogItem.source == "Client request")
+            .order_by(BacklogItem.id.desc())
+            .all()
+        )
+        for i in rows:
+            items_out.append({
+                "project_id": p.id,
+                "project_name": p.name,
+                "item_code": _item_code(p.name, i.id),
+                "title": i.title,
+                "current_phase": i.current_phase,
+                "status": i.status,
+            })
+    return {"items": items_out}
+
+
+@router.post("/requests")
+def portal_request(
+    req: dict,
+    client: Client = Depends(get_portal_client),
+    db: Session = Depends(get_db),
+):
+    """The client raises a request — it lands in the project backlog as a client request."""
+    if not _share_allows(client, "requests"):
+        raise HTTPException(status_code=403, detail="Requests are not shared with you")
+    project_id = req.get("project_id")
+    title = (req.get("title") or "").strip()
+    details = (req.get("details") or "").strip() or None
+    if not title:
+        raise HTTPException(status_code=400, detail="Describe what you need")
+    projects = _client_projects(db, client)
+    project = next((p for p in projects if p.id == project_id), None)
+    if not project:
+        raise HTTPException(status_code=404, detail="Project not found")
+    item = BacklogItem(
+        tenant_id=project.tenant_id,
+        project_id=project.id,
+        title=title,
+        description=details,
+        source="Client request",
+        current_phase="Planning",
+    )
+    db.add(item)
+    db.commit()
+    db.refresh(item)
+    return {
+        "id": item.id,
+        "item_code": _item_code(project.name, item.id),
+        "message": "Request added to the project backlog",
+    }

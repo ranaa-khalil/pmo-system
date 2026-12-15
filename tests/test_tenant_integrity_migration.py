@@ -35,7 +35,7 @@ from app.models.tenant import Tenant
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
 ALEMBIC_INI = REPO_ROOT / "alembic.ini"
-REVISION = "g2c4e6a8b1d3"  # Phase 4 Revision E (environment health) — the chain now heads here
+REVISION = "h4d6f8a0c2e4"  # Phase 4 Revision E (environment health) — the chain now heads here
 PREVIOUS_HEAD = "a7c2e9f41d05"
 
 

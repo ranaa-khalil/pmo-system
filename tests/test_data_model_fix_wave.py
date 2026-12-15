@@ -41,7 +41,7 @@ from app.models.user import User
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
 ALEMBIC_INI = REPO_ROOT / "alembic.ini"
-NEW_HEAD = "g2c4e6a8b1d3"  # Phase 4 Revision E (environment health) — chains from Revision D
+NEW_HEAD = "h4d6f8a0c2e4"  # Phase 4 Revision E (environment health) — chains from Revision D
 PREVIOUS_HEAD = "c9d4e8f2a6b1"
 
 

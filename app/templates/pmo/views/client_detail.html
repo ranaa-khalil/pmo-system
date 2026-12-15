@@ -150,18 +150,32 @@
                         </span>
                         <div class="min-w-0 flex-1">
                             <div class="text-sm font-medium">Turn on the portal</div>
+                            <p class="text-[13px] text-muted" x-show="!portalStatus(selectedClient?.id)?.portal_enabled" x-text="((selectedClient?.contact_name || selectedClient?.name || 'Your client') + ' signs in with ' + (selectedClient?.contact_email || 'their work email') + '.')"></p>
+                            <p class="text-[13px] text-muted" x-show="portalStatus(selectedClient?.id)?.portal_enabled" x-text="((selectedClient?.contact_name || selectedClient?.name || 'Your client') + ' signs in with ' + (selectedClient?.contact_email || 'their work email') + '.')"></p>
                             <p class="text-[13px] text-muted" x-text="portalStatus(selectedClient?.id)?.portal_enabled ? ((selectedClient?.contact_name || selectedClient?.name || 'The client') + ' signs in with a one-time passcode.') : (selectedClient?.contact_email ? (selectedClient?.contact_name || 'The client') + ' signs in with ' + selectedClient.contact_email + '.' : 'Add a contact email first.')"></p>
                         </div>
                     </li>
-                    <li class="flex gap-3" x-show="portalPasscodeShown">
-                        <span class="flex size-7 shrink-0 items-center justify-center rounded-full text-[13px] font-semibold bg-fill-green text-on-accent">
-                            <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"></path></svg>
+                    <li class="flex gap-3">
+                        <span class="flex size-7 shrink-0 items-center justify-center rounded-full text-[13px] font-semibold"
+                              :class="portalStatus(selectedClient?.id)?.portal_enabled ? 'bg-fill-green text-on-accent' : 'bg-tone-gray-bg text-muted'">
+                            <svg x-show="portalStatus(selectedClient?.id)?.portal_enabled" xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"></path></svg>
+                            <span x-show="!portalStatus(selectedClient?.id)?.portal_enabled" class="text-[12px]">2</span>
                         </span>
                         <div class="min-w-0 flex-1">
-                            <div class="text-sm font-medium">Share the passcode</div>
-                            <p class="text-[13px] text-muted">Shown once — send it to <span class="font-medium" x-text="portalPasscodeShown?.email"></span>.</p>
-                            <div class="mt-2 inline-flex items-center gap-2 rounded-lg border border-line bg-callout px-3 py-2">
-                                <code class="text-[13px] font-semibold tracking-wide" x-text="portalPasscodeShown?.passcode"></code>
+                            <div class="text-sm font-medium">Choose what to share</div>
+                            <p class="text-[13px] text-muted">Only what you tick is visible. You can change it any time.</p>
+                            <div class="mt-2 flex flex-col gap-2" x-show="portalStatus(selectedClient?.id)?.portal_enabled">
+                                <template x-for="s in (portalShareItems || [])" :key="s.key">
+                                    <label class="flex cursor-pointer items-start gap-2.5">
+                                        <input type="checkbox" :checked="portalStatus(selectedClient?.id)?.share?.[s.key] !== false"
+                                               @change="savePortalShare(selectedClient, s.key, $event.target.checked)"
+                                               class="mt-0.5 size-4 shrink-0 cursor-pointer rounded border-line accent-[var(--accent)]">
+                                        <span class="min-w-0">
+                                            <span class="block text-[13px] text-text" x-text="s.label"></span>
+                                            <span class="block text-xs text-muted" x-text="s.hint"></span>
+                                        </span>
+                                    </label>
+                                </template>
                             </div>
                         </div>
                     </li>
@@ -171,8 +185,13 @@
                         </span>
                         <div class="min-w-0 flex-1">
                             <div class="text-sm font-medium">Send the invite</div>
-                            <p class="text-[13px] text-muted">Share the passcode with <span class="font-medium" x-text="selectedClient?.contact_name || selectedClient?.name || 'the client'"></span>, then see exactly what they see.</p>
+                            <p class="text-[13px] text-muted" x-show="portalStatus(selectedClient?.id)?.portal_enabled" x-text="((portalStatus(selectedClient?.id)?.invite_sent_at ? ('Sent ' + portalDate(portalStatus(selectedClient?.id)?.invite_sent_at) + ' · ') : '') + (portalStatus(selectedClient?.id)?.last_signed_in_at ? ('last signed in ' + portalDate(portalStatus(selectedClient?.id)?.last_signed_in_at) + '.') : 'not signed in yet'))"></p>
+                            <p class="text-[13px] text-muted" x-show="!portalStatus(selectedClient?.id)?.portal_enabled">Share the passcode with <span class="font-medium" x-text="selectedClient?.contact_name || selectedClient?.name || 'the client'"></span>, then see exactly what they see.</p>
                             <div class="mt-2 flex flex-wrap gap-2">
+                                <button type="button" x-show="portalStatus(selectedClient?.id)?.portal_enabled" @click="resendPortalInvite(selectedClient)"
+                                        class="press inline-flex h-7 items-center gap-1.5 rounded-md border border-line bg-bg px-2 text-[13px] text-text hover:bg-hover">
+                                    Resend invite
+                                </button>
                                 <button type="button" @click="openPortalPreview(selectedClient)"
                                         class="press inline-flex h-7 items-center gap-1.5 rounded-md border border-line bg-bg px-2.5 text-xs font-medium text-text hover:bg-hover">
                                     <svg xmlns="http://www.w3.org/2000/svg" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2.062 12.348a1 1 0 0 1 0-.696 10.75 10.75 0 0 1 19.876 0 1 1 0 0 1 0 .696 10.75 10.75 0 0 1-19.876 0"></path><circle cx="12" cy="12" r="3"></circle></svg>

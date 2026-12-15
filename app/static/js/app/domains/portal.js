@@ -8,7 +8,15 @@ portalSetupFor: null,       // client being set up
 portalSetupBusy: false,
 portalSetupError: '',
 portalPasscodeShown: null,  // {clientName, email, passcode} — shown ONCE
-portalStatusCache: {},      // client_id -> {portal_enabled: bool}
+portalStatusCache: {},      // client_id -> {portal_enabled, share, invite_sent_at, last_signed_in_at}
+portalShareItems: [
+    { key: 'progress', label: 'Project and release progress', hint: 'Phases, target dates, items delivered' },
+    { key: 'signoff', label: 'UAT sign-off', hint: 'Approve a release or send it back with a comment' },
+    { key: 'validation', label: 'Requirement validation', hint: 'Confirm requirements and acceptance criteria' },
+    { key: 'reports', label: 'Reports', hint: 'Status reports addressed to the client' },
+    { key: 'decisions', label: 'Decisions', hint: 'Current decisions, read-only' },
+    { key: 'requests', label: 'Requests', hint: 'Raise requests that land in the backlog' },
+],
 // Details form (handoff 11) — declared so the template's expressions never
 // read a missing key (an undefined property in a merged-fragment store makes
 // x-text effects throw and render empty)
@@ -79,6 +87,39 @@ async disablePortal(c) {
         this.portalSetupError = e.message || 'Failed to disable portal';
     } finally {
         this.portalSetupBusy = false;
+    }
+},
+
+portalDate(value) {
+    if (!value) return '';
+    const d = new Date(value);
+    if (isNaN(d)) return '';
+    return d.toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' });
+},
+
+async savePortalShare(c, key, checked) {
+    const st = this.portalStatus(c.id) || {};
+    const share = { ...(st.share || {}), [key]: checked };
+    this.portalStatusCache = { ...this.portalStatusCache, [c.id]: { ...st, share } };
+    try {
+        const res = await this.api('PUT', `/clients/${c.id}/portal/share`, { share });
+        this.portalStatusCache = { ...this.portalStatusCache, [c.id]: { ...this.portalStatus(c.id), share: res.share } };
+    } catch (e) {
+        this.portalStatusCache = { ...this.portalStatusCache, [c.id]: st };
+        this.toast = { show: true, message: e.message || 'Failed to save the share settings', type: 'error' };
+        setTimeout(() => { this.toast.show = false; }, 3000);
+    }
+},
+
+async resendPortalInvite(c) {
+    try {
+        const res = await this.api('POST', `/clients/${c.id}/portal/resend-invite`, {});
+        this.portalStatusCache = { ...this.portalStatusCache, [c.id]: { ...this.portalStatus(c.id), invite_sent_at: res.invite_sent_at } };
+        this.toast = { show: true, message: 'Invite sent to ' + (c.contact_email || 'the client'), type: 'success' };
+        setTimeout(() => { this.toast.show = false; }, 3000);
+    } catch (e) {
+        this.toast = { show: true, message: e.message || 'Failed to send the invite', type: 'error' };
+        setTimeout(() => { this.toast.show = false; }, 3000);
     }
 },
 

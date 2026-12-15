@@ -25,6 +25,10 @@ class Client(Base):
     # app/migrate.py and production use) — fresh create_all/alembic deploys
     # must not diverge from the live schema.
     portal_enabled = Column(Boolean, nullable=False, server_default=text("false"))
+    # What the client sees on the portal (JSON string of booleans); NULL = all visible.
+    portal_share = Column(String(), nullable=True)
+    portal_invite_sent_at = Column(DateTime(timezone=True), nullable=True)
+    portal_last_signed_in_at = Column(DateTime(timezone=True), nullable=True)
     created_at = Column(DateTime(timezone=True), server_default=func.now(), nullable=False)
     updated_at = Column(DateTime(timezone=True), onupdate=func.now())
 

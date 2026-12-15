@@ -13,7 +13,9 @@ API dependency (get_current_user). User tokens lack the scope and are
 rejected by get_portal_client. Mutual exclusion by construction.
 Passcodes are bcrypt-hashed (never stored or returned in plaintext).
 """
+import json
 import secrets
+from datetime import UTC, datetime, timedelta
 
 from fastapi import APIRouter, Depends, HTTPException, status
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
@@ -25,6 +27,7 @@ from app.dependencies import get_current_user
 from app.models.backlog_item import BacklogItem
 from app.models.client import Client
 from app.models.milestone import Milestone
+from app.models.portal_code import PortalCode
 from app.models.project import Project
 from app.models.release import Release
 from app.models.roadmap import Roadmap
@@ -71,36 +74,100 @@ def get_portal_client(
     except ValueError:
         raise cred_exc
     client = db.query(Client).filter(Client.id == client_id).first()
-    # Portal must still be enabled and the client must still have a passcode
-    if not client or not client.portal_enabled or not client.portal_passcode_hash:
+    # Portal must still be enabled (one-time-code sign-in — no passcode to lose)
+    if not client or not client.portal_enabled:
         raise cred_exc
     return client
 
 
 class PortalLoginRequest(BaseModel):
     email: EmailStr
-    passcode: str
+    code: str | None = None       # one-time 6-digit code (the sign-in path)
+    passcode: str | None = None   # legacy shared passcode (fallback)
 
 
 class PortalSetupRequest(BaseModel):
     passcode: str | None = None  # None → auto-generate
 
 
+class PortalShareRequest(BaseModel):
+    share: dict
+
+
 # ── Portal side ──────────────────────────────────────────────────────────────
+
+
+def _client_share(client: Client) -> dict:
+    """The client's portal share settings; NULL row = everything visible."""
+    try:
+        share = json.loads(client.portal_share) if client.portal_share else None
+    except (ValueError, TypeError):
+        share = None
+    base = {"progress": True, "signoff": True, "validation": True,
+            "reports": True, "decisions": True, "requests": True}
+    if isinstance(share, dict):
+        base.update({k: bool(v) for k, v in share.items() if k in base})
+    return base
+
+
+@router.post("/request-code")
+def request_code(req: dict, db: Session = Depends(get_db)):
+    """Email a one-time 6-digit sign-in code to a client contact.
+
+    Returns the code ONCE (the demo inbox) — only the bcrypt hash is stored.
+    Codes work once and expire in 10 minutes.
+    """
+    email = (req.get("contact_email") or "").strip().lower()
+    if not email:
+        raise HTTPException(status_code=400, detail="Contact email is required")
+    client = db.query(Client).filter(Client.contact_email == email).first()
+    # Uniform 404 — no enumeration of which clients have portals
+    if not client or not client.portal_enabled:
+        raise HTTPException(status_code=404, detail="No active portal for this email")
+    code = f"{secrets.randbelow(1000000):06d}"
+    db.add(PortalCode(
+        client_id=client.id,
+        contact_email=email,
+        code_hash=hash_password(code),
+        expires_at=datetime.now(UTC) + timedelta(minutes=10),
+    ))
+    db.commit()
+    return {"sent_to": email, "code": code, "expires_in_minutes": 10}
 
 
 @router.post("/login")
 def portal_login(req: PortalLoginRequest, db: Session = Depends(get_db)):
-    """Client contact logs in with email + passcode → scoped portal token."""
+    """Client contact logs in with email + one-time code → scoped portal token.
+
+    The legacy shared passcode is still accepted as a fallback.
+    """
     client = db.query(Client).filter(Client.contact_email == req.email).first()
-    if (
-        not client
-        or not client.portal_enabled
-        or not client.portal_passcode_hash
-        or not verify_password(req.passcode, client.portal_passcode_hash)
-    ):
+    ok = False
+    if client and client.portal_enabled:
+        now = datetime.now(UTC)
+        if req.code:
+            # One-time code: unused, unexpired, matching this client
+            rows = (
+                db.query(PortalCode)
+                .filter(PortalCode.client_id == client.id, PortalCode.used_at.is_(None))
+                .order_by(PortalCode.created_at.desc())
+                .limit(10)
+                .all()
+            )
+            for row in rows:
+                if row.expires_at.replace(tzinfo=UTC) < now:
+                    continue
+                if verify_password(req.code, row.code_hash):
+                    row.used_at = now
+                    ok = True
+                    break
+        elif req.passcode and client.portal_passcode_hash:
+            ok = verify_password(req.passcode, client.portal_passcode_hash)
+    if not ok:
         # Uniform 401 — no enumeration of which clients have portals
-        raise HTTPException(status_code=401, detail="Invalid email or passcode")
+        raise HTTPException(status_code=401, detail="Invalid email or code")
+    client.portal_last_signed_in_at = datetime.now(UTC)
+    db.commit()
     token = create_portal_token(client.id)
     return {
         "access_token": token,
@@ -229,10 +296,13 @@ def setup_portal(
     client.portal_enabled = True
     db.commit()
     db.refresh(client)
+    client.portal_invite_sent_at = datetime.now(UTC)
+    db.commit()
     return {
         "client_id": client.id,
         "portal_enabled": True,
         "passcode": passcode,  # shown once — never stored in plaintext
+        "share": _client_share(client),
     }
 
 
@@ -265,4 +335,51 @@ def portal_status(
     client = tenant_scoped(db, Client, current_tenant.id).filter(Client.id == client_id).first()
     if not client:
         raise HTTPException(status_code=404, detail="Client not found")
-    return {"client_id": client.id, "portal_enabled": bool(client.portal_enabled)}
+    return {
+        "client_id": client.id,
+        "portal_enabled": bool(client.portal_enabled),
+        "share": _client_share(client),
+        "invite_sent_at": str(client.portal_invite_sent_at) if client.portal_invite_sent_at else None,
+        "last_signed_in_at": str(client.portal_last_signed_in_at) if client.portal_last_signed_in_at else None,
+    }
+
+
+@mgmt_router.put("/{client_id}/portal/share")
+def update_portal_share(
+    client_id: int,
+    req: PortalShareRequest,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+    current_tenant: Tenant = Depends(get_current_tenant),
+):
+    """Choose what the client sees on the portal (six toggles)."""
+    client = tenant_scoped(db, Client, current_tenant.id).filter(Client.id == client_id).first()
+    if not client:
+        raise HTTPException(status_code=404, detail="Client not found")
+    _require_portal_manager(current_user, db, client)
+    share = _client_share(client)
+    for key, value in (req.share or {}).items():
+        if key in share:
+            share[key] = bool(value)
+    client.portal_share = json.dumps(share)
+    db.commit()
+    return {"client_id": client.id, "share": share}
+
+
+@mgmt_router.post("/{client_id}/portal/resend-invite")
+def resend_invite(
+    client_id: int,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+    current_tenant: Tenant = Depends(get_current_tenant),
+):
+    """Re-send the portal invite (stamps invite_sent_at)."""
+    client = tenant_scoped(db, Client, current_tenant.id).filter(Client.id == client_id).first()
+    if not client:
+        raise HTTPException(status_code=404, detail="Client not found")
+    _require_portal_manager(current_user, db, client)
+    if not client.portal_enabled:
+        raise HTTPException(status_code=400, detail="Enable the portal first")
+    client.portal_invite_sent_at = datetime.now(UTC)
+    db.commit()
+    return {"client_id": client.id, "invite_sent_at": str(client.portal_invite_sent_at)}

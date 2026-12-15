@@ -138,7 +138,7 @@ COLD_SEAM_SITES = {
     "app/routers/proofs.py": 4,
     "app/routers/lifecycle.py": 4,
     "app/routers/today.py": 3,
-    "app/routers/portal.py": 3,
+    "app/routers/portal.py": 5,
     "app/routers/analytics.py": 3,
     "app/routers/agents.py": 3,
     "app/routers/views.py": 1,

@@ -322,8 +322,12 @@ itemQualityFlags(item) {
     if (this.isOverdue(item)) flags.push('Overdue');
     if (!item.kpi_id) flags.push('Not linked to a KPI');
     if (!item.acceptance_criteria) flags.push('No acceptance criteria');
-    // Requirement checks (requirement not ready / not validated / criteria
-    // not validated) arrive with the Phase 5 requirement fields.
+    // Requirement checks (handoff 22): the three release-gate flags — the
+    // flat state every item response carries (requirement_state).
+    const rs = item.requirement_state || {};
+    if (rs.ready === 'not_ready') flags.push('Requirement not ready');
+    if (rs.req_validated === false) flags.push('Requirement not validated');
+    if (rs.criteria_validated === false) flags.push('Criteria not validated');
     return flags;
 },
 itemMatchesQuality(item) {
@@ -332,6 +336,10 @@ itemMatchesQuality(item) {
     if (f === 'Overdue') return this.isOverdue(item);
     if (f === 'No KPI') return !item.kpi_id;
     if (f === 'No criteria') return !item.acceptance_criteria;
+    const rs = item.requirement_state || {};
+    if (f === 'Req not ready') return rs.ready === 'not_ready';
+    if (f === 'Req not validated') return rs.req_validated === false;
+    if (f === 'Criteria not validated') return rs.criteria_validated === false;
     return true;
 },
 // Handoff 18 'Shipped in v0.9.0' badge — the item's target release has
@@ -486,6 +494,61 @@ renderMarkdown(text) {
     return autolinkRefs('<div class="md-content">' + text.replace(/\n/g, '<br>') + '</div>');
 },
 
+// Requirement checks (handoff 21/22): the drawer's panel. The bundle lives
+// on the fresh item row (openWorkItem → /backlog/{id}); the stamping
+// endpoints return the replacement bundle, so the panel updates in place.
+get workRequirement() {
+    return this.workDetail?.item?.requirement || null;
+},
+async setRequirementReady(value) {
+    try {
+        const resp = await this.api('POST', `/backlog/${this.selectedWorkItem.id}/requirement-ready`, { value });
+        if (this.workDetail?.item) this.workDetail.item.requirement = resp.requirement;
+        this.showToast(value === null ? 'Following the rule again' : (value === 'ready' ? 'Marked ready (by hand)' : 'Marked not ready (by hand)'), 'success');
+    } catch (e) { this.showToast(e.message, 'error'); }
+},
+async validateRequirement(who, clear) {
+    try {
+        const resp = await this.api('POST', `/backlog/${this.selectedWorkItem.id}/validate-requirement`, { who, clear: !!clear });
+        if (this.workDetail?.item) this.workDetail.item.requirement = resp.requirement;
+        this.showToast(clear ? 'Sign-off removed' : 'Requirement validation signed', 'success');
+    } catch (e) { this.showToast(e.message, 'error'); }
+},
+async validateCriteria(who, clear) {
+    try {
+        const resp = await this.api('POST', `/backlog/${this.selectedWorkItem.id}/validate-criteria`, { who, clear: !!clear });
+        if (this.workDetail?.item) this.workDetail.item.requirement = resp.requirement;
+        this.showToast(clear ? 'Sign-off removed' : 'Criteria validation signed', 'success');
+    } catch (e) { this.showToast(e.message, 'error'); }
+},
+// Dependencies (handoff 21): '+ Add a dependency…' over the project's flat
+// items, minus the item itself and its existing dependencies.
+get workDependencyOptions() {
+    const self = this.selectedWorkItem;
+    if (!self) return [];
+    const existing = new Set([
+        ...((this.workDetail?.item?.depends_on || []).map(d => d.id)),
+        ...((self.depends_on || []).map(d => d.id)),
+    ]);
+    return (this.backlogFlatItems || []).filter(i => i.id !== self.id && !existing.has(i.id));
+},
+async addWorkDependency(depId) {
+    try {
+        const resp = await this.api('POST', `/backlog/${this.selectedWorkItem.id}/dependencies/${depId}`);
+        if (this.workDetail?.item) this.workDetail.item.depends_on = resp.depends_on;
+        if (this.selectedWorkItem) this.selectedWorkItem.depends_on = resp.depends_on;
+        this.workDependencyPickerOpen = false;
+        this.showToast('Dependency added', 'success');
+    } catch (e) { this.showToast(e.message, 'error'); }
+},
+async removeWorkDependency(depId) {
+    try {
+        const resp = await this.api('DELETE', `/backlog/${this.selectedWorkItem.id}/dependencies/${depId}`);
+        if (this.workDetail?.item) this.workDetail.item.depends_on = resp.depends_on;
+        if (this.selectedWorkItem) this.selectedWorkItem.depends_on = resp.depends_on;
+        this.showToast('Dependency removed', 'success');
+    } catch (e) { this.showToast(e.message, 'error'); }
+},
 async openItemRef(id) {
     // Open a #N reference — fetch the item if it is not already loaded
     const known = (this.backlogItems || []).find(i => i.id === Number(id));

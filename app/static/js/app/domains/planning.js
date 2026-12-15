@@ -359,6 +359,7 @@ workItemEdit: false,         // view ↔ edit swap
 workItemEditForm: {},
 workItemMoveOpen: false,     // the phase chip's move menu
 workTagPickerOpen: false,
+workDependencyPickerOpen: false,
 workTagName: '',
 workTagColor: 'indigo',
 workAssigneeOpen: false,

@@ -113,6 +113,65 @@
                         <div class="text-[10px] text-faint mt-1" x-text="workCurrentPhase()"></div>
                     </div>
 
+                    <!-- Properties grid (handoff 21): Status, Type, Priority,
+                         Owner, Release, Epic, Primary actor, Moves KPI,
+                         Points — the view-mode summary; Edit swaps in the form. -->
+                    <template x-if="!workItemEdit">
+                        <div class="grid grid-cols-2 gap-2">
+                            <div class="rounded-xl bg-callout border border-line px-3 py-2">
+                                <div class="text-[9px] font-bold uppercase tracking-wider text-faint">Status</div>
+                                <div class="flex items-center gap-1.5 mt-1 flex-wrap">
+                                    <span class="text-[11px] font-medium" :class="(workDetail?.item?.status || selectedWorkItem?.status) === 'Blocked' ? 'text-tone-yellow' : 'text-text'" x-text="workDetail?.item?.status || selectedWorkItem?.status"></span>
+                                    <template x-if="(workDetail?.item?.status || selectedWorkItem?.status) === 'Blocked'">
+                                        <span class="text-[10px] text-faint" x-text="'· since ' + ((workDetail?.item?.updated_at || selectedWorkItem?.updated_at || '').slice(0, 10) || '—')"></span>
+                                    </template>
+                                </div>
+                                <div class="text-[9px] text-faint mt-1 leading-snug" x-show="(workDetail?.item?.status || selectedWorkItem?.status) === 'Blocked'">Shows on Home and in the gate checks until cleared</div>
+                            </div>
+                            <div class="rounded-xl bg-callout border border-line px-3 py-2">
+                                <div class="text-[9px] font-bold uppercase tracking-wider text-faint">Type</div>
+                                <div class="text-[11px] font-medium text-text mt-1" x-text="selectedWorkItem?.item_type || '—'"></div>
+                            </div>
+                            <div class="rounded-xl bg-callout border border-line px-3 py-2">
+                                <div class="text-[9px] font-bold uppercase tracking-wider text-faint">Priority</div>
+                                <div class="text-[11px] font-medium text-text mt-1" x-text="selectedWorkItem?.priority || '—'"></div>
+                            </div>
+                            <div class="rounded-xl bg-callout border border-line px-3 py-2">
+                                <div class="text-[9px] font-bold uppercase tracking-wider text-faint">Owner</div>
+                                <div class="flex items-center gap-1.5 mt-1">
+                                    <template x-if="selectedWorkItem?.assigned_to_name">
+                                        <span class="inline-flex items-center gap-1">
+                                            <span class="w-5 h-5 rounded-full text-[8px] font-bold text-white flex items-center justify-center" :class="avatarColor(selectedWorkItem?.assigned_to_name)" x-text="selectedWorkItem?.assigned_to_name?.split(' ').map(w => w[0]).join('').slice(0, 2)"></span>
+                                            <span class="text-[11px] font-medium text-text" x-text="selectedWorkItem?.assigned_to_name"></span>
+                                        </span>
+                                    </template>
+                                    <span class="text-[11px] text-faint" x-show="!selectedWorkItem?.assigned_to_name">Nobody</span>
+                                </div>
+                            </div>
+                            <div class="rounded-xl bg-callout border border-line px-3 py-2">
+                                <div class="text-[9px] font-bold uppercase tracking-wider text-faint">Release</div>
+                                <div class="text-[11px] font-medium text-text mt-1" x-text="selectedWorkItem?.target_release || 'Unplanned'"></div>
+                                <div class="text-[9px] text-faint mt-0.5" x-show="selectedWorkItem?.target_release && (projectReleases || []).find(r => r.version === selectedWorkItem?.target_release)" x-text="(() => { const r = (projectReleases || []).find(x => x.version === selectedWorkItem?.target_release); return r ? r.name + ' (' + r.status + ')' : ''; })()"></div>
+                            </div>
+                            <div class="rounded-xl bg-callout border border-line px-3 py-2">
+                                <div class="text-[9px] font-bold uppercase tracking-wider text-faint">Epic</div>
+                                <div class="text-[11px] font-medium text-text mt-1 truncate" x-text="selectedWorkItem?.epic || 'None'"></div>
+                            </div>
+                            <div class="rounded-xl bg-callout border border-line px-3 py-2">
+                                <div class="text-[9px] font-bold uppercase tracking-wider text-faint">Primary actor</div>
+                                <div class="text-[11px] font-medium text-text mt-1 truncate" x-text="selectedWorkItem?.primary_actor || 'No persona'"></div>
+                            </div>
+                            <div class="rounded-xl bg-callout border border-line px-3 py-2">
+                                <div class="text-[9px] font-bold uppercase tracking-wider text-faint">Moves KPI</div>
+                                <div class="text-[11px] font-medium text-text mt-1 truncate" x-text="(() => { const k = (this.traceability?.kpis || this.kpis || []).find(x => String(x.id) === String(selectedWorkItem?.kpi_id)); return k ? k.name : 'None'; })()"></div>
+                            </div>
+                            <div class="rounded-xl bg-callout border border-line px-3 py-2">
+                                <div class="text-[9px] font-bold uppercase tracking-wider text-faint">Points</div>
+                                <div class="text-[11px] font-medium text-text mt-1" x-text="selectedWorkItem?.story_points || '—'"></div>
+                            </div>
+                        </div>
+                    </template>
+
                     <!-- Description + AC (markdown, #N autolinks) — swaps with the edit form -->
                     <template x-if="!workItemEdit">
                         <div class="space-y-3">
@@ -127,6 +186,117 @@
                                 <h3 class="text-[10px] font-bold uppercase tracking-wider text-faint mb-1">Acceptance criteria</h3>
                                 <div class="text-[12.5px] text-text leading-relaxed md-content" x-html="renderMarkdown(workItemAcceptance() || '')"></div>
                             </div>
+                        </div>
+                    </template>
+
+
+                    <!-- Requirement checks (handoff 22): readiness + both
+                         validation blocks. All three gate the release leaving
+                         Planning — approve stays server-enforced. -->
+                    <template x-if="!workItemEdit">
+                        <div class="rounded-2xl border border-line bg-white p-4">
+                            <h3 class="text-[10px] font-bold uppercase tracking-wider text-faint mb-1">Requirement checks</h3>
+                            <p class="text-[10px] text-faint leading-relaxed mb-2.5">Ready: has a description, acceptance criteria and an owner. Validated: confirmed by both the Product Owner and the client. All three are needed before the release can leave Planning.</p>
+                            <!-- Requirement readiness -->
+                            <div class="rounded-xl bg-callout border border-line px-3 py-2.5">
+                                <div class="flex items-center justify-between gap-2">
+                                    <div class="min-w-0">
+                                        <div class="text-[11px] font-semibold text-text">Requirement readiness</div>
+                                        <div class="text-[10px] text-faint mt-0.5">Has a description, criteria and an owner.</div>
+                                    </div>
+                                    <span class="text-[10px] font-bold px-2 py-0.5 rounded-md whitespace-nowrap flex-shrink-0"
+                                          :class="workRequirement?.ready === 'ready' ? 'bg-tone-green-bg text-tone-green' : 'bg-tone-yellow-bg text-tone-yellow'"
+                                          x-text="workRequirement?.ready === 'ready' ? 'Ready' : 'Not ready'"></span>
+                                </div>
+                                <div class="flex items-center justify-between gap-2 mt-2">
+                                    <span class="text-[10px] font-medium text-muted" x-text="workRequirement?.derived ? 'Follow the rule' : 'Set by hand'"></span>
+                                    <div class="flex items-center gap-1.5">
+                                        <button @click="setRequirementReady('ready')" class="text-[10px] font-medium text-tone-green border border-line px-2 py-1 rounded-lg hover:bg-white transition-all" x-text="workRequirement?.ready === 'ready' && !workRequirement?.derived ? '✓ Ready (by hand)' : 'Ready (by hand)'"></button>
+                                        <button @click="setRequirementReady('not_ready')" class="text-[10px] font-medium text-tone-yellow border border-line px-2 py-1 rounded-lg hover:bg-white transition-all" x-text="workRequirement?.ready === 'not_ready' && !workRequirement?.derived ? '✓ Not ready (by hand)' : 'Not ready (by hand)'"></button>
+                                        <button @click="setRequirementReady(null)" class="text-[10px] text-faint hover:text-text px-1.5" title="Follow the rule again">↺</button>
+                                    </div>
+                                </div>
+                            </div>
+                            <!-- Requirement validation -->
+                            <div class="rounded-xl bg-callout border border-line px-3 py-2.5 mt-1.5">
+                                <div class="flex items-center justify-between gap-2">
+                                    <div class="text-[11px] font-semibold text-text">Requirement validation</div>
+                                    <span class="text-[10px] font-bold px-2 py-0.5 rounded-md"
+                                          :class="workRequirement?.req?.validated ? 'bg-tone-green-bg text-tone-green' : 'bg-callout text-muted'"
+                                          x-text="workRequirement?.req?.validated ? 'Validated' : 'Not validated'"></span>
+                                </div>
+                                <div class="flex items-center justify-between gap-2 mt-1.5">
+                                    <span class="text-[10px] text-muted" x-text="'Product Owner' + (workRequirement?.req?.po ? ' — ' + workRequirement.req.po + (workRequirement.req.po_at ? ' · ' + workRequirement.req.po_at.slice(0, 10) : '') : '')"></span>
+                                    <div class="flex items-center gap-1.5">
+                                        <span class="text-[11px] text-tone-green" x-show="workRequirement?.req?.po">✓</span>
+                                        <button @click="validateRequirement('po', workRequirement?.req?.po)" class="text-[10px] font-medium text-brand-600 border border-line px-2 py-1 rounded-lg hover:bg-white transition-all" x-text="workRequirement?.req?.po ? 'Undo' : 'Sign'"></button>
+                                    </div>
+                                </div>
+                                <div class="flex items-center justify-between gap-2 mt-1">
+                                    <span class="text-[10px] text-muted" x-text="'Client' + (workRequirement?.req?.client ? ' — ' + workRequirement.req.client + (workRequirement.req.client_at ? ' · ' + workRequirement.req.client_at.slice(0, 10) : '') : '')"></span>
+                                    <div class="flex items-center gap-1.5">
+                                        <span class="text-[11px] text-tone-green" x-show="workRequirement?.req?.client">✓</span>
+                                        <button @click="validateRequirement('client', workRequirement?.req?.client)" class="text-[10px] font-medium text-brand-600 border border-line px-2 py-1 rounded-lg hover:bg-white transition-all" x-text="workRequirement?.req?.client ? 'Undo' : 'Sign'"></button>
+                                    </div>
+                                </div>
+                            </div>
+                            <!-- Acceptance criteria validation -->
+                            <div class="rounded-xl bg-callout border border-line px-3 py-2.5 mt-1.5">
+                                <div class="flex items-center justify-between gap-2">
+                                    <div class="text-[11px] font-semibold text-text">Acceptance criteria validation</div>
+                                    <span class="text-[10px] font-bold px-2 py-0.5 rounded-md"
+                                          :class="workRequirement?.criteria?.validated ? 'bg-tone-green-bg text-tone-green' : 'bg-callout text-muted'"
+                                          x-text="workRequirement?.criteria?.validated ? 'Validated' : 'Not validated'"></span>
+                                </div>
+                                <div class="flex items-center justify-between gap-2 mt-1.5">
+                                    <span class="text-[10px] text-muted" x-text="'Product Owner' + (workRequirement?.criteria?.po ? ' — ' + workRequirement.criteria.po + (workRequirement.criteria.po_at ? ' · ' + workRequirement.criteria.po_at.slice(0, 10) : '') : '')"></span>
+                                    <div class="flex items-center gap-1.5">
+                                        <span class="text-[11px] text-tone-green" x-show="workRequirement?.criteria?.po">✓</span>
+                                        <button @click="validateCriteria('po', workRequirement?.criteria?.po)" class="text-[10px] font-medium text-brand-600 border border-line px-2 py-1 rounded-lg hover:bg-white transition-all" x-text="workRequirement?.criteria?.po ? 'Undo' : 'Sign'"></button>
+                                    </div>
+                                </div>
+                                <div class="flex items-center justify-between gap-2 mt-1">
+                                    <span class="text-[10px] text-muted" x-text="'Client' + (workRequirement?.criteria?.client ? ' — ' + workRequirement.criteria.client + (workRequirement.criteria.client_at ? ' · ' + workRequirement.criteria.client_at.slice(0, 10) : '') : '')"></span>
+                                    <div class="flex items-center gap-1.5">
+                                        <span class="text-[11px] text-tone-green" x-show="workRequirement?.criteria?.client">✓</span>
+                                        <button @click="validateCriteria('client', workRequirement?.criteria?.client)" class="text-[10px] font-medium text-brand-600 border border-line px-2 py-1 rounded-lg hover:bg-white transition-all" x-text="workRequirement?.criteria?.client ? 'Undo' : 'Sign'"></button>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </template>
+
+                    <!-- Depends on (handoff 21): '+ Add a dependency…' + list -->
+                    <template x-if="!workItemEdit">
+                        <div>
+                            <div class="text-[10px] font-bold uppercase tracking-wider text-faint mb-1.5">Depends on</div>
+                            <div class="space-y-1.5" x-show="(workDetail?.item?.depends_on || []).length > 0 || (selectedWorkItem?.depends_on || []).length > 0">
+                                <template x-for="dep in ((workDetail?.item?.depends_on || []).length ? workDetail.item.depends_on : (selectedWorkItem?.depends_on || []))" :key="'wdep-' + dep.id">
+                                    <div class="flex items-center gap-2 px-2.5 py-2 rounded-xl bg-callout border border-line">
+                                        <span class="font-mono text-[10px] text-faint flex-shrink-0" x-text="itemCode({id: dep.id, title: dep.title})"></span>
+                                        <span class="text-[11.5px] text-text flex-1 truncate" x-text="dep.title"></span>
+                                        <button @click="removeWorkDependency(dep.id)" class="text-[10px] text-faint hover:text-tone-red flex-shrink-0">✕</button>
+                                    </div>
+                                </template>
+                            </div>
+                            <div class="relative mt-1.5" @click.away="workDependencyPickerOpen = false">
+                                <button type="button" @click="workDependencyPickerOpen = !workDependencyPickerOpen"
+                                        class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full border border-dashed border-line text-[11px] font-medium text-muted hover:border-brand-400 hover:text-brand-600 transition-colors">
+                                    + Add a dependency…
+                                </button>
+                                <div x-show="workDependencyPickerOpen" x-cloak class="absolute z-20 mt-1 w-full rounded-xl border border-line bg-white shadow-lg p-2 left-0 max-h-52 overflow-y-auto">
+                                    <template x-for="opt in workDependencyOptions" :key="'wdopt-' + opt.id">
+                                        <button type="button" @click="addWorkDependency(opt.id)" class="w-full flex items-center gap-2 px-2 py-1.5 rounded-lg hover:bg-callout text-left transition-colors">
+                                            <span class="font-mono text-[10px] text-faint flex-shrink-0" x-text="itemCode(opt)"></span>
+                                            <span class="text-[11.5px] text-text flex-1 truncate" x-text="opt.title"></span>
+                                        </button>
+                                    </template>
+                                    <div x-show="workDependencyOptions.length === 0" class="text-[11px] text-faint px-2 py-1.5">Nothing left to depend on.</div>
+                                </div>
+                            </div>
+                            <template x-if="(workDetail?.item?.blocked_by || []).length > 0">
+                                <div class="text-[10px] text-faint mt-1.5" x-text="'Linked from: ' + (workDetail.item.blocked_by || []).map(d => itemCode({id: d.id, title: d.title})).join(', ')"></div>
+                            </template>
                         </div>
                     </template>
 
@@ -307,6 +477,7 @@
                         <button @click="closeWorkItem()" class="text-[12px] text-muted hover:text-text">Close</button>
                         <button @click="openProjectById(selectedWorkItem?.project_id)"
                                 class="text-[11.5px] font-medium text-brand-700 border border-brand-200 bg-white px-3 py-1.5 rounded-xl hover:bg-brand-50 transition-all">Open in Projects</button>
+                        <span class="text-[10px] text-faint" x-show="!workItemEdit">Changes save as you go</span>
                         <div class="flex items-center gap-2 ml-auto">
                             <button x-show="workCurrentPhase() === 'Testing'" @click="sendBackWorkItem(selectedWorkItem?.id)"
                                     class="text-[11.5px] font-medium text-tone-red bg-tone-red-bg hover:bg-tone-red-bg px-3 py-1.5 rounded-lg transition-all">↩ Send back to Dev</button>

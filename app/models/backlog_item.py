@@ -83,6 +83,37 @@ class BacklogItem(Base):
     # Phase 4 Revision A: where the item came from — Internal | Client request
     # | Copilot. The Work · List rows show a '· client request' source note.
     source = Column(String(20), nullable=False, default="Internal", server_default="Internal")
+    # Requirement checks (Phase 4 Revision C, handoff 21/22): the drawer's
+    # requirement panel. readiness is derived (description + criteria + owner)
+    # unless overridden by hand; each validation carries a Product Owner and a
+    # client sign-off — all three blocks gate the release leaving Planning.
+    requirement_ready_override = Column(String(20), nullable=True)  # 'ready' | 'not_ready' | NULL
+    req_validated_by = Column(Integer, ForeignKey("users.id", ondelete="SET NULL"), nullable=True)
+    req_validated_at = Column(String(50), nullable=True)
+    req_client_by = Column(Integer, ForeignKey("users.id", ondelete="SET NULL"), nullable=True)
+    req_client_at = Column(String(50), nullable=True)
+    criteria_validated_by = Column(Integer, ForeignKey("users.id", ondelete="SET NULL"), nullable=True)
+    criteria_validated_at = Column(String(50), nullable=True)
+    criteria_client_by = Column(Integer, ForeignKey("users.id", ondelete="SET NULL"), nullable=True)
+    criteria_client_at = Column(String(50), nullable=True)
+
+    @property
+    def requirement_state(self) -> dict:
+        """Flat requirement-check state for list payloads (handoff 22).
+
+        readiness is derived (description + criteria + owner) unless
+        overridden by hand; the two validations need both sign-offs.
+        from_attributes serializes this into every item response, so the
+        Work list's quality filters read the same state the drawer shows.
+        """
+        derived = bool(self.description and self.acceptance_criteria and self.assigned_to)
+        ready = self.requirement_ready_override or ("ready" if derived else "not_ready")
+        return {
+            "ready": ready,
+            "derived_ready": derived,
+            "req_validated": bool(self.req_validated_by and self.req_client_by),
+            "criteria_validated": bool(self.criteria_validated_by and self.criteria_client_by),
+        }
     # Gantt scheduling: planned window for this item (drag on the item Gantt)
     start_date = Column(Date, nullable=True)
     end_date = Column(Date, nullable=True)
@@ -103,6 +134,13 @@ class BacklogItem(Base):
         backref="blocked_by",
         lazy="selectin",
     )
+
+    # Assignee: resolved user for the drawer's Owner row (serialized as the name)
+    assignee = relationship("User", foreign_keys=[assigned_to], lazy="selectin", viewonly=True)
+
+    @property
+    def assigned_to_name(self):
+        return self.assignee.name if self.assignee else None
 
 
     # Sub-items: children of this item (one level deep)

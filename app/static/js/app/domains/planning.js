@@ -1492,11 +1492,12 @@ get projectReleaseTrack() {
 },
 
 releaseDateHuman(dateStr) {
-    // Handoff 15 header: '30 Sep 2026' human format
+    // Handoff 15 header: '30 Sep 2026' human format (en-GB short gives 'Sept' — custom map)
     if (!dateStr) return '';
     const d = new Date(dateStr);
     if (isNaN(d)) return dateStr;
-    return d.toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' });
+    const months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+    return d.getDate() + ' ' + months[d.getMonth()] + ' ' + d.getFullYear();
 },
 
 get projectNextReleaseLate() {

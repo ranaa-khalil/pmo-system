@@ -39,6 +39,9 @@ class WorkItem(BaseModel):
     start_date: date | None = None
     end_date: date | None = None
     target_release: str | None = None
+    item_code: str | None = None
+    github_issue_number: int | None = None
+    github_state: str | None = None
     overdue: bool = False
     blocked: bool = False
 

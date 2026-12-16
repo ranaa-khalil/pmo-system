@@ -23,6 +23,7 @@ from app.schemas.backlog import (
     DependencyAdd,
     SubitemTree,
 )
+from app.services.codes import item_code as _item_code
 from app.services.github import GitHubService
 from app.services.notifications import log_activity
 from app.services.release_machine import advance_backlog_item_phase
@@ -187,8 +188,11 @@ def list_backlog_items(
     if ids:
         for u in db.query(_User).filter(_User.id.in_(ids)).all():
             names[u.id] = u.name
+    proj = db.query(Project).filter(Project.id == project_id).first()
+    proj_name = proj.name if proj else ""
     for i in items:
         i.owner_name = names.get(i.assigned_to)
+        i.item_code = _item_code(proj_name, i.id)
     return items
 
 

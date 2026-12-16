@@ -1134,6 +1134,86 @@ get workListGrouped() {
     // List view shares the group-by chips: sections per value, payload order inside
     return this.workGroupLanes(this.workFiltered, this.workGroupBy || 'phase');
 },
+get workListGroups() {
+    // proto 18: the List body groups by epic; Flat renders one table
+    if (this.workListFlat) return [{ key: 'flat', label: '', items: this.workFiltered }];
+    const groups = new Map();
+    for (const it of this.workFiltered) {
+        const k = it.epic || 'No epic';
+        if (!groups.has(k)) groups.set(k, { key: k, label: k, items: [] });
+        groups.get(k).items.push(it);
+    }
+    return [...groups.values()];
+},
+get workFlatList() {
+    // Cursor order = the rendered order (groups flattened)
+    return this.workListGroups.flatMap(g => g.items);
+},
+setWorkListFlat(v) {
+    this.workListFlat = v;
+    this.workCursor = -1;
+},
+workListCursorMove(dir) {
+    const list = this.workFlatList;
+    if (!list.length) return;
+    this.workCursor = Math.max(0, Math.min(list.length - 1, (this.workCursor < 0 ? (dir > 0 ? -1 : 0) : this.workCursor) + dir));
+},
+workListEnter() {
+    const it = this.workFlatList[this.workCursor];
+    if (it) this.openWorkItem(it);
+},
+workListSelect() {
+    const it = this.workFlatList[this.workCursor];
+    if (!it) return;
+    if (this.workSelected.has(it.id)) this.workSelected.delete(it.id);
+    else this.workSelected.add(it.id);
+},
+workPriorityChip(p) {
+    if (p === 'Critical') return 'bg-tone-red-bg text-tone-red';
+    if (p === 'High') return 'bg-tone-orange-bg text-tone-orange';
+    if (p === 'Low') return 'bg-tone-gray-bg text-faint';
+    return 'bg-tone-gray-bg text-muted';
+},
+workRelFormat(rel) {
+    // proto 18: 'v0.9.0' verbatim
+    return rel || '\u2014';
+},
+async workQuickAdd() {
+    // Quick add: type a title and press Enter (proto 18) — project-scoped
+    const title = (this.workQuickText || '').trim();
+    if (!title) return;
+    if (!this.workProjectFilter) {
+        this.showToast('Pick a project in the filters first \u2014 quick add lands in that project', 'info');
+        return;
+    }
+    try {
+        await this.api('POST', `/projects/${this.workProjectFilter}/backlog`, { title, item_type: this.workQuickType, project_id: Number(this.workProjectFilter) });
+        this.workQuickText = '';
+        this.showToast('Item added', 'success');
+        this.loadWork();
+    } catch (e) {
+        console.error('workQuickAdd', e);
+        this.showToast('Could not add the item', 'error');
+    }
+},
+exportWorkCSV() {
+    // CSV export of the filtered list (proto 18 toolbar)
+    const cols = ['Code', 'Title', 'Project', 'Type', 'Phase', 'Status', 'Priority', 'Release', 'Owner', 'GitHub'];
+    const esc = v => '"' + String(v == null ? '' : v).replace(/"/g, '""') + '"';
+    const rows = this.workFiltered.map(it => [
+        it.item_code || ('#' + it.id), it.title, it.project, it.item_type || 'Feature',
+        it.phase || it.current_phase || '', it.status || '', it.priority || '',
+        it.target_release || '', it.assigned_to_name || '',
+        it.github_issue_number ? ('#' + it.github_issue_number + ' ' + (it.github_state || '')) : '',
+    ].map(esc).join(','));
+    const csv = [cols.map(esc).join(','), ...rows].join('\n');
+    const blob = new Blob([csv], { type: 'text/csv' });
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = 'work.csv';
+    a.click();
+    URL.revokeObjectURL(a.href);
+},
 workLaneLabel(laneKey) {
     const lane = (this.workBoardColumns || []).find(l => l.key === laneKey);
     return lane ? lane.label : laneKey;

@@ -19,6 +19,11 @@ workViewMode: 'board',  // 'board' | 'timeline' | 'list' — the ONE Work view c
 workGroupBy: 'phase',  // 'phase' | 'epic' | 'assignee' | 'type' — changes what a drag means
 workTagsOpen: false,  // Tags ▾ dropdown (filter row)
 workGroupByOpen: false,  // Group-by ▾ dropdown (filter row)
+workListFlat: false,  // proto 18: 'By epic' | 'Flat' list grouping
+workQuickType: 'Feature',  // quick-add row type dropdown
+workQuickText: '',  // quick-add row input
+workCursor: -1,  // keyboard cursor into workFlatList() (Enter opens, x selects)
+workSelected: new Set(),  // workspace list multi-select (x toggles; bulk stays project-scoped)
 
 get workFiltered() {
     let items = this.workItems;

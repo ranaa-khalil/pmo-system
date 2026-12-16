@@ -85,6 +85,7 @@ class BacklogItemResponse(BacklogItemBase):
     current_phase: str
     status: str
     owner_name: str | None = None  # handoff 18 owner column (additive)
+    item_code: str | None = None  # handoff 18 item code, e.g. PNU-12 (additive)
     github_issue_number: int | None = None
     github_synced_at: str | None = None
     github_issue_url: str | None = None

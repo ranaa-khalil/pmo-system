@@ -18,6 +18,7 @@ from app.models.tag import Tag, backlog_item_tags
 from app.models.tenant import Tenant
 from app.models.user import User
 from app.schemas.work import WorkList
+from app.services.codes import item_code as _item_code
 from app.services.grounding import drift_radar
 from app.services.scope import tenant_scoped
 from app.services.tenant import get_current_tenant
@@ -154,6 +155,9 @@ def _work_items(db: Session, items: list[BacklogItem], names: dict[int, str], mo
             "start_date": it.start_date,
             "end_date": it.end_date,
             "target_release": it.target_release,
+            "item_code": _item_code(names.get(it.project_id, ""), it.id),
+            "github_issue_number": it.github_issue_number,
+            "github_state": it.github_state,
             "overdue": bool(
                 it.status in ("In Progress", "Review")
                 and it.target_release

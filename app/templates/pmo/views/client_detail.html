@@ -18,7 +18,7 @@
             </p>
         </div>
         <button @click="openNewProjectWizard({ clientId: selectedClient?.id })"
-                class="press inline-flex h-9 select-none items-center gap-1.5 whitespace-nowrap rounded-md text-[13px] font-medium bg-accent text-on-accent shadow-[inset_0_-1px_0_rgba(0,0,0,0.12)] hover:bg-accent-hover">
+                class="press inline-flex h-9 select-none items-center gap-1.5 whitespace-nowrap rounded-md border border-line bg-bg px-3 text-[13px] font-medium text-text hover:bg-hover"
             <svg class="h-3.5 w-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14"/><path d="M12 5v14"/></svg>
             New project
         </button>
@@ -223,12 +223,14 @@
                             <span class="text-[11px] font-medium text-tone-orange">Client portal</span>
                             <span class="text-[11px] text-muted" x-text="selectedClient?.contact_name || selectedClient?.name"></span>
                         </div>
-                        <div class="text-base font-bold" x-text="'Hello, ' + (selectedClient?.contact_name || selectedClient?.name || 'client')"></div>
+                        <div class="text-base font-bold" x-text="'Hello, ' + ((selectedClient?.contact_name || selectedClient?.name || 'client').split(' ')[0])"></div>
                         <div class="flex flex-wrap gap-1">
                             <span class="rounded px-2 py-0.5 text-[11px] bg-hover font-medium">Progress</span>
                             <span class="rounded px-2 py-0.5 text-[11px] text-muted">Sign-offs</span>
+                            <span class="rounded px-2 py-0.5 text-[11px] text-muted">To validate</span>
                             <span class="rounded px-2 py-0.5 text-[11px] text-muted">Reports</span>
                             <span class="rounded px-2 py-0.5 text-[11px] text-muted">Decisions</span>
+                            <span class="rounded px-2 py-0.5 text-[11px] text-muted">Requests</span>
                         </div>
                         <template x-for="proj in (clientEngagements || []).flatMap(e => e.projects?.items || []).slice(0, 2)" :key="'prev-' + proj.id">
                             <div class="rounded-lg border border-line p-2.5">

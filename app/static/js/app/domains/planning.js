@@ -1022,9 +1022,15 @@ openProfileFromMenu() {
     this.navigate('profile');
 },
 
+get navActiveId() {
+    // The detail routes keep their section highlighted (proto 11: Clients stays active)
+    if (this.route === 'client-detail') return 'clients';
+    return this.route;
+},
+
 get pageTitle() {
     if (this.route === 'project-detail' && this.selectedProject) return this.selectedProject.name;
-    return { today: 'Home', work: 'Work board', decisions: 'Decisions', reports: 'Reports', dashboard: 'Dashboard', clients: 'Clients', 'client-detail': 'Client Detail', projects: 'All projects', 'project-detail': 'Project Detail', tasks: 'My tasks', roadmap: 'Roadmap', docs: 'Documentation', settings: 'Settings', team: 'Team', profile: 'Profile' }[this.route] || '';
+    return { today: 'Home', work: 'Work board', decisions: 'Decisions', reports: 'Reports', dashboard: 'Dashboard', clients: 'Clients', 'client-detail': 'Client Detail', projects: 'All projects', 'project-detail': 'Project Detail', tasks: 'Tasks', roadmap: 'Roadmap', docs: 'Documentation', settings: 'Settings', team: 'Team', profile: 'Profile' }[this.route] || '';
 },
 get stats() {
     const ds = this.dashStats || {};
@@ -1483,6 +1489,14 @@ get projectReleaseTrack() {
                         : ['Planning', 'In Progress', 'Testing', 'UAT', 'Pre-Release', 'Released', 'Post-Release'];
     const idx = stages.indexOf(rel.status);
     return { stages, currentIdx: idx >= 0 ? idx : 0, status: rel.status };
+},
+
+releaseDateHuman(dateStr) {
+    // Handoff 15 header: '30 Sep 2026' human format
+    if (!dateStr) return '';
+    const d = new Date(dateStr);
+    if (isNaN(d)) return dateStr;
+    return d.toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' });
 },
 
 get projectNextReleaseLate() {

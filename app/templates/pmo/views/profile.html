@@ -13,7 +13,7 @@
                 <span class="inline-flex h-[22px] items-center whitespace-nowrap rounded bg-tone-purple-bg px-2 text-xs font-medium text-tone-purple"
                       x-text="teamRoleLabel(currentUser || {})"></span>
             </div>
-            <p class="mt-1 truncate text-[15px] text-muted"><span x-text="currentUser?.email || ''"></span></p>
+            <p class="mt-1 truncate text-[15px] text-muted"><span x-text="[currentUser?.job_title, currentUser?.department, teamRoleLabel(currentUser || {})].filter(Boolean).join(' · ') || currentUser?.email || ''"></span></p>
         </div>
     </div>
 
@@ -34,7 +34,7 @@
     </div>
 
     <!-- Details: full name, email (read-only), job title, department, avatar colour (handoff 14) -->
-    <div class="rounded-lg border border-line bg-bg p-5" x-init="initProfileForm(); $watch('currentUser', () => initProfileForm())">
+    <div class="max-w-xl rounded-lg border border-line bg-bg p-5" x-init="initProfileForm(); $watch('currentUser', () => initProfileForm())">
         <h3 class="mb-4 text-[14px] font-semibold text-text">Details</h3>
         <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
             <div class="flex flex-col gap-1.5">
@@ -43,10 +43,10 @@
             </div>
             <div class="flex flex-col gap-1.5">
                 <label class="text-[13px] font-medium text-muted" for="profile-email">Email</label>
-                <div class="flex h-10 items-center justify-between gap-2 rounded-md border border-line bg-callout px-2.5 text-sm text-text">
+                <div class="flex h-10 items-center rounded-md border border-line bg-callout px-2.5 text-sm text-text">
                     <span class="truncate" x-text="currentUser?.email || '—'"></span>
-                    <span class="shrink-0 text-[11px] text-faint">Ask a workspace admin to change it</span>
                 </div>
+                <p class="text-[11px] text-faint">Ask a workspace admin to change it</p>
             </div>
             <div class="flex flex-col gap-1.5">
                 <label class="text-[13px] font-medium text-muted" for="profile-title">Job title</label>

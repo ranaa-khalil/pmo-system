@@ -34,7 +34,7 @@
                             </span>
                         </template>
                         <button type="button" class="text-muted hover:text-text" x-show="projectNextRelease" @click="setProjectTab('releases')">
-                            Next: v<span x-text="projectNextRelease?.version"></span> · <span x-text="projectNextRelease?.status"></span> · <span x-text="projectNextRelease?.target_date || 'TBD'"></span>
+                            Next: v<span x-text="projectNextRelease?.version"></span> · <span x-text="projectNextRelease?.status"></span> · <span x-text="projectNextRelease?.target_date ? releaseDateHuman(projectNextRelease.target_date) : 'TBD'"></span><span class="ml-1 inline-flex h-[20px] items-center whitespace-nowrap rounded bg-tone-red-bg px-1.5 text-[11px] font-semibold text-tone-red" x-show="projectNextReleaseLate" x-text="projectNextReleaseLate + 'd late'"></span>
                         </button>
                     </div>
                 </div>

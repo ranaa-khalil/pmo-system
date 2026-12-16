@@ -37,7 +37,7 @@
                         <div class="px-2.5 pb-1 pt-4 text-[11px] font-medium uppercase tracking-wide text-faint">Admin</div>
                         <template x-for="item in navItems.filter(i => i.group === 'admin')" :key="item.id">
                             <a href="#" @click.prevent="navigate(item.id); mobileSidebarOpen = false"
-                               :class="route === item.id ? 'bg-active font-medium text-text' : 'text-muted hover:bg-hover hover:text-text'"
+                               :class="navActiveId === item.id ? 'bg-active font-medium text-text' : 'text-muted hover:bg-hover hover:text-text'"
                                class="press group relative flex min-h-[30px] items-center gap-2.5 rounded-md text-sm px-2.5">
                                 <span x-html="item.icon" class="flex w-4 shrink-0 justify-center"></span>
                                 <span class="min-w-0 flex-1 truncate" x-text="item.label"></span>
@@ -52,7 +52,7 @@
                         <!-- Work (no group label per screen 02) -->
                         <template x-for="item in navItems.filter(i => i.group === 'work')" :key="item.id">
                             <a href="#" @click.prevent="navigate(item.id); mobileSidebarOpen = false"
-                               :class="route === item.id ? 'bg-active font-medium text-text' : 'text-muted hover:bg-hover hover:text-text'"
+                               :class="navActiveId === item.id ? 'bg-active font-medium text-text' : 'text-muted hover:bg-hover hover:text-text'"
                                class="press group relative flex min-h-[30px] items-center gap-2.5 rounded-md text-sm px-2.5">
                                 <span x-html="item.icon" class="flex w-4 shrink-0 justify-center"></span>
                                 <span class="min-w-0 flex-1 truncate" x-text="item.label"></span>
@@ -73,7 +73,7 @@
                         <div class="px-2.5 pb-1 pt-4 text-[11px] font-medium uppercase tracking-wide text-faint">Govern</div>
                         <template x-for="item in navItems.filter(i => i.group === 'govern')" :key="item.id">
                             <a href="#" @click.prevent="navigate(item.id); mobileSidebarOpen = false"
-                               :class="route === item.id ? 'bg-active font-medium text-text' : 'text-muted hover:bg-hover hover:text-text'"
+                               :class="navActiveId === item.id ? 'bg-active font-medium text-text' : 'text-muted hover:bg-hover hover:text-text'"
                                class="press group relative flex min-h-[30px] items-center gap-2.5 rounded-md text-sm px-2.5">
                                 <span x-html="item.icon" class="flex w-4 shrink-0 justify-center"></span>
                                 <span class="min-w-0 flex-1 truncate" x-text="item.label"></span>
@@ -83,7 +83,7 @@
                         <div class="px-2.5 pb-1 pt-4 text-[11px] font-medium uppercase tracking-wide text-faint">Organisation</div>
                         <template x-for="item in navItems.filter(i => i.group === 'organisation')" :key="item.id">
                             <a href="#" @click.prevent="navigate(item.id); mobileSidebarOpen = false"
-                               :class="route === item.id ? 'bg-active font-medium text-text' : 'text-muted hover:bg-hover hover:text-text'"
+                               :class="navActiveId === item.id ? 'bg-active font-medium text-text' : 'text-muted hover:bg-hover hover:text-text'"
                                class="press group relative flex min-h-[30px] items-center gap-2.5 rounded-md text-sm px-2.5">
                                 <span x-html="item.icon" class="flex w-4 shrink-0 justify-center"></span>
                                 <span class="min-w-0 flex-1 truncate" x-text="item.label"></span>

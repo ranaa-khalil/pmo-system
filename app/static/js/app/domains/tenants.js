@@ -550,11 +550,11 @@ teamRoleLabel(u) {
 teamRoleFilter: 'Everyone',
 
 get teamRoleFilters() {
-    // Handoff 12's filter chips: Everyone + one per distinct system role.
+    // Handoff 12's filter chips: Everyone + one per distinct department (proto 12).
     const counts = {};
     for (const u of (this.users || [])) {
-        const role = this.teamRoleLabel(u);
-        counts[role] = (counts[role] || 0) + 1;
+        const dept = u.department || 'No department';
+        counts[dept] = (counts[dept] || 0) + 1;
     }
     return [
         { label: 'Everyone', n: (this.users || []).length },
@@ -563,9 +563,9 @@ get teamRoleFilters() {
 },
 
 get teamFilteredUsers() {
-    // The chips filter the people rows by system role.
+    // The chips filter the people rows by department (proto 12).
     if (!this.teamRoleFilter || this.teamRoleFilter === 'Everyone') return this.users || [];
-    return (this.users || []).filter(u => this.teamRoleLabel(u) === this.teamRoleFilter);
+    return (this.users || []).filter(u => (u.department || 'No department') === this.teamRoleFilter);
 },
 
 async loadProfileStats() {

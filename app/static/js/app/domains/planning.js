@@ -928,14 +928,14 @@ get homeInsights() {
         {
             label: 'Late', tone: 'orange',
             sub: drift.length
-                ? `${drift.length} release${drift.length === 1 ? '' : 's'} · worst: ${drift[0].name || drift[0].release || ''}${drift[0].drift_days ? `, ${drift[0].drift_days} days` : ''}`
+                ? (() => { const parts = [drift[0].name || drift[0].release].filter(Boolean); if (drift[0].drift_days) parts.push(`${drift[0].drift_days} days`); return `${drift.length} release${drift.length === 1 ? '' : 's'}${parts.length ? ' · worst: ' + parts.join(', ') : ''}`; })()
                 : 'All releases on or ahead of target',
             go: () => (drift[0] ? this.openDriftRelease(drift[0]) : this.navigate('roadmap')),
         },
         {
             label: 'KPIs', tone: 'gray',
             sub: offTarget.length
-                ? `${offTarget.length} off target · ${worst ? (worst.name || '') + ' at ' + Math.round((worst.progress || 0) * 100) + '% of target' : ''}`
+                ? (worst && worst.name ? `${offTarget.length} off target · ${worst.name} at ${Math.round((worst.progress || 0) * 100)}% of target` : `${offTarget.length} off target`)
                 : 'All KPIs on target',
             go: () => (worst && worst.project_id ? this.openProjectRef(worst.project_id, worst.project || this.projectName(worst.project_id)) : this.navigate('projects')),
         },

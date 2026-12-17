@@ -95,7 +95,7 @@ def seed():
     # ── Tenant ──────────────────────────────────────────────────────────
     from app.models.tenant import Tenant, TenantMembership
 
-    tenant = db.query(Tenant).first()
+    tenant = db.query(Tenant).filter(Tenant.slug == "opex").first() or db.query(Tenant).order_by(Tenant.id).first()
     if not tenant:
         tenant = Tenant(name="OPEX", slug="opex", plan="enterprise", status="active")
         db.add(tenant)
@@ -591,46 +591,46 @@ def seed():
         db.commit()
         print("✅ Created 3 user tasks")
 
-    # ── Infrastructure ──────────────────────────────────────────────────
-    from app.models.infrastructure import InfraAsset, InfraDatabase, InfraEnvironment, InfraSecret, InfraService
-    if db.query(InfraEnvironment).filter(InfraEnvironment.project_id == pnu.id).count() == 0:
-        dev_env = InfraEnvironment(project_id=pnu.id, name="Development", env_type="development",
-                                   url="https://dev.pnu-cloud.opex.com.sa", status="Active",
-                                   description="Dev environment for PNU Cloud", tenant_id=tenant.id)
-        prod_env = InfraEnvironment(project_id=pnu.id, name="Production", env_type="production",
-                                    url="https://pnu-cloud.opex.com.sa", status="Active",
-                                    description="Prod environment for PNU Cloud", tenant_id=tenant.id)
-        cg_dev = InfraEnvironment(project_id=cg.id, name="Development", env_type="development",
-                                  url="https://dev.cloudgate.opex.com.sa", status="Active",
-                                  description="Dev environment for CloudGate", tenant_id=tenant.id)
+# ── Infrastructure ──────────────────────────────────────────────────
+    from app.models.infrastructure import Asset, Environment, InfraDatabase, InfraService, Secret
+    from app.services.encryption import encrypt_value
+    if db.query(Environment).filter(Environment.tenant_id == tenant.id).count() == 0:
+        dev_env = Environment(tenant_id=tenant.id, name="Development", type="development",
+                              url="https://dev.pnu-cloud.opex.com.sa", status="active",
+                              description="Dev environment for PNU Cloud")
+        prod_env = Environment(tenant_id=tenant.id, name="Production", type="production",
+                               url="https://pnu-cloud.opex.com.sa", status="active",
+                               description="Prod environment for PNU Cloud")
+        cg_dev = Environment(tenant_id=tenant.id, name="CloudGate Development", type="development",
+                             url="https://dev.cloudgate.opex.com.sa", status="active",
+                             description="Dev environment for CloudGate")
         db.add_all([dev_env, prod_env, cg_dev])
         db.commit()
 
         db.add_all([
-            InfraSecret(project_id=pnu.id, name="DATABASE_URL", value="postgresql://user:pass@db.local:5432/pnu_cloud",
-                        environment_id=dev_env.id, description="Primary database connection", tenant_id=tenant.id),
-            InfraSecret(project_id=pnu.id, name="JWT_SECRET", value="super-secret-key",
-                        environment_id=prod_env.id, description="JWT signing key", tenant_id=tenant.id),
+            Secret(tenant_id=tenant.id, name="DATABASE_URL", category="database",
+                   environment_id=dev_env.id, encrypted_value=encrypt_value("postgresql://user:***@db.local:5432/pnu_cloud"),
+                   description="Primary database connection", status="active"),
+            Secret(tenant_id=tenant.id, name="JWT_SECRET", category="authentication",
+                   environment_id=prod_env.id, encrypted_value=encrypt_value("super-secret-key"),
+                   description="JWT signing key", status="active"),
         ])
         db.add_all([
-            InfraAsset(project_id=pnu.id, name="PNU Cloud API Server", asset_type="server",
-                       environment_id=dev_env.id, status="Running",
-                       description="Primary API server", tenant_id=tenant.id),
-            InfraAsset(project_id=pnu.id, name="PostgreSQL Database", asset_type="database",
-                       environment_id=prod_env.id, status="Running",
-                       description="Primary database", tenant_id=tenant.id),
+            Asset(tenant_id=tenant.id, project_id=pnu.id, name="PNU Cloud API Server", asset_type="server",
+                  environment_id=dev_env.id, status="active",
+                  metadata_json='{"description": "Primary API server"}'),
+            Asset(tenant_id=tenant.id, project_id=pnu.id, name="PostgreSQL Database", asset_type="database",
+                  environment_id=prod_env.id, status="active",
+                  metadata_json='{"description": "Primary database"}'),
         ])
         db.add_all([
-            InfraService(project_id=pnu.id, name="API Gateway", service_type="internal",
-                         environment_id=dev_env.id, status="Healthy",
-                         description="Kong API Gateway", tenant_id=tenant.id),
-            InfraService(project_id=pnu.id, name="Auth Service", service_type="internal",
-                         environment_id=dev_env.id, status="Healthy",
-                         description="Keycloak authentication", tenant_id=tenant.id),
+            InfraService(tenant_id=tenant.id, name="API Gateway", service_type="internal",
+                         environment_id=dev_env.id, status="active"),
+            InfraService(tenant_id=tenant.id, name="Auth Service", service_type="internal",
+                         environment_id=dev_env.id, status="active"),
         ])
-        db.add(InfraDatabase(project_id=pnu.id, name="PNU Cloud Primary DB", db_type="postgresql",
-                             environment_id=prod_env.id, port=5432, status="Running",
-                             description="Primary PostgreSQL database", tenant_id=tenant.id))
+        db.add(InfraDatabase(tenant_id=tenant.id, name="PNU Cloud Primary DB", db_type="postgresql",
+                             host="db.local", port=5432, environment_id=prod_env.id))
         db.commit()
         print("✅ Created infrastructure (3 envs, 2 secrets, 2 assets, 2 services, 1 database)")
 

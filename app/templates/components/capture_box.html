@@ -37,6 +37,30 @@
     <!-- Loading line -->
     <div x-show="submitting" x-cloak class="mt-2 text-[11px] text-faint">Capturing…</div>
 
+    <!-- Quick-capture parse preview (proto 03-home-capture): parsed title,
+         type select, priority bars, destination, Enter hint. -->
+    <div x-show="notes.trim()" x-cloak x-effect="if (captureParsed) previewType = captureParsed.type"
+         class="anim-fade ml-7 flex flex-wrap items-center gap-x-2 gap-y-1 text-[13px] text-muted">
+        <span>Will add</span>
+        <span class="inline-flex items-center gap-1 font-medium text-text"><span class="inline-flex shrink-0 text-faint"><svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M11.017 2.814a1 1 0 0 1 1.966 0l1.051 5.558a2 2 0 0 0 1.594 1.594l5.558 1.051a1 1 0 0 1 0 1.966l-5.558 1.051a2 2 0 0 0-1.594 1.594l-1.051 5.558a1 1 0 0 1-1.966 0l-1.051-5.558a2 2 0 0 0-1.594-1.594l-5.558-1.051a1 1 0 0 1 0-1.966l5.558-1.051a2 2 0 0 0 1.594-1.594z"></path></svg></span> <span x-text="captureParsed ? captureParsed.title : ''"></span></span>
+        <span>as a</span>
+        <select x-model="previewType" aria-label="Type" class="h-8 rounded-md border border-line bg-bg px-2.5 py-0 text-[13px] text-text transition-[border-color,box-shadow] duration-150 hover:border-faint focus:border-accent focus:outline-none disabled:opacity-60 cursor-pointer pr-7 w-auto">
+            <option>Feature</option><option>Story</option><option>Bug</option><option>Chore</option>
+        </select>
+        <span class="inline-flex items-center gap-1.5 text-[13px] text-muted" :title="(captureParsed?.priority || 'Medium') + ' priority'" :aria-label="(captureParsed?.priority || 'Medium') + ' priority'">
+            <span aria-hidden="true" class="inline-flex h-3 items-end gap-[2px]">
+                <span class="w-[3px] rounded-[1px]" :class="(captureParsed?.priority || 'Medium') === 'Critical' || (captureParsed?.priority || 'Medium') === 'High' ? 'bg-tone-red' : (captureParsed?.priority || 'Medium') === 'Medium' ? 'bg-tone-orange' : 'bg-tone-gray'" style="height: 5.25px;"></span>
+                <span class="w-[3px] rounded-[1px]" :class="(captureParsed?.priority || 'Medium') === 'Critical' || (captureParsed?.priority || 'Medium') === 'High' ? 'bg-tone-red' : (captureParsed?.priority || 'Medium') === 'Medium' ? 'bg-tone-orange' : 'bg-tone-gray'" style="height: 7.5px;"></span>
+                <span class="w-[3px] rounded-[1px]" :class="(captureParsed?.priority || 'Medium') === 'Critical' || (captureParsed?.priority || 'Medium') === 'High' ? 'bg-tone-red' : (captureParsed?.priority || 'Medium') === 'Medium' ? 'bg-tone-orange' : 'bg-tone-gray'" style="height: 9.75px;"></span>
+                <span class="w-[3px] rounded-[1px]" :class="(captureParsed?.priority || 'Medium') === 'Critical' || (captureParsed?.priority || 'Medium') === 'High' ? 'bg-tone-red' : (captureParsed?.priority || 'Medium') === 'Medium' ? 'bg-tone-orange' : 'bg-tone-gray'" style="height: 12px;"></span>
+            </span>
+            <span :class="(captureParsed?.priority || 'Medium') === 'Critical' || (captureParsed?.priority || 'Medium') === 'High' ? 'text-tone-red' : (captureParsed?.priority || 'Medium') === 'Medium' ? 'text-tone-orange' : 'text-muted'" x-text="captureParsed?.priority || 'Medium'"></span>
+        </span>
+        <span x-show="destination === 'work_item'">to <span x-text="store() ? (projectName(parkProjectId) || 'the selected project') : 'the selected project'"></span> · Requirements</span>
+        <span x-show="destination === 'task'">to My tasks</span>
+        <span class="ml-auto text-xs text-faint">Enter ↵</span>
+    </div>
+
     <!-- Amber Confirm bar — every AI draft is a draft: per-item checkboxes + -->
     <!-- dedupe inline + Confirm/Dismiss (nothing executes before the tap) -->
     <div x-show="result" x-cloak class="mt-2.5 rounded-lg border border-line bg-tone-yellow-bg p-2.5">

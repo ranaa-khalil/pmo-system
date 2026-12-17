@@ -283,6 +283,34 @@ def get_dashboard_stats(db: Session, current_user: User, current_tenant: Tenant)
     kpi_progress = []
     for kpi in kpi_rows:
         p = projects_by_id.get(kpi.project_id)
+        try:
+            kpi_target = float(kpi.target_value) if kpi.target_value else 0
+            kpi_current = float(kpi.current_value) if kpi.current_value else 0
+        except (ValueError, TypeError):
+            kpi_target, kpi_current = 0, 0
+        pct = int((kpi_current / kpi_target * 100) if kpi_target else 0)
+        # Screen 02 KPI cards: direction + severity badge (health.py shape,
+        # additive keys — raw target_value/current_value kept for consumers).
+        lname = (kpi.name or "").lower()
+        lower_better = any(w in lname for w in ("uptime", "response", "latency", "cost", "churn", "error", "time"))
+        if lower_better:
+            if kpi_target and kpi_current > kpi_target:
+                ratio = kpi_current / kpi_target
+                badge = f"{ratio:.1f}\u00d7 over target" if ratio >= 1.5 else f"{kpi_current - kpi_target:g} {kpi.unit or ''} over".strip()
+                severity = "red" if ratio >= 1.5 else "orange"
+            elif kpi_target and kpi_current < kpi_target:
+                badge = f"{kpi_target - kpi_current:g} {kpi.unit or ''} below".strip()
+                severity = "orange"
+            else:
+                badge = "on target"
+                severity = "green"
+        else:
+            if kpi_target and kpi_current < kpi_target:
+                badge = f"{pct}% of target"
+                severity = "red" if pct < 60 else "orange"
+            else:
+                badge = "on target"
+                severity = "green"
         kpi_progress.append({
             "id": kpi.id,
             "name": kpi.name,
@@ -291,6 +319,12 @@ def get_dashboard_stats(db: Session, current_user: User, current_tenant: Tenant)
             "unit": kpi.unit,
             "project_id": kpi.project_id,
             "project_name": p.name if p else "—",
+            "current": kpi_current,
+            "target": kpi_target,
+            "progress": min(100, pct),
+            "lower_better": lower_better,
+            "badge": badge,
+            "severity": severity,
         })
 
     return {

@@ -676,6 +676,19 @@ def seed():
         db.commit()
         print("✅ Created 3 notifications")
 
+    # ── Engagements (proto 11: the account review shows 2 engagement cards) ─
+    from app.models.engagement import Engagement as _Engagement
+    for _eng_name in ("PNU Cloud", "CloudGate Platform"):
+        if not db.query(_Engagement).filter(
+            _Engagement.client_id == nitc.id, _Engagement.name == _eng_name, _Engagement.tenant_id == tenant.id,
+        ).first():
+            db.add(_Engagement(
+                tenant_id=tenant.id, client_id=nitc.id, name=_eng_name,
+                status="active", pmo_lead_id=rana.id,
+            ))
+            db.commit()
+            print(f"✅ Created engagement: {_eng_name} (NITC / PNU)")
+
     # ── Summary ─────────────────────────────────────────────────────────
     print("\n" + "=" * 60)
     print("PMO System — Seed Complete")

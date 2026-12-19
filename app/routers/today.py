@@ -164,6 +164,7 @@ def _work_items(db: Session, items: list[BacklogItem], names: dict[int, str], mo
                 and it.target_release < month
             ),
             "blocked": it.status == "Blocked",
+            "requirement_state": it.requirement_state,
         }
         for it in items
     ]

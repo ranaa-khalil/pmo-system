@@ -44,6 +44,7 @@ class WorkItem(BaseModel):
     github_state: str | None = None
     overdue: bool = False
     blocked: bool = False
+    requirement_state: dict | None = None
 
 
 class WorkList(BaseModel):

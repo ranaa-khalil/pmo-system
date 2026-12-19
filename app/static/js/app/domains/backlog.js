@@ -1058,7 +1058,21 @@ workRailPhaseNames() {
     if (anyRail) return names;
     return this.observedPhaseNames(this.workItems || []);
 },
-buildWorkBoard() {
+priorityBarClass(priority, bar) {
+        // Proto 05 card: 4 bars, fill count by priority (Low 1 / Medium 2 /
+        // High 3 / Critical 4); Critical fills red, the rest muted.
+        const n = priority === 'Critical' ? 4 : priority === 'High' ? 3
+            : priority === 'Low' ? 1 : 2;
+        if (bar > n) return 'bg-tone-gray-bg';
+        return priority === 'Critical' ? 'bg-tone-red' : 'bg-muted';
+    },
+
+    itemInitials(name) {
+        if (!name) return '';
+        return name.split(/\s+/).filter(Boolean).map(w => w[0]).slice(0, 2).join('').toUpperCase();
+    },
+
+    buildWorkBoard() {
     // One lane per group; Epic-type items are not work (they're groupings)
     const pool = this.workFiltered.filter(i => i.item_type !== 'Epic');
     const groupBy = this.workGroupBy || 'phase';

@@ -164,55 +164,53 @@
                     <div class="min-w-0 flex-1 truncate text-[13px] font-medium text-muted" x-text="lane.label"></div>
                     <span class="text-xs tabular-nums text-muted" x-text="lane.items.length"></span>
                 </div>
-                <div class="min-h-[72px] space-y-1.5 rounded-lg p-1 transition-colors duration-150"
+                <div class="flex min-h-[72px] flex-col gap-1.5 rounded-lg p-1 transition-colors duration-150"
                      :class="workDragItem && workDragOverLane === lane.key ? 'bg-active ring-1 ring-accent' : ''">
                     <template x-for="card in lane.items" :key="card.id">
                         <button draggable="true"
                                 @dragstart="workDragStart(card, lane.key); $event.dataTransfer.effectAllowed = 'move'"
                                 @dragend="workDragEnd()"
                                 @click="openWorkItem(card)"
-                                class="w-full rounded-lg border border-line bg-bg px-3 py-2.5 text-left shadow-[0_1px_2px_rgba(15,15,15,0.04)] transition-colors cursor-grab hover:bg-side active:cursor-grabbing"
+                                class="group flex w-full cursor-pointer flex-col gap-2 rounded-md border border-line bg-bg p-2.5 text-left shadow-[0_1px_2px_rgba(15,15,15,0.04)] transition-colors hover:bg-side active:cursor-grabbing"
                                 :class="workDragItem && workDragItem.id === card.id ? 'opacity-40' : ''">
-                            <div class="flex items-center gap-1.5 min-w-0">
-                                <span x-show="card.project"
-                                      class="w-4 h-4 rounded-full text-[7px] font-bold text-bg flex items-center justify-center shrink-0"
-                                      :class="avatarColor(card.project || '?')"
-                                      :title="card.project"
-                                      x-text="(card.project || '?').slice(0, 1)"></span>
-                                <div class="text-[13px] font-medium leading-snug truncate" x-text="card.title"></div>
-                            </div>
-                            <div class="mt-1.5 flex flex-wrap items-center gap-1">
-                                <span class="text-[9px] font-semibold text-faint font-mono" x-show="card.key" x-text="card.key"></span>
-                                <span class="text-[9px] font-semibold flex items-center gap-0.5 shrink-0"
-                                      x-show="card.status === 'Done'" :class="'text-tone-green'" title="Done">
-                                    <svg xmlns="http://www.w3.org/2000/svg" width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="20 6 9 17 4 12"></polyline></svg>
+                            <div class="flex items-start gap-1.5 text-sm font-medium leading-snug">
+                                <span class="mt-[3px] inline-flex shrink-0"
+                                      :class="card.item_type === 'Bug' ? 'text-tone-red' : 'text-faint'">
+                                    <span x-show="card.item_type === 'Feature'" :title="'Feature'" :aria-label="'Feature'"><svg xmlns="http://www.w3.org/2000/svg" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M11.017 2.814a1 1 0 0 1 1.966 0l1.051 5.558a2 2 0 0 0 1.594 1.594l5.558 1.051a1 1 0 0 1 0 1.966l-5.558 1.051a2 2 0 0 0-1.594 1.594l-1.051 5.558a1 1 0 0 1-1.966 0l-1.051-5.558a2 2 0 0 0-1.594-1.594l-5.558-1.051a1 1 0 0 1 0-1.966l5.558-1.051a2 2 0 0 0 1.594-1.594z"></path></svg></span>
+                                    <span x-show="card.item_type === 'Story'" :title="'Story'" :aria-label="'Story'"><svg xmlns="http://www.w3.org/2000/svg" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 7v14"></path><path d="M3 18a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1h5a4 4 0 0 1 4 4 4 4 0 0 1 4-4h5a1 1 0 0 1 1 1v13a1 1 0 0 1-1 1h-6a3 3 0 0 0-3 3 3 3 0 0 0-3-3z"></path></svg></span>
+                                    <span x-show="card.item_type === 'Bug'" :title="'Bug'" :aria-label="'Bug'"><svg xmlns="http://www.w3.org/2000/svg" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m8 2 1.88 1.88"></path><path d="M14.12 3.88 16 2"></path><path d="M9 7.13v-1a3.003 3.003 0 1 1 6 0v1"></path><path d="M12 20c-3.3 0-6-2.7-6-6v-3a4 4 0 0 1 4-4h4a4 4 0 0 1 4 4v3c0 3.3-2.7 6-6 6"></path><path d="M12 20v-9"></path><path d="M6.53 9C4.6 8.8 3 7.1 3 5"></path><path d="M6 13H2"></path><path d="M3 21c0-2.1 1.7-3.9 3.8-4"></path><path d="M20.97 5c0 2.1-1.6 3.8-3.5 4"></path><path d="M22 13h-4"></path><path d="M17.2 17c2.1.1 3.8 1.9 3.8 4"></path></svg></span>
+                                    <span x-show="!card.item_type || card.item_type === 'Chore' || card.item_type === 'Epic' || card.item_type === 'Task'" :title="card.item_type || 'Chore'" :aria-label="card.item_type || 'Chore'"><svg xmlns="http://www.w3.org/2000/svg" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="6" height="6" rx="1"></rect><path d="m3 17 2 2 4-4"></path><path d="M13 6h8"></path><path d="M13 12h8"></path><path d="M13 18h8"></path></svg></span>
                                 </span>
-                                <span class="text-[9px] text-tone-red font-semibold shrink-0" x-show="card.overdue" title="Overdue">
-                                    <svg xmlns="http://www.w3.org/2000/svg" width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"></circle><polyline points="12 6 12 12 16 14"></polyline></svg>
-                                </span>
-                                <span class="rounded-full bg-tone-gray-bg px-1.5 py-0.5 text-[9px] font-medium text-muted" x-show="card.item_type" x-text="card.item_type"></span>
-                                <span class="rounded-full bg-tone-gray-bg px-1.5 py-0.5 text-[9px] font-medium text-muted" x-text="card.priority"></span>
-                                <span class="rounded-full bg-tone-red-bg px-1.5 py-0.5 text-[9px] font-semibold text-tone-red" x-show="card.blocked">BLOCKED</span>
+                                <span class="min-w-0 flex-1" x-text="card.title"></span>
                             </div>
-                            <div class="mt-1.5 flex flex-wrap items-center gap-1">
-                                <span class="cursor-pointer rounded bg-tone-gray-bg px-1.5 py-0.5 text-[9px] font-medium text-muted transition-colors hover:bg-hover" @click.stop="openProjectRef(card.project_id, card.project)" x-show="card.project" x-text="card.project"></span>
-                                <span class="rounded bg-callout px-1.5 py-0.5 text-[9px] font-medium text-muted" x-show="card.epic" x-text="card.epic"></span>
-                                <template x-for="t in (card.tags || []).slice(0, 2)" :key="t.id">
-                                    <span class="text-[9px] px-1.5 py-0.5 rounded-full border" :class="tagChipClass(t.color)" x-text="'#' + t.name"></span>
-                                </template>
-                                <span class="text-[9px] text-faint font-medium" x-show="(card.tags || []).length > 2" x-text="'+' + ((card.tags || []).length - 2)"></span>
-                            </div>
-                            <div class="flex items-center gap-1.5 mt-2">
-                                <span x-show="card.assigned_to_name"
-                                      class="w-5 h-5 rounded-full text-[9px] font-bold text-bg flex items-center justify-center shrink-0"
-                                      :class="avatarColor(card.assigned_to_name || '?')"
-                                      :title="card.assigned_to_name"
-                                      x-text="(card.assigned_to_name || '?').slice(0, 1)"></span>
-                                <span class="text-[10px] text-faint flex items-center gap-0.5" x-show="card.comment_count > 0">
-                                    <svg class="w-3 h-3" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M8 12h.01M12 12h.01M16 12h.01M21 12c0 4.418-4.03 8-9 8a9.863 9.863 0 01-4.255-.949L3 20l1.395-3.72C3.512 15.042 3 13.574 3 12c0-4.418 4.03-8 9-8s9 3.582 9 8z"/></svg>
-                                    <span x-text="card.comment_count"></span>
+                            <div class="flex items-center gap-2 whitespace-nowrap text-xs text-muted">
+                                <span class="group/tip relative inline-flex" x-show="card.project">
+                                    <span aria-hidden="true" class="inline-flex shrink-0 items-center justify-center font-semibold"
+                                          :class="avatarColor(card.project || '?')" style="width:16px;height:16px;font-size:9px;border-radius:4px"
+                                          x-text="(card.project || '?').slice(0, 1)"></span>
+                                    <span role="tooltip" class="anim-fade pointer-events-none absolute bottom-full left-1/2 z-50 mb-1.5 hidden -translate-x-1/2 whitespace-nowrap rounded-md bg-text px-2 py-1 text-xs font-normal text-bg shadow-pop group-hover/tip:block" x-text="card.project"></span>
                                 </span>
-                                <span class="text-[10px] text-faint ml-auto" x-show="card.target_release" x-text="'rel ' + card.target_release"></span>
+                                <span class="tabular-nums" x-show="card.item_code"
+                                      :title="card.item_code + (card.target_release ? ' · release ' + card.target_release : '')" x-text="card.item_code"></span>
+                                <span class="inline-flex items-center gap-1.5" x-show="card.requirement_state"
+                                      :title="'Requirement readiness: ' + (card.requirement_state?.ready === 'ready' ? 'Ready' : 'Not ready') + '. Requirement validation: ' + (card.requirement_state?.req_validated ? 'Validated' : 'Not validated') + '. Acceptance criteria validation: ' + (card.requirement_state?.criteria_validated ? 'Validated' : 'Not validated')">
+                                    <span class="inline-flex items-center gap-1" :class="card.requirement_state?.ready === 'ready' ? 'text-tone-green' : 'text-faint opacity-60'" :title="'Requirement readiness: ' + (card.requirement_state?.ready === 'ready' ? 'Ready' : 'Not ready')"><svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"></circle><path d="m16 9-5.5 5.5L8 12"></path></svg></span>
+                                    <span class="inline-flex items-center gap-1" :class="card.requirement_state?.req_validated ? 'text-tone-green' : 'text-faint opacity-60'" :title="'Requirement validation: ' + (card.requirement_state?.req_validated ? 'Validated' : 'Not validated')"><svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect width="8" height="4" x="8" y="2" rx="1" ry="1"></rect><path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"></path><path d="m9 14 2 2 4-4"></path></svg></span>
+                                    <span class="inline-flex items-center gap-1" :class="card.requirement_state?.criteria_validated ? 'text-tone-green' : 'text-faint opacity-60'" :title="'Acceptance criteria validation: ' + (card.requirement_state?.criteria_validated ? 'Validated' : 'Not validated')"><svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M13 5h8"></path><path d="M13 12h8"></path><path d="M13 19h8"></path><path d="m3 17 2 2 4-4"></path><path d="m3 7 2 2 4-4"></path></svg></span>
+                                </span>
+                                <span class="flex-1"></span>
+                                <span class="inline-flex items-center gap-1.5 text-[13px] text-muted"
+                                      :title="(card.priority || 'Medium') + ' priority'" :aria-label="(card.priority || 'Medium') + ' priority'">
+                                    <span aria-hidden="true" class="inline-flex h-3 items-end gap-[2px]">
+                                        <template x-for="b in 4" :key="card.id + '-b' + b">
+                                            <span class="w-[3px] rounded-[1px]" :class="priorityBarClass(card.priority, b)" :style="'height: ' + [5.25, 7.5, 9.75, 12][b - 1] + 'px'"></span>
+                                        </template>
+                                    </span>
+                                </span>
+                                <span aria-hidden="true" x-show="card.assigned_to_name" :title="card.assigned_to_name"
+                                      class="inline-flex shrink-0 items-center justify-center rounded-full font-semibold"
+                                      :class="avatarColor(card.assigned_to_name || '?')" style="width:20px;height:20px;font-size:9px"
+                                      x-text="itemInitials(card.assigned_to_name)"></span>
                             </div>
                         </button>
                     </template>

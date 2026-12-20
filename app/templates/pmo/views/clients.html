@@ -43,10 +43,11 @@
                     </template>
                     <template x-for="c in clients" :key="c.id">
                         <tr class="group cursor-pointer transition-colors hover:bg-hover" @click="openClient(c)">
-                            <!-- Client: name + muted line (description) -->
+                            <!-- Client: name + muted line (industry, then description) -->
                             <td class="px-4 py-3.5 align-top">
                                 <a class="font-medium text-text hover:underline" @click.stop="openClient(c)" x-text="c.name"></a>
-                                <div class="max-w-[200px] truncate text-xs text-muted" x-text="c.description || ''"></div>
+                                <div class="text-xs text-muted" x-show="c.industry" x-text="c.industry || ''"></div>
+                                <div class="max-w-[200px] truncate text-xs text-muted" x-show="c.description" x-text="c.description || ''"></div>
                             </td>
                             <!-- Contact: name + mailto, or Add a contact -->
                             <td class="px-4 py-3.5 align-top">

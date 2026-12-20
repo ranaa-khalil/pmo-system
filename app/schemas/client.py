@@ -9,6 +9,7 @@ class ClientBase(BaseModel):
     contact_name: str | None = None
     contact_email: EmailStr | None = None
     description: str | None = None
+    industry: str | None = None
 
 
 class ClientCreate(ClientBase):
@@ -20,6 +21,7 @@ class ClientUpdate(BaseModel):
     contact_name: str | None = None
     contact_email: EmailStr | None = None
     description: str | None = None
+    industry: str | None = None
 
 
 class ClientResponse(ClientBase):

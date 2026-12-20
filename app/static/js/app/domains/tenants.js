@@ -598,7 +598,7 @@ backToClients() {
 },
 
 openClientModal(client = null) {
-    this.editingClient = client ? { ...client } : { name: '', contact_name: '', contact_email: '', description: '' };
+    this.editingClient = client ? { ...client } : { name: '', contact_name: '', contact_email: '', description: '', industry: '' };
     this.clientModalOpen = true;
 },
 

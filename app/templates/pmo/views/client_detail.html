@@ -14,7 +14,7 @@
         <div class="min-w-0 flex-1">
             <h1 class="text-[30px] font-bold leading-tight tracking-[-0.02em] text-text" x-text="selectedClient?.name"></h1>
             <p class="mt-1.5 text-[15px] text-muted">
-                <span x-show="selectedClient?.description" x-text="(selectedClient?.description || '').split('\n')[0]"></span><span x-show="selectedClient?.description"> · </span><span x-text="(clientEngagements || []).length + ((clientEngagements || []).length === 1 ? ' engagement' : ' engagements')"></span>
+                <span x-show="selectedClient?.description" x-text="(selectedClient?.description || '').split('\n')[0]"></span><span x-show="selectedClient?.description"> · </span><span x-text="(selectedClient?.industry ? selectedClient.industry + ' · ' : '') + (clientEngagements || []).length + ((clientEngagements || []).length === 1 ? ' engagement' : ' engagements')"></span>
             </p>
         </div>
         <button @click="openNewProjectWizard({ clientId: selectedClient?.id })"

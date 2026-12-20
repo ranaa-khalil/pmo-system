@@ -198,6 +198,7 @@ def seed():
             contact_name="Aldaana Almuqrin",
             contact_email="pmo@nitc.gov.sa",
             description="Princess Nourah University — Cloud Services",
+            industry="Government",
             account_manager_id=rana.id,
             tenant_id=tenant.id,
         )
@@ -210,6 +211,7 @@ def seed():
             name="GO Telecom",
             contact_email="partners@gotelecom.com.sa",
             description="Telecom partner for connectivity",
+            industry="Telecom",
             account_manager_id=rana.id,
             tenant_id=tenant.id,
         )

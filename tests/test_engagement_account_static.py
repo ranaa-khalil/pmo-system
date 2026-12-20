@@ -108,16 +108,17 @@ def test_rollup_chips_open_the_project():
     assert 'x-text="proj.name"' in src
 
 
-def test_health_chips_render_why_strings_non_empty_and_amber_for_warnings():
-    """Why chips render all four sub-scores, non-empty only; warnings go amber."""
+def test_health_chips_render_stat_chips_from_the_health_payload():
+    """Proto 11: stat chips render Health / Oldest gate / overdue / gates from
+    the health payload, non-empty only (hidden when zero)."""
     src = _read(CLIENT_HTML)
-    for key in ("schedule", "approvals", "tasks", "kpis"):
-        assert f"engagementHealth[proj.id].why?.{key} || []).filter(c => c)" in src, \
-            f"the {key} why chips must render non-empty strings only"
-    # amber for warnings — the B2 conditions (pending gates / overdue / below target)
-    assert "engagementHealth[proj.id].pending_approvals > 0 ? 'border border-line bg-tone-yellow-bg" in src
-    assert "engagementHealth[proj.id].overdue_tasks > 0 ? 'border border-line bg-tone-yellow-bg" in src
-    assert "engagementHealth[proj.id].kpis_below_target > 0 ? 'border border-line bg-tone-yellow-bg" in src
+    for key in ("health_score", "gate_aging", "overdue_tasks", "pending_approvals"):
+        assert f"engagementHealth[proj.id].{key}" in src, \
+            f"the {key} stat chip must render from the health payload"
+    # stat chips hide when zero (non-empty only)
+    assert "engagementHealth[proj.id].gate_aging > 0" in src
+    assert "engagementHealth[proj.id].overdue_tasks > 0" in src
+    assert "engagementHealth[proj.id].pending_approvals > 0" in src
     # gate aging renders next to the approval chips
     assert "engagementHealth[proj.id].gate_aging > 0" in src
 

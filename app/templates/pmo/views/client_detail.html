@@ -1,8 +1,8 @@
 <!-- ============ CLIENT DETAIL VIEW — screen 11 (breadcrumb + portal + Details form) ============ -->
 <!-- Rethink v2 Phase B3: the ACCOUNT REVIEW — an engagements section at the
-     top over the shipped engagements API (one card per engagement: name,
-     status chip, dates, contract_value verbatim, pmo lead, projects rollup
-     chips → the project, per-project health with why). Lazy: the view-root
+     top over the shipped engagements API (proto 11: compact 2-col grid, one
+     card per wrapped project — avatar + name + status chip · Health/Oldest
+     gate/overdue stat chips). Lazy: the view-root
      x-effect fetches when the client-detail first shows — never part of any
      burst. JS: static/js/app/domains/engagements.js. -->
 <template x-if="route === 'client-detail' && selectedClient">
@@ -18,7 +18,7 @@
             </p>
         </div>
         <button @click="openNewProjectWizard({ clientId: selectedClient?.id })"
-                class="press inline-flex h-9 select-none items-center gap-1.5 whitespace-nowrap rounded-md border border-line bg-bg px-3 text-[13px] font-medium text-text hover:bg-hover"
+                class="press inline-flex h-9 select-none items-center gap-1.5 whitespace-nowrap rounded-md border border-line bg-bg px-3 text-[13px] font-medium text-text hover:bg-hover">
             <svg class="h-3.5 w-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14"/><path d="M12 5v14"/></svg>
             New project
         </button>
@@ -26,9 +26,10 @@
 
     <!-- ============ ENGAGEMENTS — the account review ============ -->
     <div>
-        <div class="mb-4 flex items-center justify-between">
-            <h2 class="text-[17px] font-bold text-text">Engagements</h2>
-            <span class="text-[11px] text-faint" x-text="(clientEngagements || []).length + ((clientEngagements || []).length === 1 ? ' engagement' : ' engagements')"></span>
+        <div class="mb-4 flex flex-wrap items-center gap-x-3 gap-y-1 border-b border-line pb-2.5">
+            <h2 class="text-lg font-semibold">Engagements</h2>
+            <span class="flex-1"></span>
+            <span class="text-[13px] text-muted" x-text="(clientEngagements || []).length + ((clientEngagements || []).length === 1 ? ' engagement' : ' engagements')"></span>
         </div>
 
         <!-- Loading -->
@@ -43,80 +44,59 @@
             <p class="mt-0.5 text-[11.5px] text-faint">Engagements are opened via the API for now — the create form ships in a later slice.</p>
         </div>
 
-        <!-- Engagement cards: name · status chip · dates · contract_value verbatim · pmo lead · rollup -->
-        <div x-show="!engagementsLoading" class="space-y-4">
+        <!-- Engagement account review (proto 11): the engagement facts stay in a
+             compact group header (name · status · dates · contract_value verbatim ·
+             lead · Projects · N), the wrapped projects render as the proto's compact
+             2-col cards — avatar + name + status chip · Health / Oldest gate /
+             overdue / gates stat chips. -->
+        <div x-show="!engagementsLoading" class="space-y-5">
             <template x-for="e in (clientEngagements || [])" :key="'eng-' + e.id">
-                <div class="rounded-lg border border-line bg-bg p-5">
-                    <div class="mb-3 flex items-start justify-between gap-3">
-                        <div class="min-w-0">
-                            <h3 class="text-[15px] font-bold tracking-tight text-text" x-text="e.name"></h3>
-                            <div class="mt-1 flex flex-wrap items-center gap-3 text-[11px] text-faint">
-                                <span x-text="(engagementDate(e.start_date) || '—') + (e.end_date ? ' → ' + engagementDate(e.end_date) : '')"></span>
-                                <span x-show="e.contract_value" class="inline-flex items-center gap-1">
-                                    <svg class="h-3 w-3" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M9 12h6m-6 4h6M9 8h.01M5 21h14a2 2 0 002-2V5a2 2 0 00-2-2H5a2 2 0 00-2 2v14a2 2 0 002 2z"/></svg>
-                                    <span class="font-medium text-muted" x-text="e.contract_value"></span>
-                                </span>
-                                <span class="inline-flex items-center gap-1">
-                                    <svg class="h-3 w-3" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z"/></svg>
-                                    <span x-text="'PMO lead ' + engagementLead(e.pmo_lead_id)"></span>
-                                </span>
-                            </div>
-                        </div>
-                        <span class="inline-flex flex-shrink-0 items-center gap-1.5 rounded px-2.5 py-1 text-[11px] font-semibold"
-                              :class="engagementStatusChipClass(e.status)">
-                            <span class="h-1.5 w-1.5 rounded-full" :class="engagementStatusDotClass(e.status)"></span>
-                            <span x-text="e.status"></span>
+                <div class="space-y-3">
+                    <div class="flex flex-wrap items-center gap-x-3 gap-y-1 border-b border-line pb-2">
+                        <span class="flex items-center gap-2">
+                            <span class="text-[13px] font-semibold text-text" x-text="e.name"></span>
+                            <span class="inline-flex items-center gap-1.5 rounded px-2 py-0.5 text-[11px] font-semibold"
+                                  :class="engagementStatusChipClass(e.status)">
+                                <span class="h-1.5 w-1.5 rounded-full" :class="engagementStatusDotClass(e.status)"></span>
+                                <span x-text="e.status"></span>
+                            </span>
                         </span>
+                        <span class="text-[11px] text-faint" x-text="(engagementDate(e.start_date) || '—') + (e.end_date ? ' → ' + engagementDate(e.end_date) : '')"></span>
+                        <span x-show="e.contract_value" class="text-[11px] font-medium text-muted" x-text="e.contract_value"></span>
+                        <span class="text-[11px] text-faint" x-show="e.pmo_lead_id" x-text="'PMO lead ' + engagementLead(e.pmo_lead_id)"></span>
+                        <span class="flex-1"></span>
+                        <span class="text-[11px] text-faint">Projects · <span x-text="e.projects?.count ?? 0"></span></span>
                     </div>
-                    <p x-show="e.notes" class="mb-3 whitespace-pre-wrap text-[12px] text-muted" x-text="e.notes"></p>
-
-                    <!-- Projects rollup (from GET /api/engagements/{id}): count + chips → the project,
-                         each with its computed health (why strings, non-empty only; amber for warnings) -->
-                    <div x-show="(e.projects?.items || []).length > 0" class="border-t border-line pt-3">
-                        <div class="mb-2 text-[11px] font-medium uppercase tracking-wide text-faint">
-                            Projects · <span x-text="e.projects?.count ?? 0"></span>
-                        </div>
-                        <div class="space-y-2">
-                            <template x-for="proj in (e.projects?.items || [])" :key="'eng-proj-' + e.id + '-' + proj.id">
-                                <div class="flex flex-wrap items-center gap-1.5">
-                                    <button @click="openProjectById(proj.id)" title="Open this project"
-                                            class="inline-flex cursor-pointer items-center gap-1.5 rounded-full border border-line bg-bg px-2.5 py-1 text-[11px] font-medium text-text transition-colors hover:bg-hover">
-                                        <span class="h-1.5 w-1.5 flex-shrink-0 rounded-full" :class="proj.status === 'Active' ? 'bg-fill-green' : proj.status === 'On Hold' ? 'bg-fill-orange' : 'bg-tone-gray-bg'"></span>
-                                        <span class="max-w-[220px] truncate" x-text="proj.name"></span>
-                                        <span class="text-faint" x-text="proj.status"></span>
-                                    </button>
-                                    <template x-if="engagementHealth[proj.id]">
-                                        <div class="flex flex-wrap items-center gap-1">
-                                            <span class="text-[11px] font-bold" :class="healthColor(engagementHealth[proj.id].health_score).split(' ')[0]"
-                                                  x-text="engagementHealth[proj.id].health_score + '%'"></span>
-                                            <span class="rounded-full px-2 py-0.5 text-[10px] font-semibold" :class="healthColor(engagementHealth[proj.id].health_score)"
-                                                  x-text="engagementHealth[proj.id].status"></span>
-                                            <template x-for="(chip, ci) in (engagementHealth[proj.id].why?.schedule || []).filter(c => c)" :key="'eng-why-s-' + proj.id + '-' + ci">
-                                                <span class="rounded-full bg-callout px-2 py-0.5 text-[11px] font-medium text-muted" x-text="chip"></span>
-                                            </template>
-                                            <template x-for="(chip, ci) in (engagementHealth[proj.id].why?.approvals || []).filter(c => c)" :key="'eng-why-a-' + proj.id + '-' + ci">
-                                                <span class="rounded-full px-2 py-0.5 text-[11px] font-medium"
-                                                      :class="engagementHealth[proj.id].pending_approvals > 0 ? 'border border-line bg-tone-yellow-bg text-tone-yellow' : 'bg-callout text-muted'"
-                                                      x-text="chip"></span>
-                                            </template>
-                                            <span x-show="engagementHealth[proj.id].gate_aging > 0"
-                                                  class="rounded-full border border-line bg-tone-yellow-bg px-2 py-0.5 text-[11px] font-medium text-tone-yellow"
-                                                  x-text="'oldest gate ' + engagementHealth[proj.id].gate_aging + 'd'"></span>
-                                            <template x-for="(chip, ci) in (engagementHealth[proj.id].why?.tasks || []).filter(c => c)" :key="'eng-why-t-' + proj.id + '-' + ci">
-                                                <span class="rounded-full px-2 py-0.5 text-[11px] font-medium"
-                                                      :class="engagementHealth[proj.id].overdue_tasks > 0 ? 'border border-line bg-tone-yellow-bg text-tone-yellow' : 'bg-callout text-muted'"
-                                                      x-text="chip"></span>
-                                            </template>
-                                            <template x-for="(chip, ci) in (engagementHealth[proj.id].why?.kpis || []).filter(c => c)" :key="'eng-why-k-' + proj.id + '-' + ci">
-                                                <span class="rounded-full px-2 py-0.5 text-[11px] font-medium"
-                                                      :class="engagementHealth[proj.id].kpis_below_target > 0 ? 'border border-line bg-tone-yellow-bg text-tone-yellow' : 'bg-callout text-muted'"
-                                                      x-text="chip"></span>
-                                            </template>
-                                        </div>
-                                    </template>
-                                </div>
-                            </template>
-                        </div>
+                    <div class="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                        <template x-for="proj in (e.projects?.items || [])" :key="'eng-proj-' + proj.id">
+                            <button @click="openProjectById(proj.id)"
+                                    class="cursor-pointer flex flex-col gap-2.5 rounded-lg border border-line p-4 text-left transition-colors hover:border-faint">
+                                <span class="flex items-center gap-2.5">
+                                    <span aria-hidden="true" class="inline-flex shrink-0 items-center justify-center font-semibold"
+                                          :class="avatarTone(proj.id % 2)" style="width: 24px; height: 24px; font-size: 13px; border-radius: 5.28px;"
+                                          x-text="(proj.name || '?').charAt(0).toUpperCase()"></span>
+                                    <span class="min-w-0 flex-1 truncate font-medium" x-text="proj.name"></span>
+                                    <span class="inline-flex h-[22px] shrink-0 items-center gap-1 whitespace-nowrap rounded px-2 text-xs font-medium"
+                                          :class="proj.status === 'Active' ? 'bg-tone-green-bg text-tone-green' : proj.status === 'On Hold' ? 'bg-tone-yellow-bg text-tone-yellow' : 'bg-callout text-muted'"
+                                          x-text="proj.status"></span>
+                                </span>
+                                <template x-if="engagementHealth[proj.id]">
+                                    <span class="flex flex-wrap gap-1.5">
+                                        <span class="inline-flex h-[22px] items-center gap-1 whitespace-nowrap rounded px-2 text-xs font-medium bg-tone-yellow-bg text-tone-yellow"
+                                              x-text="'Health ' + engagementHealth[proj.id].health_score + '%'"></span>
+                                        <span x-show="engagementHealth[proj.id].gate_aging > 0"
+                                              class="inline-flex h-[22px] items-center gap-1 whitespace-nowrap rounded px-2 text-xs font-medium bg-tone-purple-bg text-tone-purple"
+                                              x-text="'Oldest gate ' + engagementHealth[proj.id].gate_aging + 'd'"></span>
+                                        <span x-show="engagementHealth[proj.id].overdue_tasks > 0"
+                                              class="inline-flex h-[22px] items-center gap-1 whitespace-nowrap rounded px-2 text-xs font-medium bg-tone-orange-bg text-tone-orange"
+                                              x-text="engagementHealth[proj.id].overdue_tasks + ' overdue'"></span>
+                                        <span x-show="engagementHealth[proj.id].pending_approvals > 0"
+                                              class="inline-flex h-[22px] items-center gap-1 whitespace-nowrap rounded px-2 text-xs font-medium bg-tone-red-bg text-tone-red"
+                                              x-text="engagementHealth[proj.id].pending_approvals + ' gates pending'"></span>
+                                    </span>
+                                </template>
+                            </button>
+                        </template>
                     </div>
                 </div>
             </template>

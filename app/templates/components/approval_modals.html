@@ -69,7 +69,7 @@
                             <div class="rounded-xl border border-line bg-bg p-3.5">
                                 <div class="flex items-center justify-between mb-1">
                                     <h4 class="text-[13px] font-bold text-text" x-text="'Gate: ' + selectedRelease?.status + ' → ' + selectedRelease?.next_phase"></h4>
-                                    <span class="text-[11px] font-medium uppercase tracking-wide text-faint px-2 py-0.5 rounded-full bg-callout">Gate</span>
+                                    <span class="text-[11px] font-medium text-faint px-2 py-0.5 rounded-full bg-callout">Gate</span>
                                 </div>
                                 <p class="text-[11px] text-muted leading-relaxed">A checkpoint between release phases. The named gate-keeper approves it once every readiness check passes.</p>
                                 <!-- Gate-keeper rail -->
@@ -683,7 +683,7 @@
                                             <div class="min-w-0">
                                                 <div class="text-[12px] text-text font-medium">
                                                     <span x-text="'#' + r.seq + ' · ' + (r.actor_name || 'system')"></span>
-                                                    <span x-show="r.draft?.audience" class="ml-2 text-[11px] font-medium uppercase tracking-wide px-1.5 py-0.5 rounded-full bg-tone-purple-bg text-accent" x-text="r.draft?.audience"></span>
+                                                    <span x-show="r.draft?.audience" class="ml-2 text-[11px] font-medium px-1.5 py-0.5 rounded-full bg-tone-purple-bg text-accent" x-text="r.draft?.audience"></span>
                                                 </div>
                                                 <div class="text-[10px] text-faint" x-text="new Date(r.created_at).toLocaleString()"></div>
                                             </div>

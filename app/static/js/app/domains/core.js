@@ -585,69 +585,72 @@ get paletteResults() {
     // current view" is the first result when a project is open, and the
     // kickoff/guided capabilities stay reachable without the drawer tabs.
     const aiCommands = [
-        { type: 'ai_ask', label: this.selectedProject ? `Ask AI about ${this.selectedProject.name}` : 'Ask AI about the current view', icon: '⚡', sub: 'AI' },
-        { type: 'ai_intake', label: 'New project kickoff', icon: '⚡', sub: 'AI' },
-        { type: 'ai_feature', label: 'Feature intake', icon: '⚡', sub: 'AI' },
-        { type: 'ai_risk', label: 'Risk entry', icon: '⚡', sub: 'AI' },
-        { type: 'ai_release', label: 'Release planning', icon: '⚡', sub: 'AI' },
-        { type: 'ai_escalation', label: 'Escalation', icon: '⚡', sub: 'AI' },
-        { type: 'ai_draft', label: 'Draft status update', icon: '⚡', sub: 'AI' },
+        { type: 'new_project', label: 'New project', icon: '＋', sub: '⏎', section: 'Actions' },
+        { type: 'copilot', label: 'Ask Copilot', icon: '⚡', sub: '⌘J', section: 'Actions' },
+        { type: 'dark_mode', label: 'Switch to dark mode', icon: '◐', sub: '', section: 'Actions' },
+        { type: 'ai_ask', label: this.selectedProject ? `Ask AI about ${this.selectedProject.name}` : 'Ask AI about the current view', icon: '⚡', sub: 'AI', section: 'Actions' },
+        { type: 'ai_intake', label: 'New project kickoff', icon: '⚡', sub: 'AI', section: 'Actions' },
+        { type: 'ai_feature', label: 'Feature intake', icon: '⚡', sub: 'AI', section: 'Actions' },
+        { type: 'ai_risk', label: 'Risk entry', icon: '⚡', sub: 'AI', section: 'Actions' },
+        { type: 'ai_release', label: 'Release planning', icon: '⚡', sub: 'AI', section: 'Actions' },
+        { type: 'ai_escalation', label: 'Escalation', icon: '⚡', sub: 'AI', section: 'Actions' },
+        { type: 'ai_draft', label: 'Draft status update', icon: '⚡', sub: 'AI', section: 'Actions' },
     ];
     for (const a of aiCommands) {
         if (!q || a.label.toLowerCase().includes(q) || a.sub.toLowerCase().includes(q)) results.push(a);
     }
     const views = [
-        { type: 'view', label: 'Home', route: 'today', icon: '📅', sub: 'View' },
-        { type: 'view', label: 'Tasks', route: 'tasks', icon: '✅', sub: 'View' },
-        { type: 'view', label: 'Work board', route: 'work', icon: '🗂️', sub: 'View' },
-        { type: 'view', label: 'Roadmap', route: 'roadmap', icon: '🛣️', sub: 'View' },
-        { type: 'view', label: 'Decisions', route: 'decisions', icon: '⚖️', sub: 'View' },
-        { type: 'view', label: 'Reports', route: 'reports', icon: '📈', sub: 'View' },
-        { type: 'view', label: 'All projects', route: 'projects', icon: '📁', sub: 'View' },
-        { type: 'view', label: 'Clients', route: 'clients', icon: '🏢', sub: 'View' },
-        { type: 'view', label: 'Team', route: 'team', icon: '👥', sub: 'View' },
-        { type: 'view', label: 'Settings', route: 'settings', icon: '⚙️', sub: 'View' },
+        { type: 'view', label: 'Home', route: 'today', icon: '📅', sub: 'View', section: 'Pages' },
+        { type: 'view', label: 'Tasks', route: 'tasks', icon: '✅', sub: 'View', section: 'Pages' },
+        { type: 'view', label: 'Work board', route: 'work', icon: '🗂️', sub: 'View', section: 'Pages' },
+        { type: 'view', label: 'Roadmap', route: 'roadmap', icon: '🛣️', sub: 'View', section: 'Pages' },
+        { type: 'view', label: 'Decisions', route: 'decisions', icon: '⚖️', sub: 'View', section: 'Pages' },
+        { type: 'view', label: 'Reports', route: 'reports', icon: '📈', sub: 'View', section: 'Pages' },
+        { type: 'view', label: 'All projects', route: 'projects', icon: '📁', sub: 'View', section: 'Pages' },
+        { type: 'view', label: 'Clients', route: 'clients', icon: '🏢', sub: 'View', section: 'Pages' },
+        { type: 'view', label: 'Team', route: 'team', icon: '👥', sub: 'View', section: 'Pages' },
+        { type: 'view', label: 'Settings', route: 'settings', icon: '⚙️', sub: 'View', section: 'Pages' },
     ];
     for (const v of views) {
         if (!q || v.label.toLowerCase().includes(q)) results.push(v);
     }
     for (const p of this.projects) {
-        if (!q || p.name.toLowerCase().includes(q)) results.push({ type: 'project', label: p.name, project: p, icon: '📁', sub: 'Project' });
+        if (!q || p.name.toLowerCase().includes(q)) results.push({ type: 'project', label: p.name, project: p, icon: '📁', sub: 'Project', section: 'Pages' });
     }
     // Screen 32 insights: Gates / Blocked / Late / KPIs over the live data.
     const gates = ((this.today || {}).needs_you || []).filter(r => r.kind === 'approval').length;
     const blockedRow = ((this.today || {}).needs_you || []).find(r => r.kind === 'blocked');
     const lateRow = (((this.today || {}).drift_radar || {}).records || [])[0];
     const kpis = ((this.dashStats || {}).kpi_progress || []);
-    if (!q || 'gates'.includes(q) || 'wait'.includes(q)) results.push({ type: 'insight_gates', label: `Gates ${gates} wait on you`, sub: 'Insight' });
+    if (!q || 'gates'.includes(q) || 'wait'.includes(q)) results.push({ type: 'insight_gates', label: `Gates ${gates} wait on you`, sub: 'Insight', section: 'Insights' });
     if (blockedRow && (!q || (blockedRow.title || '').toLowerCase().includes(q) || 'blocked'.includes(q))) {
-        results.push({ type: 'insight_blocked', label: `Blocked ${blockedRow.title}`, item: blockedRow, sub: 'Insight' });
+        results.push({ type: 'insight_blocked', label: `Blocked ${blockedRow.title}`, item: blockedRow, sub: 'Insight', section: 'Insights' });
     }
     if (lateRow && (!q || (lateRow.title || '').toLowerCase().includes(q) || 'late'.includes(q))) {
-        results.push({ type: 'insight_late', label: `Late ${lateRow.drift_days || 0} days: ${lateRow.title}`, release: lateRow, sub: 'Insight' });
+        results.push({ type: 'insight_late', label: `Late ${lateRow.drift_days || 0} days: ${lateRow.title}`, release: lateRow, sub: 'Insight', section: 'Insights' });
     }
     if (kpis.length && (!q || 'kpis'.includes(q))) {
-        results.push({ type: 'insight_kpis', label: `KPIs ${kpis.length} off target: ${kpis[0].name}`, kpi: kpis[0], sub: 'Insight' });
+        results.push({ type: 'insight_kpis', label: `KPIs ${kpis.length} off target: ${kpis[0].name}`, kpi: kpis[0], sub: 'Insight', section: 'Insights' });
     }
     for (const c of this.clients) {
-        if (!q || c.name.toLowerCase().includes(q)) results.push({ type: 'client', label: c.name, icon: '🏢', sub: 'Client' });
+        if (!q || c.name.toLowerCase().includes(q)) results.push({ type: 'client', label: c.name, icon: '🏢', sub: 'Client', section: 'Results' });
     }
     for (const t of this.tasks) {
-        if (!q || (t.title || '').toLowerCase().includes(q)) results.push({ type: 'task', label: t.title, task: t, icon: '✅', sub: 'Task' });
+        if (!q || (t.title || '').toLowerCase().includes(q)) results.push({ type: 'task', label: t.title, task: t, icon: '✅', sub: 'Task', section: 'Results' });
     }
     // Screens 03/05: the palette is the workspace search — backlog items,
     // decisions, people and releases are searchable too.
     for (const b of (this.workItems || [])) {
-        if (!q || (b.title || '').toLowerCase().includes(q)) results.push({ type: 'item', label: b.title, item: b, icon: '🗂️', sub: 'Item' });
+        if (!q || (b.title || '').toLowerCase().includes(q)) results.push({ type: 'item', label: b.title, item: b, icon: '🗂️', sub: 'Item', section: 'Results' });
     }
     for (const d of (this.decisions || [])) {
-        if (!q || (d.title || '').toLowerCase().includes(q)) results.push({ type: 'decision', label: d.title, decision: d, icon: '⚖️', sub: 'Decision' });
+        if (!q || (d.title || '').toLowerCase().includes(q)) results.push({ type: 'decision', label: d.title, decision: d, icon: '⚖️', sub: 'Decision', section: 'Results' });
     }
     for (const m of (this.members || [])) {
-        if (!q || (m.full_name || m.name || '').toLowerCase().includes(q)) results.push({ type: 'person', label: m.full_name || m.name, member: m, icon: '👤', sub: 'Person' });
+        if (!q || (m.full_name || m.name || '').toLowerCase().includes(q)) results.push({ type: 'person', label: m.full_name || m.name, member: m, icon: '👤', sub: 'Person', section: 'Results' });
     }
     for (const r of ((this.selectedProject || {}).releases || [])) {
-        if (!q || (r.name || '').toLowerCase().includes(q)) results.push({ type: 'release', label: r.name, release: r, icon: '🚀', sub: 'Release' });
+        if (!q || (r.name || '').toLowerCase().includes(q)) results.push({ type: 'release', label: r.name, release: r, icon: '🚀', sub: 'Release', section: 'Results' });
     }
     return results.slice(0, 16);
 },
@@ -691,6 +694,9 @@ paletteGo(result) {
     // Rethink MVP #4: AI commands — ask is a launcher (pre-filled input, no
     // surprise LLM call); capabilities reuse the existing starters.
     else if (result.type === 'ai_ask') { this.aiAskCurrentView(); }
+    else if (result.type === 'new_project') { this.openNewProjectWizard(); }
+    else if (result.type === 'copilot') { this.copilotOpen = true; if (!this.copilotMessages.length) this.seedCopilotGreeting(); }
+    else if (result.type === 'dark_mode') { this.themePref = this.themePref === 'dark' ? 'light' : 'dark'; this.applyTheme(); }
     else if (result.type === 'ai_intake') { this.copilotStartProjectKickoff(); }
     else if (result.type === 'ai_feature') { this.copilotStartFeatureIntake(); }
     else if (result.type === 'ai_risk') { this.copilotStartRiskIntake(); }

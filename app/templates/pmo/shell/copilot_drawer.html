@@ -6,44 +6,45 @@
      writes require Confirm. -->
 <!-- QA F7: plain x-show on the outer (no x-transition on the same element —
      when transitionend never fires the leave sequence sticks at leave-start
-     and the drawer stays visually open). Pattern: components/item_drawer.html. -->
+     and the drawer stays visually open). -->
+<!-- proto 31: full-height RIGHT DOCK with a scrim (not a floating box);
+     white header with sparkles + Scope select + plain-text usage meter. -->
 <div x-show="copilotOpen" x-cloak
-     class="fixed bottom-6 right-6 w-[400px] h-[600px] max-h-[calc(100vh-3rem)] z-50 surface rounded-xl shadow-modal border border-line flex flex-col overflow-hidden"
+     class="fixed inset-0 z-50" style="pointer-events: none;"
      @keydown.escape.window="copilotOpen = false">
-    <!-- Header (no mode tabs — ONE Ask surface) -->
-    <div class="px-4 py-3 border-b border-line flex items-center justify-between bg-accent ">
-        <div class="flex items-center gap-2.5">
-            <div class="w-8 h-8 rounded-xl bg-[color-mix(in_srgb,var(--bg)_15%,transparent)] flex items-center justify-center">
-                <svg class="w-4.5 h-4.5 text-white" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
-                    <path stroke-linecap="round" stroke-linejoin="round" d="M13 10V3L4 14h7v7l9-11h-7z"/>
-                </svg>
-            </div>
-            <div>
-                <div class="text-[13px] font-bold text-white leading-tight">PMO Copilot</div>
-                <div class="text-[10px] text-white/75 leading-tight flex items-center gap-1">
-                    <svg class="w-2.5 h-2.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.5">
-                        <path stroke-linecap="round" stroke-linejoin="round" d="M17.657 16.657L13.414 20.9a2 2 0 01-2.827 0l-4.244-4.243a8 8 0 1111.314 0z"/>
-                        <circle cx="12" cy="10" r="2.5"/>
+    <div class="absolute inset-0 bg-overlay" @click="copilotOpen = false" style="pointer-events: auto;"></div>
+    <aside class="absolute right-0 top-0 bottom-0 flex w-full max-w-[440px] flex-col border-l border-line bg-bg shadow-pop overflow-hidden"
+           style="pointer-events: auto;">
+    <!-- Header (white — sparkles + title + close; Scope select + usage meter) -->
+    <div class="flex items-start gap-3 border-b border-line px-5 py-3.5 bg-bg">
+        <div class="min-w-0 flex-1">
+            <div class="flex flex-col gap-1.5">
+                <div class="flex items-center gap-2">
+                    <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="text-tone-purple" aria-hidden="true">
+                        <path d="M11.017 2.814a1 1 0 0 1 1.966 0l1.051 5.558a2 2 0 0 0 1.594 1.594l5.558 1.051a2 2 0 0 1 0 1.966l-5.558 1.051a2 2 0 0 0-1.594 1.594l-1.051 5.558a1 1 0 0 1-1.966 0l-1.051-5.558a2 2 0 0 0-1.594-1.594l-5.558-1.051a1 1 0 0 1 0-1.966l5.558-1.051a2 2 0 0 0 1.594-1.594z"/><path d="M20 2v4"/><path d="M22 4h-4"/><circle cx="4" cy="20" r="2"/>
                     </svg>
-                    <span x-text="selectedProject ? selectedProject.name : 'All projects'"></span>
+                    <span class="text-[15px] font-semibold text-text">PMO Copilot</span>
+                </div>
+                <div class="flex flex-wrap items-center gap-2 text-xs text-muted">
+                    <label class="flex items-center gap-1.5">Scope
+                        <select x-model="copilotScope"
+                                class="h-6 w-auto rounded-md border border-line bg-bg py-0 pr-7 pl-2.5 text-xs text-text cursor-pointer hover:border-faint focus:border-accent focus:outline-none">
+                            <option value="">All my projects</option>
+                            <template x-for="p in (projects || [])" :key="p.id">
+                                <option :value="String(p.id)" x-text="p.name"></option>
+                            </template>
+                        </select>
+                    </label>
+                    <span x-show="copilotQuota && copilotQuota.limit != null && copilotQuota.limit < 999999" x-cloak
+                          title="AI calls used this month on your plan" class="tabular-nums"
+                          x-text="copilotQuota ? copilotQuota.used + '/' + copilotQuota.limit + ' AI calls' : ''"></span>
                 </div>
             </div>
         </div>
-        <div class="flex items-center gap-1.5">
-            <!-- FR-T6: monthly AI-call quota — fetched when the drawer opens;
-                 hidden for unlimited plans (999999) and until loaded -->
-            <div x-show="copilotQuota && copilotQuota.limit != null && copilotQuota.limit < 999999" x-cloak
-                 title="Monthly AI calls — fast lookups are free"
-                 class="px-2 py-0.5 rounded-full bg-[color-mix(in_srgb,var(--bg)_15%,transparent)] text-[10px] font-semibold text-white/80 leading-tight whitespace-nowrap">
-                <span x-text="copilotQuota ? (copilotQuota.used + '/' + copilotQuota.limit) : ''"></span>
-                <span class="text-white/75 font-medium">AI</span>
-            </div>
-            <button @click="copilotOpen = false" class="p-1.5 rounded-lg hover:bg-[color-mix(in_srgb,var(--bg)_10%,transparent)] transition-colors">
-                <svg class="w-4 h-4 text-white/80" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.5">
-                    <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/>
-                </svg>
-            </button>
-        </div>
+        <button type="button" @click="copilotOpen = false" aria-label="Close panel" title="Close panel"
+                class="press relative inline-flex size-7 shrink-0 items-center justify-center rounded-md text-muted hover:bg-hover hover:text-text">
+            <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect width="18" height="18" x="3" y="3" rx="2"/><path d="M15 3v18"/><path d="m8 9 3 3-3 3"/></svg>
+        </button>
     </div>
 
     <!-- Handoff 31: the intro line — what Copilot reads and what it never does -->
@@ -298,7 +299,7 @@
                 </div>
                 <!-- Answers so far (the draft grows live) -->
                 <div x-show="Object.keys(interviewSession.answers_so_far || {}).length > 0" class="rounded-xl border border-line bg-bg px-3.5 py-3">
-                    <div class="text-[11px] font-medium uppercase tracking-wide text-faint mb-1.5">Your answers so far</div>
+                    <div class="text-[11px] font-medium text-faint mb-1.5">Your answers so far</div>
                     <div class="space-y-1">
                         <template x-for="(val, key) in (interviewSession.answers_so_far || {})" :key="key">
                             <div class="text-[11px] text-muted flex gap-1.5">
@@ -320,11 +321,11 @@
                 </div>
                 <div class="rounded-xl border border-line bg-bg p-3.5 space-y-3" x-show="interviewFlow === 'project'">
                     <div>
-                        <div class="text-[11px] font-medium uppercase tracking-wide text-faint mb-1">Summary</div>
+                        <div class="text-[11px] font-medium text-faint mb-1">Summary</div>
                         <textarea x-model="interviewDraft.summary" rows="2" class="w-full text-[12px] text-text bg-callout border border-line rounded-lg px-2.5 py-2 focus:ring-1 focus:border-accent outline-none"></textarea>
                     </div>
                     <div>
-                        <div class="text-[11px] font-medium uppercase tracking-wide text-faint mb-1">Epics & features</div>
+                        <div class="text-[11px] font-medium text-faint mb-1">Epics & features</div>
                         <div class="space-y-2">
                             <template x-for="(epic, ei) in (interviewDraft.epics || [])" :key="'epic-' + ei">
                                 <div class="border-l-2 border-line pl-2.5">
@@ -343,7 +344,7 @@
                         </div>
                     </div>
                     <div x-show="interviewDraft.personas && interviewDraft.personas.length">
-                        <div class="text-[11px] font-medium uppercase tracking-wide text-faint mb-1">Personas</div>
+                        <div class="text-[11px] font-medium text-faint mb-1">Personas</div>
                         <div class="flex flex-wrap gap-1.5">
                             <template x-for="(p, pi) in (interviewDraft.personas || [])" :key="'persona-' + pi">
                                 <span class="px-2 py-0.5 rounded-full bg-callout border border-line text-[10.5px] font-medium text-muted" x-text="p.name"></span>
@@ -351,7 +352,7 @@
                         </div>
                     </div>
                     <div x-show="interviewDraft.kpis && interviewDraft.kpis.length">
-                        <div class="text-[11px] font-medium uppercase tracking-wide text-faint mb-1">KPIs</div>
+                        <div class="text-[11px] font-medium text-faint mb-1">KPIs</div>
                         <div class="space-y-0.5">
                             <template x-for="(k, ki) in (interviewDraft.kpis || [])" :key="'kpi-' + ki">
                                 <div class="text-[11.5px] text-muted"><span class="font-medium text-text" x-text="k.name"></span> — target <span x-text="k.target"></span></div>
@@ -381,7 +382,7 @@
                     </template>
                     <!-- Escalation: pick the approval to escalate -->
                     <div x-show="interviewFlow === 'escalation'" class="pt-2">
-                        <div class="text-[11px] font-medium uppercase tracking-wide text-faint mb-1.5">Escalate which approval?</div>
+                        <div class="text-[11px] font-medium text-faint mb-1.5">Escalate which approval?</div>
                         <select x-model="interviewEscalationApprovalId"
                                 class="w-full text-[12px] rounded-lg border border-line px-2.5 py-2 bg-bg focus:ring-1 focus:border-accent outline-none">
                             <option value="">— choose an approval —</option>
@@ -556,5 +557,6 @@
             </button>
         </form>
     </div>
+    </aside>
 </div>
 

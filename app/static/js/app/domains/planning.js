@@ -402,11 +402,12 @@ workCurrentPhase() {
     return (it && it.current_phase) || this.selectedWorkItem?.phase || 'Requirements';
 },
 workStepperFill(idx) {
+    // proto 21: done fill green, current solid accent, future slate (clickable bars)
     const phases = this.itemPhases || [];
     const cur = phases.indexOf(this.workCurrentPhase());
-    if (idx < cur) return 'bg-brand-500';
-    if (idx === cur) return 'bg-white border-2 border-accent-600 shadow-sm';
-    return 'bg-callout';
+    if (idx < cur) return 'bg-fill-green';
+    if (idx === cur) return 'bg-accent';
+    return 'bg-tone-gray-bg hover:bg-faint';
 },
 workAdvanceLabel() {
     const phases = this.itemPhases || [];
@@ -418,6 +419,25 @@ workAdvanceAllowed() {
     const phases = this.itemPhases || [];
     const idx = phases.indexOf(this.workCurrentPhase());
     return idx >= 0 && idx < phases.length - 1;
+},
+
+// proto 21: the stepper's back button label — the phase before the current one.
+workBackLabel() {
+    const phases = this.itemPhases || [];
+    const idx = phases.indexOf(this.workCurrentPhase());
+    return idx > 0 ? phases[idx - 1] : null;
+},
+
+// proto 21: footer Delete — confirm, DELETE /backlog/{id}, close the drawer.
+async deleteWorkItem() {
+    if (!this.selectedWorkItem) return;
+    if (!confirm('Delete "' + (this.selectedWorkItem.title || 'this item') + '"? This cannot be undone.')) return;
+    try {
+        await this.api('DELETE', `/backlog/${this.selectedWorkItem.id}`);
+        this.closeWorkItem();
+        await this.loadWorkItems();
+        this.showToast('Item deleted', 'success');
+    } catch (e) { this.showToast(e.message || 'Could not delete the item', 'error'); }
 },
 
 // Phase moves share the modal footer's endpoints (advance/send-back) — one
@@ -1095,9 +1115,10 @@ get timelineTotalWidth() {
 },
 
 get timelineDateRange() {
-    const { min, max } = this.timelineRange;
+    // Proto 06 subtitle: 'May 2026 onward.' — min month + 'onward'
+    const { min } = this.timelineRange;
     const fmt = (d) => d.toLocaleDateString('en-US', { month: 'short', year: 'numeric' });
-    return fmt(min) + ' → ' + fmt(max);
+    return fmt(min) + ' onward';
 },
 
 get todayOffset() {

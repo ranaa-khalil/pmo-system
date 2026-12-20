@@ -18,7 +18,7 @@ projectRisks: [],
 selectedRisk: null,
 riskEditMode: false,
 riskMatrixSeverity: ['Critical', 'High', 'Medium', 'Low'],  // severity up (handoff 24)
-riskMatrixProbability: ['Rare', 'Unlikely', 'Medium', 'Likely', 'Almost Certain'],
+riskMatrixProbability: ['Rare', 'Unlikely', 'Possible', 'Likely', 'Almost'],  // proto 24 axis (title 'Almost certain')
 raidHideClosed: false,
 
 // ===== Approvals state =====
@@ -368,7 +368,7 @@ approvalStatusColor(status) {
 // ===== Risk heatmap (P3): severity × probability 5×4 matrix =====
 riskLevel(severity, probability) {
     const s = { 'Low': 1, 'Medium': 2, 'High': 3, 'Critical': 5 }[severity] || 0;
-    const pr = { 'Rare': 1, 'Unlikely': 2, 'Medium': 3, 'Possible': 3, 'Likely': 4, 'Almost Certain': 5 }[probability] || 0;
+    const pr = { 'Rare': 1, 'Unlikely': 2, 'Medium': 3, 'Possible': 3, 'Likely': 4, 'Almost': 5, 'Almost Certain': 5 }[probability] || 0;
     return s * pr;
 },
 
@@ -377,13 +377,12 @@ risksInCell(severity, probability) {
 },
 
 riskCellColor(severity, probability) {
-    // Standard bands on the 5×5 scale: low ≤4, moderate ≤9, high ≤14, extreme ≥15
+    // Proto 24: three tone bands — gray for low, orange mid, red high (no green/yellow)
     const score = this.riskLevel(severity, probability);
-    if (score <= 0) return 'bg-callout';
-    if (score <= 4) return 'bg-tone-green-bg border-line';
-    if (score <= 9) return 'bg-tone-yellow-bg border-line';
-    if (score <= 14) return 'bg-tone-orange-bg border-line';
-    return 'bg-tone-red-bg border-line';
+    if (score <= 0) return 'bg-hover text-faint';
+    if (score <= 4) return 'bg-tone-gray-bg text-tone-gray border-line';
+    if (score <= 14) return 'bg-tone-orange-bg text-tone-orange border-line';
+    return 'bg-tone-red-bg text-tone-red border-line';
 },
 
 riskScoreColor(risk) {
@@ -459,6 +458,16 @@ async escalateRaid(entry) {
         await this.loadRisks();
         this.showToast('Escalated to ' + created.kind + ' — lineage preserved', 'success');
     } catch(e) { this.showToast('Escalation failed', 'error'); }
+},
+
+// Inline row edit (proto 24): the mitigation/resolution input saves on change.
+// Issues resolve (resolution), everything else mitigates.
+async updateRaidField(entry, field) {
+    if (entry[field] == null || entry[field] === '') return;
+    try {
+        await this.api('PUT', `/risks/${entry.id}`, { [field]: entry[field] });
+        this.showToast(field === 'resolution' ? 'Resolution saved' : 'Mitigation saved', 'success');
+    } catch(e) { this.showToast(e.message || 'Could not save', 'error'); }
 },
 
 async loadRisks() {

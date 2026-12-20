@@ -160,7 +160,7 @@
                         <template x-for="s in (selectedTenantDetail?.settings_keys || [])" :key="s.key">
                             <div class="flex items-center justify-between bg-callout rounded-lg px-3 py-2">
                                 <span class="text-[12px] font-medium text-text" x-text="s.key"></span>
-                                <span class="text-[11px] font-medium uppercase tracking-wide" :class="s.is_secret ? 'text-tone-red' : 'text-faint'" x-text="s.is_secret ? 'Secret' : 'Plain'"></span>
+                                <span class="text-[11px] font-medium" :class="s.is_secret ? 'text-tone-red' : 'text-faint'" x-text="s.is_secret ? 'Secret' : 'Plain'"></span>
                             </div>
                         </template>
                         <div x-show="!selectedTenantDetail?.settings_keys?.length" class="text-[12px] text-faint text-center py-3">No custom settings configured.</div>
@@ -230,21 +230,21 @@
                         </div>
                         <div class="grid grid-cols-3 gap-3 mt-4" x-show="selectedTenantDetail?.limits">
                             <div class="bg-callout rounded-xl p-3 text-center">
-                                <div class="text-[11px] font-medium uppercase tracking-wide text-faint">Members</div>
+                                <div class="text-[11px] font-medium text-faint">Members</div>
                                 <div class="text-[16px] font-bold text-text mt-1">
                                     <span x-text="selectedTenantDetail?.stats?.member_count || 0"></span>
                                     <span class="text-[11px] text-faint" x-text="' / ' + ((selectedTenantDetail?.limits?.max_users >= 999999 || !selectedTenantDetail?.limits?.max_users) ? '∞' : selectedTenantDetail?.limits?.max_users)"></span>
                                 </div>
                             </div>
                             <div class="bg-callout rounded-xl p-3 text-center">
-                                <div class="text-[11px] font-medium uppercase tracking-wide text-faint">Projects</div>
+                                <div class="text-[11px] font-medium text-faint">Projects</div>
                                 <div class="text-[16px] font-bold text-text mt-1">
                                     <span x-text="selectedTenantDetail?.stats?.project_count || 0"></span>
                                     <span class="text-[11px] text-faint" x-text="' / ' + ((selectedTenantDetail?.limits?.max_projects >= 999999 || !selectedTenantDetail?.limits?.max_projects) ? '∞' : selectedTenantDetail?.limits?.max_projects)"></span>
                                 </div>
                             </div>
                             <div class="bg-callout rounded-xl p-3 text-center">
-                                <div class="text-[11px] font-medium uppercase tracking-wide text-faint">Clients</div>
+                                <div class="text-[11px] font-medium text-faint">Clients</div>
                                 <div class="text-[16px] font-bold text-text mt-1">
                                     <span x-text="selectedTenantDetail?.stats?.client_count || 0"></span>
                                     <span class="text-[11px] text-faint" x-text="' / ' + ((selectedTenantDetail?.limits?.max_clients >= 999999 || !selectedTenantDetail?.limits?.max_clients) ? '∞' : selectedTenantDetail?.limits?.max_clients)"></span>

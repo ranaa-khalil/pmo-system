@@ -39,7 +39,7 @@
                     <div class="grid grid-cols-2 md:grid-cols-4 gap-3">
                         <template x-for="(count, plan) in (adminInsights?.plan_distribution || {})" :key="plan">
                             <div @click="route = 'admin-plans'" class="bg-callout rounded-xl p-3 text-center cursor-pointer hover:bg-callout hover:border-faint border border-transparent transition-all group">
-                                <div class="text-[11px] font-bold uppercase tracking-wide text-muted group-hover:text-text transition-colors" x-text="plan"></div>
+                                <div class="text-[11px] font-bold text-muted group-hover:text-text transition-colors" x-text="plan"></div>
                                 <div class="text-[24px] font-bold text-text mt-1 group-hover:text-text transition-colors" x-text="count"></div>
                                 <div class="text-[10px] text-faint mt-0.5" x-text="count === 1 ? 'tenant' : 'tenants'"></div>
                             </div>

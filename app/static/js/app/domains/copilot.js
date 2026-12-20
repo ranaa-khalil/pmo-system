@@ -7,6 +7,7 @@
 export const copilot = {
 // ===== Copilot state =====
 copilotOpen: false,
+copilotScope: '',          // proto 31 Scope select: '' = All my projects, else project id (string, like the select's value)
 copilotMessages: [],        // [{role: 'user'|'assistant', text, sources, proposal_id, ops}]
 copilotInput: '',
 copilotBusy: false,
@@ -206,8 +207,10 @@ async copilotAsk(text) {
     // reactivity tracks proxy reads, not raw-object writes).
     this.copilotMessages.push({ role: 'assistant', text: '', streaming: true, sources: [], references: [] });
     this.copilotStreaming = true;
+    // proto 31 Scope select: '' = all projects (server picks), else the scoped id
+    const scopedId = this.copilotScope ? Number(this.copilotScope) : (this.selectedProject ? this.selectedProject.id : null);
     try {
-        await this._copilotStreamAsk(question, history);
+        await this._copilotStreamAsk(question, history, scopedId);
     } catch (e) {
         const m = this._copilotLastMessage();
         if (e && e.quota) {
@@ -224,7 +227,7 @@ async copilotAsk(text) {
             try {
                 const data = await this.api('POST', '/ai/copilot/chat', {
                     question,
-                    project_id: this.selectedProject ? this.selectedProject.id : null,
+                    project_id: scopedId,
                     history,
                 });
                 if (m) {
@@ -263,13 +266,13 @@ _copilotLastMessage() {
 // resets the partial to the tool status; the terminal event (final |
 // degraded) replaces the text and renders the references/badges — the same
 // finish as the non-streaming contract.
-async _copilotStreamAsk(question, history) {
+async _copilotStreamAsk(question, history, scopedId) {
     const opts = {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
             question,
-            project_id: this.selectedProject ? this.selectedProject.id : null,
+            project_id: scopedId != null ? scopedId : (this.selectedProject ? this.selectedProject.id : null),
             history,
         }),
     };

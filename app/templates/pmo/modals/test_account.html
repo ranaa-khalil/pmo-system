@@ -11,7 +11,7 @@
             </div>
             <form @submit.prevent="saveTestAccount()" class="p-6 space-y-4">
                 <div>
-                    <label class="block text-[11px] font-medium uppercase tracking-wide text-faint mb-1.5">Environment <span class="text-tone-red">*</span></label>
+                    <label class="block text-[11px] font-medium text-faint mb-1.5">Environment <span class="text-tone-red">*</span></label>
                     <select x-model="editingTestAccount.environment" class="input-premium w-full text-[13px] px-3 py-2 bg-bg">
                         <option value="">Select environment...</option>
                         <template x-for="env in infraEnvironments" :key="env.id">
@@ -20,15 +20,15 @@
                     </select>
                 </div>
                 <div>
-                    <label class="block text-[11px] font-medium uppercase tracking-wide text-faint mb-1.5">Username <span class="text-tone-red">*</span></label>
+                    <label class="block text-[11px] font-medium text-faint mb-1.5">Username <span class="text-tone-red">*</span></label>
                     <input x-model="editingTestAccount.username" required class="input-premium w-full text-[13px] px-3 py-2" placeholder="Username">
                 </div>
                 <div>
-                    <label class="block text-[11px] font-medium uppercase tracking-wide text-faint mb-1.5">Password Hint</label>
+                    <label class="block text-[11px] font-medium text-faint mb-1.5">Password Hint</label>
                     <input x-model="editingTestAccount.password_hint" class="input-premium w-full text-[13px] px-3 py-2 font-mono" placeholder="Password hint">
                 </div>
                 <div>
-                    <label class="block text-[11px] font-medium uppercase tracking-wide text-faint mb-1.5">Persona</label>
+                    <label class="block text-[11px] font-medium text-faint mb-1.5">Persona</label>
                     <select x-model="editingTestAccount.role" class="input-premium w-full text-[13px] px-3 py-2 bg-bg">
                         <option value="">Select persona...</option>
                         <template x-for="p in personas" :key="p.id">
@@ -37,7 +37,7 @@
                     </select>
                 </div>
                 <div>
-                    <label class="block text-[11px] font-medium uppercase tracking-wide text-faint mb-1.5">Notes</label>
+                    <label class="block text-[11px] font-medium text-faint mb-1.5">Notes</label>
                     <textarea x-model="editingTestAccount.notes" rows="2" class="input-premium w-full text-[13px] px-3 py-2" placeholder="Any extra info for testers..."></textarea>
                     <p class="text-[9px] text-faint mt-0.5">Supports Markdown formatting</p>
                 </div>

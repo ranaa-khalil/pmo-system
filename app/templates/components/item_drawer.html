@@ -24,7 +24,7 @@
                 </div>
                 <div class="p-5 space-y-3">
                     {% with box_id = 'drawer-new-item', show_fallback = 'false' %}{% include 'components/capture_box.html' %}{% endwith %}
-                    <p class="text-[11px] font-medium uppercase tracking-wide text-faint pt-1">Or add with the form</p>
+                    <p class="text-[11px] font-medium text-faint pt-1">Or add with the form</p>
                     <div class="space-y-2.5">
                         <select x-model="newItemForm.project_id"
                                 class="input-premium text-[12px] px-3 py-2 rounded-xl bg-bg w-full">
@@ -99,18 +99,38 @@
                         <span class="text-[10px] text-tone-red font-medium" x-show="selectedWorkItem?.overdue">overdue</span>
                     </div>
 
-                    <!-- Phase stepper: done fill, current ring, future slate; label under current only -->
-                    <div>
-                        <div class="flex items-center gap-1">
+                    <!-- Phase stepper (proto 21): 5 clickable bars — done fill, current
+                         accent, future slate; label under every phase; back/advance
+                         buttons + release-target line under the strip -->
+                    <div class="flex flex-col gap-2.5">
+                        <ol class="grid grid-cols-5 gap-1.5" :aria-label="'Phase: ' + workCurrentPhase()">
                             <template x-for="(ph, idx) in itemPhases" :key="'st-' + ph">
-                                <div class="flex items-center flex-1">
-                                    <div class="flex-1 h-1.5 rounded-full transition-colors"
-                                         :class="workStepperFill(idx)"></div>
-                                    <span x-show="idx < itemPhases.length - 1" class="w-1"></span>
-                                </div>
+                                <li class="flex min-w-0 flex-col gap-1.5">
+                                    <button type="button" @click="moveWorkItemTo(ph)"
+                                            :aria-label="'Move to ' + ph"
+                                            class="h-1.5 rounded-full transition-colors duration-300 cursor-pointer"
+                                            :class="workStepperFill(idx)"></button>
+                                    <span class="truncate text-[11px]"
+                                          :class="ph === workCurrentPhase() ? 'font-semibold text-text' : 'text-muted'"
+                                          x-text="ph"></span>
+                                </li>
                             </template>
+                        </ol>
+                        <div class="flex flex-wrap items-center gap-2">
+                            <span class="flex-1 text-[13px] text-muted">
+                                <span x-text="workCurrentPhase()"></span><span x-show="selectedWorkItem?.release_target_date" x-text="' · release target ' + (selectedWorkItem?.release_target_date || '')"></span><span class="text-tone-red" x-show="selectedWorkItem?.overdue"> · overdue</span>
+                            </span>
+                            <button type="button" x-show="workBackLabel()" @click="moveWorkItemTo(workBackLabel())"
+                                    class="press inline-flex select-none items-center justify-center gap-1.5 whitespace-nowrap rounded-md font-medium h-7 px-2.5 text-xs text-muted hover:bg-hover hover:text-text">
+                                <svg xmlns="http://www.w3.org/2000/svg" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m12 19-7-7 7-7"/><path d="M19 12H5"/></svg>
+                                <span x-text="workBackLabel() || ''"></span>
+                            </button>
+                            <button type="button" x-show="workAdvanceAllowed()" @click="advanceWorkItem(selectedWorkItem?.id)"
+                                    class="press inline-flex select-none items-center justify-center gap-1.5 whitespace-nowrap rounded-md font-medium h-7 px-2.5 text-xs bg-accent text-on-accent shadow-[inset_0_-1px_0_rgba(0,0,0,0.12)] hover:bg-accent-hover">
+                                <span x-text="'Advance to ' + workAdvanceLabel()"></span>
+                                <svg xmlns="http://www.w3.org/2000/svg" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14"/><path d="m12 5 7 7-7 7"/></svg>
+                            </button>
                         </div>
-                        <div class="text-[10px] text-faint mt-1" x-text="workCurrentPhase()"></div>
                     </div>
 
                     <!-- Properties grid (handoff 21): Status, Type, Priority,
@@ -119,7 +139,7 @@
                     <template x-if="!workItemEdit">
                         <div class="grid grid-cols-2 gap-2">
                             <div class="rounded-xl bg-callout border border-line px-3 py-2">
-                                <div class="text-[11px] font-medium uppercase tracking-wide text-faint">Status</div>
+                                <div class="text-[11px] font-medium text-faint">Status</div>
                                 <div class="flex items-center gap-1.5 mt-1 flex-wrap">
                                     <span class="text-[11px] font-medium" :class="(workDetail?.item?.status || selectedWorkItem?.status) === 'Blocked' ? 'text-tone-yellow' : 'text-text'" x-text="workDetail?.item?.status || selectedWorkItem?.status"></span>
                                     <template x-if="(workDetail?.item?.status || selectedWorkItem?.status) === 'Blocked'">
@@ -129,15 +149,15 @@
                                 <div class="text-[9px] text-faint mt-1 leading-snug" x-show="(workDetail?.item?.status || selectedWorkItem?.status) === 'Blocked'">Shows on Home and in the gate checks until cleared</div>
                             </div>
                             <div class="rounded-xl bg-callout border border-line px-3 py-2">
-                                <div class="text-[11px] font-medium uppercase tracking-wide text-faint">Type</div>
+                                <div class="text-[11px] font-medium text-faint">Type</div>
                                 <div class="text-[11px] font-medium text-text mt-1" x-text="selectedWorkItem?.item_type || '—'"></div>
                             </div>
                             <div class="rounded-xl bg-callout border border-line px-3 py-2">
-                                <div class="text-[11px] font-medium uppercase tracking-wide text-faint">Priority</div>
+                                <div class="text-[11px] font-medium text-faint">Priority</div>
                                 <div class="text-[11px] font-medium text-text mt-1" x-text="selectedWorkItem?.priority || '—'"></div>
                             </div>
                             <div class="rounded-xl bg-callout border border-line px-3 py-2">
-                                <div class="text-[11px] font-medium uppercase tracking-wide text-faint">Owner</div>
+                                <div class="text-[11px] font-medium text-faint">Owner</div>
                                 <div class="flex items-center gap-1.5 mt-1">
                                     <template x-if="selectedWorkItem?.assigned_to_name">
                                         <span class="inline-flex items-center gap-1">
@@ -149,24 +169,24 @@
                                 </div>
                             </div>
                             <div class="rounded-xl bg-callout border border-line px-3 py-2">
-                                <div class="text-[11px] font-medium uppercase tracking-wide text-faint">Release</div>
+                                <div class="text-[11px] font-medium text-faint">Release</div>
                                 <div class="text-[11px] font-medium text-text mt-1" x-text="selectedWorkItem?.target_release || 'Unplanned'"></div>
                                 <div class="text-[9px] text-faint mt-0.5" x-show="selectedWorkItem?.target_release && (projectReleases || []).find(r => r.version === selectedWorkItem?.target_release)" x-text="(() => { const r = (projectReleases || []).find(x => x.version === selectedWorkItem?.target_release); return r ? r.name + ' (' + r.status + ')' : ''; })()"></div>
                             </div>
                             <div class="rounded-xl bg-callout border border-line px-3 py-2">
-                                <div class="text-[11px] font-medium uppercase tracking-wide text-faint">Epic</div>
+                                <div class="text-[11px] font-medium text-faint">Epic</div>
                                 <div class="text-[11px] font-medium text-text mt-1 truncate" x-text="selectedWorkItem?.epic || 'None'"></div>
                             </div>
                             <div class="rounded-xl bg-callout border border-line px-3 py-2">
-                                <div class="text-[11px] font-medium uppercase tracking-wide text-faint">Primary actor</div>
+                                <div class="text-[11px] font-medium text-faint">Primary actor</div>
                                 <div class="text-[11px] font-medium text-text mt-1 truncate" x-text="selectedWorkItem?.primary_actor || 'No persona'"></div>
                             </div>
                             <div class="rounded-xl bg-callout border border-line px-3 py-2">
-                                <div class="text-[11px] font-medium uppercase tracking-wide text-faint">Moves KPI</div>
+                                <div class="text-[11px] font-medium text-faint">Moves KPI</div>
                                 <div class="text-[11px] font-medium text-text mt-1 truncate" x-text="(() => { const k = (this.traceability?.kpis || this.kpis || []).find(x => String(x.id) === String(selectedWorkItem?.kpi_id)); return k ? k.name : 'None'; })()"></div>
                             </div>
                             <div class="rounded-xl bg-callout border border-line px-3 py-2">
-                                <div class="text-[11px] font-medium uppercase tracking-wide text-faint">Points</div>
+                                <div class="text-[11px] font-medium text-faint">Points</div>
                                 <div class="text-[11px] font-medium text-text mt-1" x-text="selectedWorkItem?.story_points || '—'"></div>
                             </div>
                         </div>
@@ -177,13 +197,13 @@
                         <div class="space-y-3">
                             <div x-show="workDetailLoading" class="text-[11px] text-faint">loading…</div>
                             <div>
-                                <h3 class="text-[11px] font-medium uppercase tracking-wide text-faint mb-1">Description</h3>
+                                <h3 class="text-[11px] font-medium text-faint mb-1">Description</h3>
                                 <div class="text-[12.5px] text-text leading-relaxed md-content" x-show="workItemDescription()"
                                      x-html="renderMarkdown(workItemDescription() || '')"></div>
                                 <p class="text-[11.5px] text-faint italic" x-show="!workItemDescription()">No description yet — Edit to add one.</p>
                             </div>
                             <div x-show="workItemAcceptance()">
-                                <h3 class="text-[11px] font-medium uppercase tracking-wide text-faint mb-1">Acceptance criteria</h3>
+                                <h3 class="text-[11px] font-medium text-faint mb-1">Acceptance criteria</h3>
                                 <div class="text-[12.5px] text-text leading-relaxed md-content" x-html="renderMarkdown(workItemAcceptance() || '')"></div>
                             </div>
                         </div>
@@ -195,7 +215,7 @@
                          Planning — approve stays server-enforced. -->
                     <template x-if="!workItemEdit">
                         <div class="rounded-xl border border-line bg-bg p-4">
-                            <h3 class="text-[11px] font-medium uppercase tracking-wide text-faint mb-1">Requirement checks</h3>
+                            <h3 class="text-[11px] font-medium text-faint mb-1">Requirement checks</h3>
                             <p class="text-[10px] text-faint leading-relaxed mb-2.5">Ready: has a description, acceptance criteria and an owner. Validated: confirmed by both the Product Owner and the client. All three are needed before the release can leave Planning.</p>
                             <!-- Requirement readiness -->
                             <div class="rounded-xl bg-callout border border-line px-3 py-2.5">
@@ -269,7 +289,7 @@
                     <!-- Depends on (handoff 21): '+ Add a dependency…' + list -->
                     <template x-if="!workItemEdit">
                         <div>
-                            <div class="text-[11px] font-medium uppercase tracking-wide text-faint mb-1.5">Depends on</div>
+                            <div class="text-[11px] font-medium text-faint mb-1.5">Depends on</div>
                             <div class="space-y-1.5" x-show="(workDetail?.item?.depends_on || []).length > 0 || (selectedWorkItem?.depends_on || []).length > 0">
                                 <template x-for="dep in ((workDetail?.item?.depends_on || []).length ? workDetail.item.depends_on : (selectedWorkItem?.depends_on || []))" :key="'wdep-' + dep.id">
                                     <div class="flex items-center gap-2 px-2.5 py-2 rounded-xl bg-callout border border-line">
@@ -335,14 +355,14 @@
                         <div class="absolute left-0 top-0 bottom-0 w-0.5 bg-accent "></div>
                         <div class="flex items-center gap-2 mb-1.5">
                             <svg class="w-3.5 h-3.5 text-accent" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M13 10V3L4 14h7v7l9-11h-7z"/></svg>
-                            <span class="text-[11px] font-medium uppercase tracking-wide text-accent">Project Brief</span>
+                            <span class="text-[11px] font-medium text-accent">Project Brief</span>
                         </div>
                         <p class="text-[12px] text-muted leading-relaxed" x-text="workDetail?.brief?.narrative || ''"></p>
                     </div>
 
                     <!-- Tags row — the SAME tag picker, re-hosted (modals/task.html pattern) -->
                     <div>
-                        <div class="text-[11px] font-medium uppercase tracking-wide text-faint mb-1.5">Tags</div>
+                        <div class="text-[11px] font-medium text-faint mb-1.5">Tags</div>
                         <div class="flex items-center gap-1.5 flex-wrap">
                             <template x-for="tag in (selectedWorkItem?.tags || [])" :key="'wt-' + tag.id">
                                 <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full border text-[11px] font-medium" :class="tagChipClass(tag.color)">
@@ -383,7 +403,7 @@
 
                     <!-- Assignees row — the same toggle picker (single assignee on backlog items) -->
                     <div>
-                        <div class="text-[11px] font-medium uppercase tracking-wide text-faint mb-1.5">Assignee</div>
+                        <div class="text-[11px] font-medium text-faint mb-1.5">Assignee</div>
                         <div class="flex items-center gap-1.5 flex-wrap">
                             <template x-if="selectedWorkItem?.assigned_to_name">
                                 <span class="inline-flex items-center gap-1.5 pl-1 pr-2 py-0.5 rounded-full bg-callout text-[11px] font-medium text-text">
@@ -418,7 +438,7 @@
 
                     <!-- Comment thread — append-only, input pinned at the block bottom, Enter posts -->
                     <div>
-                        <div class="text-[11px] font-medium uppercase tracking-wide text-faint mb-1.5">
+                        <div class="text-[11px] font-medium text-faint mb-1.5">
                             Comments <span x-show="workItemComments.length > 0" x-text="'(' + workItemComments.length + ')'"></span>
                         </div>
                         <div class="space-y-2.5 max-h-56 overflow-y-auto mb-2">
@@ -447,7 +467,7 @@
                     <!-- Proofs / sub-items -->
                     <div class="grid grid-cols-2 gap-3" x-show="workItemProofs.length > 0 || workItemSubitems.length > 0">
                         <div x-show="workItemProofs.length > 0">
-                            <div class="text-[11px] font-medium uppercase tracking-wide text-faint mb-1.5" x-text="'Proofs (' + workItemProofs.length + ')'"></div>
+                            <div class="text-[11px] font-medium text-faint mb-1.5" x-text="'Proofs (' + workItemProofs.length + ')'"></div>
                             <div class="space-y-1">
                                 <template x-for="pr in workItemProofs" :key="'wpr-' + pr.id">
                                     <div class="flex items-center gap-1.5 text-[11.5px] text-muted">
@@ -458,7 +478,7 @@
                             </div>
                         </div>
                         <div x-show="workItemSubitems.length > 0">
-                            <div class="text-[11px] font-medium uppercase tracking-wide text-faint mb-1.5" x-text="'Sub-items (' + workItemSubitems.length + ')'"></div>
+                            <div class="text-[11px] font-medium text-faint mb-1.5" x-text="'Sub-items (' + workItemSubitems.length + ')'"></div>
                             <div class="space-y-1">
                                 <template x-for="sub in workItemSubitems" :key="'wsub-' + sub.id">
                                     <div class="flex items-center gap-1.5 text-[11.5px] text-muted">
@@ -477,14 +497,17 @@
                         <button @click="closeWorkItem()" class="text-[12px] text-muted hover:text-text">Close</button>
                         <button @click="openProjectById(selectedWorkItem?.project_id)"
                                 class="text-[11.5px] font-medium text-text border border-line bg-bg px-3 py-1.5 rounded-xl hover:bg-callout transition-all">Open in Projects</button>
-                        <span class="text-[10px] text-faint" x-show="!workItemEdit">Changes save as you go</span>
-                        <div class="flex items-center gap-2 ml-auto">
+                        <button @click="deleteWorkItem()"
+                                class="press inline-flex select-none items-center gap-1.5 whitespace-nowrap rounded-md px-2.5 h-7 text-xs font-medium text-tone-red hover:bg-tone-red-bg transition-colors" title="Delete this item">
+                            <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 11v6"/><path d="M14 11v6"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6"/><path d="M3 6h18"/><path d="M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></svg>
+                            Delete
+                        </button>
+                        <span class="flex-1 text-right"><span class="text-[10px] text-faint" x-show="!workItemEdit">Changes save as you go</span></span>
+                        <div class="flex items-center gap-2">
                             <button x-show="workCurrentPhase() === 'Testing'" @click="sendBackWorkItem(selectedWorkItem?.id)"
                                     class="text-[11.5px] font-medium text-tone-red bg-tone-red-bg hover:bg-tone-red-bg px-3 py-1.5 rounded-lg transition-all">↩ Send back to Dev</button>
                             <button @click="startWorkItemEdit()"
                                     class="text-[11.5px] font-medium text-link bg-callout hover:bg-hover px-3 py-1.5 rounded-lg transition-all">✏ Edit</button>
-                            <button x-show="workAdvanceAllowed()" @click="advanceWorkItem(selectedWorkItem?.id)"
-                                    class="text-[11.5px] font-medium text-white btn-primary px-3 py-1.5 rounded-lg transition-all" x-text="workAdvanceLabel()"></button>
                             <span x-show="workCurrentPhase() === 'Ready for UAT'" class="text-[10.5px] text-tone-green font-medium">✓ Ready for UAT — add to a release</span>
                         </div>
                     </div>

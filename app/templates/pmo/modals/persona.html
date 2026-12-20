@@ -11,25 +11,25 @@
             </div>
             <form @submit.prevent="savePersona()" class="p-6 space-y-4">
                 <div>
-                    <label class="block text-[11px] font-medium uppercase tracking-wide text-faint mb-1.5">Name <span class="text-tone-red">*</span></label>
+                    <label class="block text-[11px] font-medium text-faint mb-1.5">Name <span class="text-tone-red">*</span></label>
                     <input x-model="editingPersona.name" required class="input-premium w-full text-[13px] px-3 py-2" placeholder="Persona name">
                 </div>
                 <div>
-                    <label class="block text-[11px] font-medium uppercase tracking-wide text-faint mb-1.5">Role</label>
+                    <label class="block text-[11px] font-medium text-faint mb-1.5">Role</label>
                     <input x-model="editingPersona.role" class="input-premium w-full text-[13px] px-3 py-2" placeholder="Role">
                 </div>
                 <div>
-                    <label class="block text-[11px] font-medium uppercase tracking-wide text-faint mb-1.5">Description</label>
+                    <label class="block text-[11px] font-medium text-faint mb-1.5">Description</label>
                     <textarea x-model="editingPersona.description" rows="2" class="input-premium w-full text-[13px] px-3 py-2" placeholder="What does this persona do?"></textarea>
                     <p class="text-[9px] text-faint mt-0.5">Supports Markdown formatting</p>
                 </div>
                 <div>
-                    <label class="block text-[11px] font-medium uppercase tracking-wide text-faint mb-1.5">Goals</label>
+                    <label class="block text-[11px] font-medium text-faint mb-1.5">Goals</label>
                     <textarea x-model="editingPersona.goals" rows="2" class="input-premium w-full text-[13px] px-3 py-2" placeholder="What does this persona want to achieve?"></textarea>
                     <p class="text-[9px] text-faint mt-0.5">Supports Markdown formatting</p>
                 </div>
                 <div>
-                    <label class="block text-[11px] font-medium uppercase tracking-wide text-faint mb-1.5">Pain Points</label>
+                    <label class="block text-[11px] font-medium text-faint mb-1.5">Pain Points</label>
                     <textarea x-model="editingPersona.pain_points" rows="2" class="input-premium w-full text-[13px] px-3 py-2" placeholder="What challenges does this persona face?"></textarea>
                     <p class="text-[9px] text-faint mt-0.5">Supports Markdown formatting</p>
                 </div>

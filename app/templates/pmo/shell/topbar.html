@@ -138,19 +138,24 @@
                 <div class="flex items-center gap-2.5 border-b border-line px-4">
                     <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" class="shrink-0 text-muted"><path d="m21 21-4.34-4.34"></path><circle cx="11" cy="11" r="8"></circle></svg>
                     <input id="palette-input" x-model="paletteQuery" @keydown="paletteHandleKey($event)" type="text"
-                           placeholder="Search or jump to…"
+                           placeholder="Search projects, items, releases, decisions, people…"
                            class="h-12 flex-1 bg-transparent text-sm text-text placeholder:text-faint focus:outline-none">
                     <kbd class="rounded border border-line px-1 font-sans text-[11px] text-muted">esc</kbd>
                 </div>
                 <div class="max-h-[360px] overflow-y-auto p-2">
                     <template x-for="(r, i) in paletteResults" :key="r.type + '-' + r.label">
-                        <button @click="paletteGo(r)" @mousemove="paletteSelected = i"
-                                class="flex w-full items-center gap-2.5 rounded-md px-2.5 py-2 text-left text-sm"
-                                :class="paletteSelected === i ? 'bg-active text-text' : 'text-muted hover:bg-hover hover:text-text'">
-                            <span class="flex w-4 shrink-0 justify-center text-[13px]" x-text="r.icon"></span>
-                            <span class="min-w-0 flex-1 truncate" x-text="r.label"></span>
-                            <span class="shrink-0 text-xs text-faint" x-text="r.sub"></span>
-                        </button>
+                        <div>
+                            <div x-show="i === 0 || (paletteResults[i-1].section || '') !== (r.section || '')"
+                                 class="px-2.5 pb-1 pt-2 text-[11px] font-medium uppercase tracking-wide text-faint"
+                                 x-text="r.section || 'Results'"></div>
+                            <button @click="paletteGo(r)" @mousemove="paletteSelected = i"
+                                    class="flex w-full items-center gap-2.5 rounded-md px-2.5 py-2 text-left text-sm"
+                                    :class="paletteSelected === i ? 'bg-active text-text' : 'text-muted hover:bg-hover hover:text-text'">
+                                <span class="flex w-4 shrink-0 justify-center text-[13px]" x-text="r.icon"></span>
+                                <span class="min-w-0 flex-1 truncate" x-text="r.label"></span>
+                                <span class="shrink-0 text-xs text-faint" x-text="r.sub"></span>
+                            </button>
+                        </div>
                     </template>
                     <div x-show="paletteResults.length === 0" class="px-4 py-8 text-center">
                         <p class="text-[13px] text-muted">No results for "<span x-text="paletteQuery"></span>"</p>

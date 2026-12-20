@@ -22,8 +22,11 @@
                     class="press flex h-7 items-center gap-1.5 rounded px-2.5 text-[13px]"
                     :class="destination === 'my_task' ? 'bg-bg font-medium text-text shadow-card' : 'text-muted hover:text-text'">My task</button>
         </div>
-        <!-- Project select: pre-picks the destination project (parking-lot model) -->
+        <!-- Project select: pre-picks the destination project (parking-lot model).
+             Preselect the first project once the list loads (proto 02-home shows
+             the select on 'PNU Cloud', not the empty placeholder). -->
         <select x-model="parkProjectId" aria-label="Project"
+                x-effect="if (!parkProjectId && (store()?.projects || []).length) parkProjectId = String(store().projects[0].id)"
                 class="h-8 w-44 rounded-md border border-line bg-bg px-2.5 pr-7 text-[13px] text-text placeholder:text-faint transition-[border-color,box-shadow] duration-150 hover:border-faint focus:border-accent focus:shadow-[0_0_0_3px_color-mix(in_srgb,var(--accent)_14%,transparent)] focus:outline-none disabled:opacity-60 cursor-pointer">
             <option value="">Project…</option>
             <template x-for="p in (store()?.projects || [])" :key="p.id">
@@ -65,7 +68,7 @@
     <!-- dedupe inline + Confirm/Dismiss (nothing executes before the tap) -->
     <div x-show="result" x-cloak class="mt-2.5 rounded-lg border border-line bg-tone-yellow-bg p-2.5">
         <div class="flex items-center gap-1.5 mb-2">
-            <span class="text-[11px] font-medium uppercase tracking-wide text-tone-yellow shrink-0">Confirm capture</span>
+            <span class="text-[11px] font-medium text-tone-yellow shrink-0">Confirm capture</span>
             <span class="text-[10.5px] text-tone-yellow truncate" x-text="result?.message"></span>
         </div>
         <div class="space-y-1.5 max-h-52 overflow-y-auto">

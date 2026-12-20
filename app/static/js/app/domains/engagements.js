@@ -71,6 +71,24 @@ async loadEngagementProjectHealth(projectId) {
     } catch { /* chips stay hidden for this project */ }
 },
 
+// Flat per-project cards for the proto 11 Engagements section: one compact
+// card per engagement-wrapped project (avatar + name + status + stat chips).
+get clientEngagementProjects() {
+    const rows = [];
+    let i = 0;
+    for (const e of (this.clientEngagements || [])) {
+        for (const p of (e.projects?.items || [])) {
+            rows.push({ ...p, engagement: e.name, idx: i++ });
+        }
+    }
+    return rows;
+},
+
+avatarTone(idx) {
+    const tones = ['bg-tone-purple-bg text-tone-purple', 'bg-tone-blue-bg text-tone-blue'];
+    return tones[idx % 2];
+},
+
 // Chip class maps — literal strings (the css-coverage guard requires literal
 // class strings; the house pattern is the mapping table). Lifecycle:
 // active = emerald, paused = amber, closed = ink.

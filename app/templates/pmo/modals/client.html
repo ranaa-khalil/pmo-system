@@ -14,27 +14,27 @@
             </div>
             <form @submit.prevent="saveClient()" class="px-5 py-4 space-y-4">
                 <div>
-                    <label class="block text-[11px] font-medium uppercase tracking-wide text-faint mb-1.5">Name *</label>
+                    <label class="block text-[11px] font-medium text-faint mb-1.5">Name *</label>
                     <input x-model="editingClient.name" type="text" required
                            class="input-premium w-full text-[13px] px-3 py-2"
                            placeholder="Client name">
                 </div>
                 <div class="grid grid-cols-2 gap-4">
                     <div>
-                        <label class="block text-[11px] font-medium uppercase tracking-wide text-faint mb-1.5">Contact Name</label>
+                        <label class="block text-[11px] font-medium text-faint mb-1.5">Contact Name</label>
                         <input x-model="editingClient.contact_name" type="text"
                                class="input-premium w-full text-[13px] px-3 py-2"
                                placeholder="Aldaana Almuqrin">
                     </div>
                     <div>
-                        <label class="block text-[11px] font-medium uppercase tracking-wide text-faint mb-1.5">Email</label>
+                        <label class="block text-[11px] font-medium text-faint mb-1.5">Email</label>
                         <input x-model="editingClient.contact_email" type="email"
                                class="input-premium w-full text-[13px] px-3 py-2"
                                placeholder="contact@org.com">
                     </div>
                 </div>
                 <div>
-                    <label class="block text-[11px] font-medium uppercase tracking-wide text-faint mb-1.5">Description</label>
+                    <label class="block text-[11px] font-medium text-faint mb-1.5">Description</label>
                     <textarea x-model="editingClient.description" rows="3"
                               class="input-premium w-full text-[13px] resize-none"
                               placeholder="Brief description of the client..."></textarea>

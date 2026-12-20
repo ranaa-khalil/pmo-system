@@ -292,6 +292,26 @@
                         </div>
                     </div>
 
+                    <!-- Resources (proto 15 / MIGRATION-MAP row 72): the project's
+                         linked resources — GitHub repo first; rows are server-validated
+                         links. Hidden until the project has at least one resource. -->
+                    <div x-show="selectedProject?.github_repo" class="flex flex-col gap-3">
+                        <div class="flex flex-wrap items-center gap-x-3 gap-y-1 border-b border-line pb-2.5">
+                            <h2 class="text-lg font-semibold">Resources</h2>
+                            <span class="flex-1"></span>
+                        </div>
+                        <ul class="flex flex-col">
+                            <li x-show="selectedProject?.github_repo">
+                                <a :href="'https://github.com/' + selectedProject?.github_repo" target="_blank" rel="noreferrer"
+                                   class="group flex items-center gap-3 rounded-md px-2 py-2 text-sm hover:bg-hover">
+                                    <svg xmlns="http://www.w3.org/2000/svg" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="text-muted" aria-hidden="true"><path d="M15 6a9 9 0 0 0-9 9V3"/><circle cx="18" cy="6" r="3"/><circle cx="6" cy="18" r="3"/></svg>
+                                    <span class="flex-1 truncate" x-text="selectedProject?.github_repo"></span>
+                                    <span class="text-xs text-muted" x-show="githubSyncStatus?.last_sync_at" x-text="'synced ' + (githubSyncStatus?.last_sync_at || '')"></span>
+                                </a>
+                            </li>
+                        </ul>
+                    </div>
+
                 </div>
 
                 <!-- KPIs tab -->
@@ -622,7 +642,7 @@
         <!-- Roadmap → Milestones → Releases mini-timeline -->
         <template x-if="traceability?.roadmaps?.length > 0">
             <div class="mt-4 pt-4 border-t border-black/[0.06] space-y-4">
-                <div class="text-[11px] font-medium uppercase tracking-wide text-faint">Roadmap Timeline</div>
+                <div class="text-[11px] font-medium text-faint">Roadmap Timeline</div>
                 <template x-for="rm in traceability.roadmaps" :key="rm.id">
                     <div class="bg-callout rounded-xl p-4 border border-black/[0.06]">
                         <!-- Roadmap title -->
@@ -1001,7 +1021,7 @@
                         <svg class="w-4 h-4 mt-0.5 shrink-0" :class="backlogVerdict?.verdict === 'exists' ? 'text-tone-yellow' : backlogVerdict?.verdict === 'fits_epic' ? 'text-accent' : 'text-tone-green'" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M13 10V3L4 14h7v7l9-11h-7z"/></svg>
                         <div class="min-w-0 flex-1">
                             <div class="flex items-center gap-2 flex-wrap">
-                                <span class="text-[11px] font-medium uppercase tracking-wide" :class="backlogVerdict?.verdict === 'exists' ? 'text-tone-yellow' : backlogVerdict?.verdict === 'fits_epic' ? 'text-accent' : 'text-tone-green'">PMO Copilot</span>
+                                <span class="text-[11px] font-medium" :class="backlogVerdict?.verdict === 'exists' ? 'text-tone-yellow' : backlogVerdict?.verdict === 'fits_epic' ? 'text-accent' : 'text-tone-green'">PMO Copilot</span>
                                 <span class="text-[12px] font-semibold text-text" x-text="backlogVerdict?.verdict === 'exists' ? 'Already exists — ' + (backlogVerdict?.existing_epic ? 'in epic ' + backlogVerdict?.existing_epic : 'in this backlog') + ' (#' + backlogVerdict?.existing_item_id + ')' : backlogVerdict?.verdict === 'fits_epic' ? 'Fits epic: ' + backlogVerdict?.epic : 'New capability — no existing fit'"></span>
                                 <span class="text-[10px] text-faint" x-text="'confidence ' + Math.round((backlogVerdict?.confidence || 0) * 100) + '%'"></span>
                             </div>
@@ -1124,7 +1144,7 @@
 
         <!-- Filters — the rail's phases, multi-select (OR within the phase axis) -->
         <div class="flex flex-wrap items-center gap-1.5 mb-4">
-            <span class="text-[11px] font-medium uppercase tracking-wide text-faint mr-1">Phase</span>
+            <span class="text-[11px] font-medium text-faint mr-1">Phase</span>
             <button @click="phaseFilter = []"
                     class="flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-[10px] font-medium transition-all"
                     :class="!phaseFilter || !phaseFilter.length ? 'bg-accent text-on-accent shadow-sm' : 'bg-callout text-faint hover:bg-callout'">
@@ -1143,7 +1163,7 @@
                 </button>
             </template>
 
-            <span class="text-[11px] font-medium uppercase tracking-wide text-tone-green mx-2 ml-3">Release</span>
+            <span class="text-[11px] font-medium text-tone-green mx-2 ml-3">Release</span>
             <template x-for="phase in releasePhases" :key="'r-' + phase">
                 <button @click="togglePhaseFilter(phase)"
                         class="flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-[10px] font-medium transition-all"
@@ -1587,7 +1607,7 @@
              search only reached the list, never the board. -->
         <!-- Board release pills + Mine (handoff 20) -->
         <div x-show="backlogView === 'board'" class="flex items-center gap-1.5 flex-wrap mb-2">
-            <span class="text-[11px] font-medium uppercase tracking-wide text-faint mr-1">Release</span>
+            <span class="text-[11px] font-medium text-faint mr-1">Release</span>
             <button @click="boardReleaseFilter = ''" class="px-2.5 py-1 rounded-lg text-[10px] font-medium transition-all" :class="!boardReleaseFilter ? 'bg-accent text-on-accent shadow-sm' : 'bg-callout text-faint hover:bg-callout'">All</button>
             <template x-for="r in (projectReleases || [])" :key="'br-' + r.id">
                 <button @click="boardReleaseFilter = (r.version || r.name)" class="px-2.5 py-1 rounded-lg text-[10px] font-medium transition-all font-mono" :class="boardReleaseFilter === (r.version || r.name) ? 'bg-accent text-on-accent shadow-sm' : 'bg-callout text-faint hover:bg-callout'" x-text="(r.version || r.name)"></button>
@@ -1854,7 +1874,7 @@
             <div class="flex flex-col gap-3">
                 <!-- Item track -->
                 <div class="flex items-center gap-1">
-                    <div class="text-[11px] font-medium uppercase tracking-wide text-link w-16 flex-shrink-0">Item</div>
+                    <div class="text-[11px] font-medium text-link w-16 flex-shrink-0">Item</div>
                     <div class="flex items-center gap-0.5 flex-1">
                         <template x-for="(phase, idx) in [
                             {name:'Requirements',icon:'📋',color:'bg-callout text-text border-line'},
@@ -1895,7 +1915,7 @@
 
                 <!-- Release track -->
                 <div class="flex items-center gap-1">
-                    <div class="text-[11px] font-medium uppercase tracking-wide text-tone-green w-16 flex-shrink-0">Release</div>
+                    <div class="text-[11px] font-medium text-tone-green w-16 flex-shrink-0">Release</div>
                     <div class="flex items-center gap-0.5 flex-1">
                         <template x-for="(phase, idx) in [
                             {name:'UAT',icon:'🧪',color:'bg-tone-purple-bg text-tone-purple border-line'},
@@ -2024,7 +2044,7 @@
                          move — computed from schedule.py, never a manual flag. -->
                     <div x-show="releaseDrift(rel.id)" x-cloak class="mb-3 rounded-xl border border-line bg-tone-yellow-bg px-3.5 py-2.5">
                         <div class="flex items-center gap-2 flex-wrap">
-                            <span class="text-[11px] font-medium uppercase tracking-wide text-tone-yellow">Drift</span>
+                            <span class="text-[11px] font-medium text-tone-yellow">Drift</span>
                             <span class="text-[11px] font-semibold text-tone-yellow" x-text="releaseDrift(rel.id).drift_days + 'd past target'"></span>
                             <span class="text-[10.5px] text-muted"
                                   x-text="'planned finish ' + (releaseDrift(rel.id).planned_finish || '—') + ' · target ' + (releaseDrift(rel.id).target_date || '—')"></span>
@@ -2680,7 +2700,7 @@
             <div class="space-y-4">
                 <!-- Repo -->
                 <div>
-                    <label class="block text-[11px] font-medium uppercase tracking-wide text-faint mb-1.5">GitHub Repository</label>
+                    <label class="block text-[11px] font-medium text-faint mb-1.5">GitHub Repository</label>
                     <input x-model="githubBoardConfig.repo" type="text"
                            class="input-premium w-full text-[14px] font-mono text-[13px]"
                            :placeholder="selectedProject?.github_repo || 'owner/repo'">
@@ -2689,7 +2709,7 @@
 
                 <!-- Project Board Selection -->
                 <div>
-                    <label class="block text-[11px] font-medium uppercase tracking-wide text-faint mb-1.5">GitHub Project Board</label>
+                    <label class="block text-[11px] font-medium text-faint mb-1.5">GitHub Project Board</label>
 
                     <!-- Connected board display -->
                     <template x-if="githubBoardConfig.project_node_id && githubBoardConfig.project_title">
@@ -2755,7 +2775,7 @@
 
                 <!-- Default Labels -->
                 <div>
-                    <label class="block text-[11px] font-medium uppercase tracking-wide text-faint mb-1.5">Default Labels</label>
+                    <label class="block text-[11px] font-medium text-faint mb-1.5">Default Labels</label>
                     <input x-model="githubBoardConfig.default_labels" type="text"
                            class="input-premium w-full text-[14px] font-mono text-[13px]"
                            placeholder="from-pmo, feature, enhancement">
@@ -2764,7 +2784,7 @@
 
                 <!-- Issue Title Prefix -->
                 <div>
-                    <label class="block text-[11px] font-medium uppercase tracking-wide text-faint mb-1.5">Issue Title Prefix (optional)</label>
+                    <label class="block text-[11px] font-medium text-faint mb-1.5">Issue Title Prefix (optional)</label>
                     <input x-model="githubBoardConfig.issue_title_prefix" type="text"
                            class="input-premium w-full text-[14px] font-mono text-[13px]"
                            placeholder="Code prefix"
@@ -2775,7 +2795,7 @@
                 <!-- Auto Export + Trigger Phase -->
                 <div class="grid grid-cols-2 gap-4">
                     <div>
-                        <label class="block text-[11px] font-medium uppercase tracking-wide text-faint mb-1.5">Auto-Export</label>
+                        <label class="block text-[11px] font-medium text-faint mb-1.5">Auto-Export</label>
                         <div class="flex items-center gap-3">
                             <button @click="githubBoardConfig.auto_export = !githubBoardConfig.auto_export"
                                     type="button"
@@ -2789,7 +2809,7 @@
                         <p class="text-[10px] text-faint mt-1">Automatically create GitHub issues when items reach the trigger phase.</p>
                     </div>
                     <div>
-                        <label class="block text-[11px] font-medium uppercase tracking-wide text-faint mb-1.5">Export Trigger Phase</label>
+                        <label class="block text-[11px] font-medium text-faint mb-1.5">Export Trigger Phase</label>
                         <select x-model="githubBoardConfig.export_trigger_phase"
                                 class="input-premium w-full text-[14px] bg-bg"
                                 :disabled="!githubBoardConfig.auto_export">
@@ -2941,7 +2961,7 @@
                          :class="env.type === 'production' ? 'bg-tone-green-bg border-line' : env.type === 'staging' ? 'bg-tone-yellow-bg border-line' : env.type === 'uat' ? 'bg-tone-purple-bg border-line' : 'bg-tone-blue-bg border-line'">
                         <div class="flex items-center gap-2 mb-2">
                             <span class="text-[16px]" x-text="env.type === 'production' ? '🚀' : env.type === 'staging' ? '⚠️' : env.type === 'uat' ? '🧪' : '⚙️'"></span>
-                            <span class="text-[11px] font-bold uppercase tracking-wide" x-text="env.name"></span>
+                            <span class="text-[11px] font-bold" x-text="env.name"></span>
                             <span class="text-[9px] px-1.5 py-0.5 rounded-full font-medium ml-auto"
                                   :class="env.status === 'active' ? 'bg-tone-green-bg text-tone-green' : 'bg-callout text-muted'"
                                   x-text="env.status"></span>
@@ -3090,7 +3110,7 @@
             <div class="p-6 space-y-4">
                 <template x-for="field in (selectedForm?.template?.field_schema || [])" :key="field.name">
                     <div>
-                        <label class="block text-[11px] font-medium uppercase tracking-wide text-faint mb-1.5">
+                        <label class="block text-[11px] font-medium text-faint mb-1.5">
                             <span x-text="field.label"></span>
                             <span x-show="field.required" class="text-tone-red">*</span>
                         </label>
@@ -3541,9 +3561,9 @@
         <div class="flex items-center gap-2 mb-4 flex-wrap">
             <template x-for="k in ['All', 'Risk', 'Assumption', 'Issue', 'Dependency']" :key="k">
                 <button @click="raidKindFilter = k"
-                        :class="raidKindFilter === k ? 'bg-accent text-white shadow-sm' : 'bg-bg text-muted border border-line hover:bg-callout'"
-                        class="text-[11px] font-medium px-3 py-1.5 rounded-lg transition-all"
-                        x-text="k === 'All' ? 'All (' + (projectRisks || []).length + ')' : k + ' (' + (projectRisks || []).filter(r => (r.kind || 'Risk') === k).length + ')'"></button>
+                        :class="raidKindFilter === k ? 'border-text bg-text text-bg' : 'border-line text-muted hover:bg-hover'"
+                        class="h-7 shrink-0 rounded-full border px-2.5 text-[13px] font-medium transition-colors"
+                        x-text="(k === 'All' ? 'All' : { Risk: 'Risks', Assumption: 'Assumptions', Issue: 'Issues', Dependency: 'Dependencies' }[k]) + ' ' + (k === 'All' ? (projectRisks || []).length : (projectRisks || []).filter(r => (r.kind || 'Risk') === k).length)"></button>
             </template>
             <button type="button" @click="raidHideClosed = !raidHideClosed"
                     class="text-[11px] font-medium px-3 py-1.5 rounded-lg transition-all border"
@@ -3599,7 +3619,7 @@
                 <div>
                     <div class="text-[12px] font-medium text-muted mb-1.5">Probability</div>
                     <select x-model="raidNew.probability" class="w-full input-premium text-[12px] px-3 py-2 bg-bg">
-                        <option>Rare</option><option>Unlikely</option><option>Medium</option><option>Possible</option><option>Likely</option><option>Almost Certain</option>
+                        <option>Rare</option><option>Unlikely</option><option>Possible</option><option>Likely</option><option>Almost</option>
                     </select>
                 </div>
             </div>
@@ -3645,7 +3665,16 @@
                                       :class="risk.source === 'copilot' ? 'bg-tone-purple-bg text-accent' : 'bg-callout text-muted'"
                                       x-text="risk.source || 'manual'"></span>
                             </div>
-                            <p class="text-[11px] text-faint mt-1" x-show="risk.mitigation" x-text="risk.mitigation"></p>
+                            <input x-model="risk.mitigation" x-show="(risk.kind || 'Risk') !== 'Issue'"
+                                   @change="updateRaidField(risk, 'mitigation')"
+                                   placeholder="Mitigation or resolution"
+                                   @click.stop
+                                   class="mt-1.5 w-full input-premium text-[11px] px-2.5 py-1.5 bg-bg" />
+                            <input x-model="risk.resolution" x-show="(risk.kind || 'Risk') === 'Issue'"
+                                   @change="updateRaidField(risk, 'resolution')"
+                                   placeholder="Mitigation or resolution"
+                                   @click.stop
+                                   class="mt-1.5 w-full input-premium text-[11px] px-2.5 py-1.5 bg-bg" />
                             <p class="text-[11px] text-tone-yellow mt-1" x-show="(risk.kind || 'Risk') === 'Assumption' && risk.validation_plan" x-text="'Validate: ' + risk.validation_plan"></p>
                             <p class="text-[11px] text-faint mt-1" x-show="(risk.kind || 'Risk') === 'Dependency'" x-text="(risk.external_owner || 'External') + (risk.needed_by ? ' · needed by ' + risk.needed_by : '')"></p>
                             <p class="text-[11px] text-tone-green mt-1" x-show="(risk.kind || 'Risk') === 'Issue' && risk.resolution" x-text="'Resolved: ' + risk.resolution"></p>
@@ -3676,24 +3705,15 @@
         <!-- Heatmap: severity up × probability across — risks only -->
         <div class="surface rounded-xl border border-line p-5 mb-4" x-show="raidKindFilter === 'All' || raidKindFilter === 'Risk'">
             <div class="flex items-center justify-between mb-4">
-                <div>
-                    <h3 class="text-[13px] font-semibold text-text">Risk Heatmap</h3>
-                    <p class="text-[10px] text-faint mt-0.5">Severity up, probability across. Click a cell to filter.</p>
-                </div>
-                <div class="flex items-center gap-3 text-[10px] text-faint">
-                    <span class="flex items-center gap-1"><span class="w-3 h-3 rounded bg-tone-green-bg"></span>Low</span>
-                    <span class="flex items-center gap-1"><span class="w-3 h-3 rounded bg-tone-yellow-bg"></span>Moderate</span>
-                    <span class="flex items-center gap-1"><span class="w-3 h-3 rounded bg-tone-orange-bg"></span>High</span>
-                    <span class="flex items-center gap-1"><span class="w-3 h-3 rounded bg-tone-red-bg"></span>Extreme</span>
-                </div>
+                <h3 class="text-[13px] font-semibold text-text">Heatmap <span class="font-normal text-muted" x-text="'· ' + (projectRisks || []).filter(r => r.status !== 'Closed').length + ' open'"></span></h3>
             </div>
             <div class="overflow-x-auto">
                 <table class="w-full border-separate" style="border-spacing: 4px;">
                     <thead>
                         <tr>
-                            <th class="text-[10px] font-medium text-faint uppercase tracking-wide text-left">Severity \ Probability</th>
+                            <th class="text-[10px] font-medium text-faint uppercase tracking-wide text-left"></th>
                             <template x-for="prob in riskMatrixProbability" :key="prob">
-                                <th class="text-[10px] font-medium text-muted pb-1" x-text="prob"></th>
+                                <th class="text-[10px] font-medium text-muted pb-1" :title="prob === 'Almost' ? 'Almost certain' : prob" x-text="prob"></th>
                             </template>
                         </tr>
                     </thead>
@@ -3703,18 +3723,13 @@
                                 <td class="text-[11px] font-medium text-muted pr-2 whitespace-nowrap" x-text="sev"></td>
                                 <template x-for="prob in riskMatrixProbability" :key="sev + prob">
                                     <td class="p-0">
-                                        <div class="h-12 rounded-lg border transition-all cursor-pointer hover:scale-[1.03] hover:shadow-sm flex items-center justify-center gap-1"
+                                        <button type="button" class="h-12 w-full rounded-lg border transition-all cursor-pointer hover:scale-[1.03] hover:shadow-sm flex items-center justify-center gap-1"
                                              :class="riskCellColor(sev, prob)"
+                                             :aria-label="sev + ' severity, ' + (prob === 'Almost' ? 'Almost certain' : prob) + ': ' + risksInCell(sev, prob).length"
                                              @click="risksInCell(sev, prob).length === 1 && openRisk(risksInCell(sev, prob)[0])">
-                                            <template x-for="r in risksInCell(sev, prob)" :key="r.id">
-                                                <span class="w-2.5 h-2.5 rounded-full"
-                                                      :class="r.source === 'copilot' ? 'bg-accent' : 'bg-faint'"
-                                                      :title="r.title + ' (' + r.status + ', ' + (r.source || 'manual') + ')'"
-                                                      x-show="risksInCell(sev, prob).length <= 6"></span>
-                                            </template>
-                                            <span class="text-[11px] font-bold text-text tabular-nums" x-show="risksInCell(sev, prob).length > 0"
+                                            <span class="text-[11px] font-bold tabular-nums" x-show="risksInCell(sev, prob).length > 0"
                                                   x-text="risksInCell(sev, prob).length"></span>
-                                        </div>
+                                        </button>
                                     </td>
                                 </template>
                             </tr>
@@ -3722,7 +3737,7 @@
                     </tbody>
                 </table>
             </div>
-            <p class="text-[10px] text-faint mt-3">Dots = open risks (violet = AI-drafted via the PMO Copilot). Click a cell with one risk to open it. Score = severity × probability on the 5×5 scale.</p>
+            <p class="text-[10px] text-faint mt-3">Severity up, probability across. Click a cell to filter.</p>
         </div>
 
         </div>
@@ -3909,11 +3924,11 @@
             <h3 class="text-[16px] font-bold text-text">Details</h3>
             <div class="grid grid-cols-2 gap-4 mt-4">
                 <label class="block">
-                    <span class="block text-[11px] font-medium uppercase tracking-wide text-faint mb-1.5">Name</span>
+                    <span class="block text-[11px] font-medium text-faint mb-1.5">Name</span>
                     <input type="text" x-model="setupForm.name" class="h-8 w-full rounded-md border border-line bg-bg px-2.5 text-sm text-text placeholder:text-faint hover:border-faint focus:border-accent focus:outline-none">
                 </label>
                 <label class="block">
-                    <span class="block text-[11px] font-medium uppercase tracking-wide text-faint mb-1.5">Status</span>
+                    <span class="block text-[11px] font-medium text-faint mb-1.5">Status</span>
                     <select x-model="setupForm.status" class="h-8 w-full rounded-md border border-line bg-bg px-2.5 text-sm text-text cursor-pointer pr-7 hover:border-faint focus:border-accent focus:outline-none">
                         <option value="Active">Active</option>
                         <option value="On hold">On hold</option>
@@ -3921,7 +3936,7 @@
                     </select>
                 </label>
                 <label class="block">
-                    <span class="block text-[11px] font-medium uppercase tracking-wide text-faint mb-1.5">Client</span>
+                    <span class="block text-[11px] font-medium text-faint mb-1.5">Client</span>
                     <select x-model.number="setupForm.client_id" class="h-8 w-full rounded-md border border-line bg-bg px-2.5 text-sm text-text cursor-pointer pr-7 hover:border-faint focus:border-accent focus:outline-none">
                         <template x-for="c in (clients || [])" :key="c.id">
                             <option :value="c.id" x-text="c.name" :selected="setupForm.client_id === c.id"></option>
@@ -3929,7 +3944,7 @@
                     </select>
                 </label>
                 <label class="block">
-                    <span class="block text-[11px] font-medium uppercase tracking-wide text-faint mb-1.5">Lead</span>
+                    <span class="block text-[11px] font-medium text-faint mb-1.5">Lead</span>
                     <select x-model.number="setupLead" class="h-8 w-full rounded-md border border-line bg-bg px-2.5 text-sm text-text cursor-pointer pr-7 hover:border-faint focus:border-accent focus:outline-none">
                         <option :value="null">Nobody</option>
                         <template x-for="u in (users || [])" :key="u.id">
@@ -3938,7 +3953,7 @@
                     </select>
                 </label>
                 <label class="block col-span-2">
-                    <span class="block text-[11px] font-medium uppercase tracking-wide text-faint mb-1.5">Description</span>
+                    <span class="block text-[11px] font-medium text-faint mb-1.5">Description</span>
                     <textarea x-model="setupForm.description" class="h-auto min-h-[76px] w-full rounded-md border border-line bg-bg px-2.5 py-2 text-sm leading-relaxed text-text placeholder:text-faint hover:border-faint focus:border-accent focus:outline-none"></textarea>
                 </label>
             </div>
@@ -3962,11 +3977,11 @@
             <div class="mt-4 space-y-4">
                 <p class="text-[13px] font-medium text-text">Sync this project with a repository</p>
                 <label class="block">
-                    <span class="block text-[11px] font-medium uppercase tracking-wide text-faint mb-1.5">Repository</span>
+                    <span class="block text-[11px] font-medium text-faint mb-1.5">Repository</span>
                     <input type="text" x-model="githubBoardConfig.repo" placeholder="owner/name" class="h-8 w-full rounded-md border border-line bg-bg px-2.5 text-sm text-text placeholder:text-faint hover:border-faint focus:border-accent focus:outline-none">
                 </label>
                 <div>
-                    <span class="block text-[11px] font-medium uppercase tracking-wide text-faint mb-1.5">Project board</span>
+                    <span class="block text-[11px] font-medium text-faint mb-1.5">Project board</span>
                     <div class="flex items-center gap-2">
                         <select x-model="githubBoardConfig.auto_export ? githubBoardConfig.export_trigger_phase : ''" @change="$event.target.value === '' ? (githubBoardConfig.auto_export = false) : (githubBoardConfig.auto_export = true, githubBoardConfig.export_trigger_phase = $event.target.value)" class="h-8 w-auto rounded-md border border-line bg-bg px-2.5 text-sm text-text cursor-pointer pr-7 hover:border-faint focus:border-accent focus:outline-none">
                             <option value="">Only when exported manually</option>
@@ -3978,11 +3993,11 @@
                     <p class="mt-1.5 text-[12px] text-muted">Items before this phase stay in Obelion only</p>
                 </div>
                 <label class="block">
-                    <span class="block text-[11px] font-medium uppercase tracking-wide text-faint mb-1.5">Item code prefix</span>
+                    <span class="block text-[11px] font-medium text-faint mb-1.5">Item code prefix</span>
                     <input type="text" x-model="githubBoardConfig.issue_title_prefix" class="h-8 w-full rounded-md border border-line bg-bg px-2.5 text-sm text-text placeholder:text-faint hover:border-faint focus:border-accent focus:outline-none">
                 </label>
                 <label class="block">
-                    <span class="block text-[11px] font-medium uppercase tracking-wide text-faint mb-1.5">Default labels</span>
+                    <span class="block text-[11px] font-medium text-faint mb-1.5">Default labels</span>
                     <input type="text" x-model="githubBoardConfig.default_labels" placeholder="Comma separated" class="h-8 w-full rounded-md border border-line bg-bg px-2.5 text-sm text-text placeholder:text-faint hover:border-faint focus:border-accent focus:outline-none">
                 </label>
                 <label class="flex items-center gap-2 text-[13px] text-text">
@@ -4022,11 +4037,11 @@
             </div>
             <div class="mt-4 flex items-end gap-2">
                 <label class="block flex-1">
-                    <span class="block text-[11px] font-medium uppercase tracking-wide text-faint mb-1.5">Name</span>
+                    <span class="block text-[11px] font-medium text-faint mb-1.5">Name</span>
                     <input type="text" x-model="setupEnvForm.name" class="h-8 w-full rounded-md border border-line bg-bg px-2.5 text-sm text-text placeholder:text-faint hover:border-faint focus:border-accent focus:outline-none">
                 </label>
                 <label class="block flex-1">
-                    <span class="block text-[11px] font-medium uppercase tracking-wide text-faint mb-1.5">URL</span>
+                    <span class="block text-[11px] font-medium text-faint mb-1.5">URL</span>
                     <input type="text" x-model="setupEnvForm.url" class="h-8 w-full rounded-md border border-line bg-bg px-2.5 text-sm text-text placeholder:text-faint hover:border-faint focus:border-accent focus:outline-none">
                 </label>
                 <button @click="addSetupEnvironment()" :disabled="!setupEnvForm.name.trim()" class="press inline-flex select-none items-center justify-center gap-1.5 whitespace-nowrap rounded-md font-medium disabled:cursor-not-allowed h-8 px-3 text-[13px] bg-accent text-on-accent shadow-[inset_0_-1px_0_rgba(0,0,0,0.12)] hover:bg-accent-hover disabled:bg-hover disabled:text-faint disabled:shadow-none">Add</button>

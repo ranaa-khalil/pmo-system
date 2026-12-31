@@ -234,6 +234,12 @@ def auto_seed_on_startup():
     if settings.is_production and settings.debug:
         logger.warning("⚠️  DEBUG is True in production! Set PMO_DEBUG=false in .env.")
 
+    # Seed guard: production deployments must never auto-seed demo data,
+    # even on an empty database (PMO_AUTO_SEED=false from Vault).
+    if not settings.auto_seed:
+        logger.info("Auto-seed disabled (PMO_AUTO_SEED=false) — skipping seed.")
+        return
+
     from app.models.user import User
     db = SessionLocal()
     try:

@@ -27,6 +27,11 @@ class Settings(BaseSettings):
     # startup free of uncontrolled schema writes.
     skip_startup_migration: bool = False
 
+    # Disable the auto-seed on startup (demo data on an empty database).
+    # Set PMO_AUTO_SEED=false in production deployments: production must
+    # never boot on demo/seed data, including when the database is empty.
+    auto_seed: bool = True
+
     # GitHub integration (optional — set PMO_GITHUB_TOKEN to enable sync)
     github_token: str = ""
 

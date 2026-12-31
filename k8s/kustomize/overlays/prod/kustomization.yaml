@@ -10,4 +10,4 @@ resources:
 
 images:
   - name: paulahakeem/pmo-system
-    newTag: sha-9ae930e
+    newTag: sha-fcbbe8b

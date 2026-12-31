@@ -1,0 +1,27 @@
+# ArgoCD Application — PMO System PROD
+# Applied to the existing ArgoCD on obelion-projects (ns argocd).
+#
+# ⚠ SYNC POLICY IS MANUAL ON PURPOSE: the production database must be restored
+# from the archived cloudgate-prod data (pmo-backups PVC / pmo-secrets) BEFORE
+# the workload syncs — the app auto-seeds demo data only when the database has
+# no users, and production must never boot on demo/seed/empty data.
+# Syncing this Application is gated on the operator-approved data restore.
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: pmo-system-prod
+  namespace: argocd
+  finalizers:
+    - resources-finalizer.argocd.argoproj.io
+spec:
+  project: default
+  source:
+    repoURL: https://github.com/ranaa-khalil/pmo-system.git
+    targetRevision: main
+    path: k8s/kustomize/overlays/prod
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: pmo-system-prod
+  syncPolicy:
+    syncOptions:
+      - ApplyOutOfSyncOnly=true

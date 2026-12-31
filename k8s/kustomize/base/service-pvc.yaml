@@ -1,0 +1,30 @@
+apiVersion: v1
+kind: Service
+metadata:
+  name: pmo-system
+  labels:
+    app.kubernetes.io/name: pmo-system
+    app.kubernetes.io/part-of: pmo-system
+spec:
+  type: ClusterIP
+  selector:
+    app.kubernetes.io/name: pmo-system
+  ports:
+    - name: http
+      port: 80
+      targetPort: http
+---
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: pmo-uploads
+  labels:
+    app.kubernetes.io/name: pmo-system
+    app.kubernetes.io/part-of: pmo-system
+spec:
+  accessModes:
+    - ReadWriteOnce
+  storageClassName: cloudstack-custom
+  resources:
+    requests:
+      storage: 5Gi

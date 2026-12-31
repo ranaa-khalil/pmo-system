@@ -1,0 +1,25 @@
+# ArgoCD Application — PMO System DEV
+# Applied to the existing ArgoCD on obelion-projects (ns argocd).
+# Source: this repository, Kustomize overlay; auto-sync enabled.
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: pmo-system-dev
+  namespace: argocd
+  finalizers:
+    - resources-finalizer.argocd.argoproj.io
+spec:
+  project: default
+  source:
+    repoURL: https://github.com/ranaa-khalil/pmo-system.git
+    targetRevision: main
+    path: k8s/kustomize/overlays/dev
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: pmo-system-dev
+  syncPolicy:
+    automated:
+      prune: false
+      selfHeal: true
+    syncOptions:
+      - ApplyOutOfSyncOnly=true

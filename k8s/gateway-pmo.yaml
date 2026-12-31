@@ -1,0 +1,34 @@
+# PMO System — dedicated Istio Gateway (applied once, outside the Kustomize builds)
+#
+# Uses the same ingress-gateway pods as obelion-gateway (selector match) but is a
+# SEPARATE Gateway resource so PMO hosts never conflict with other tenants'
+# host additions on the shared Gateway (multi-tenant pattern). TLS terminates
+# with the existing wildcard *.obelion.ai certificate (obelion-ai-tls).
+apiVersion: networking.istio.io/v1
+kind: Gateway
+metadata:
+  name: pmo-gateway
+  namespace: istio-ingress
+  labels:
+    app.kubernetes.io/part-of: pmo-system
+spec:
+  selector:
+    istio: ingress-gateway
+  servers:
+    - port:
+        name: https
+        number: 443
+        protocol: HTTPS
+      hosts:
+        - pmo-dev.obelion.ai
+        - pmo.obelion.ai
+      tls:
+        mode: SIMPLE
+        credentialName: obelion-ai-tls
+    - port:
+        name: http
+        number: 80
+        protocol: HTTP
+      hosts:
+        - pmo-dev.obelion.ai
+        - pmo.obelion.ai

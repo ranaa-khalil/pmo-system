@@ -1,0 +1,19 @@
+apiVersion: networking.istio.io/v1
+kind: VirtualService
+metadata:
+  name: pmo-system
+  labels:
+    app.kubernetes.io/name: pmo-system
+    app.kubernetes.io/part-of: pmo-system
+spec:
+  hosts:
+    - pmo-dev.obelion.ai
+  gateways:
+    - istio-ingress/pmo-gateway
+  http:
+    - name: pmo-system
+      route:
+        - destination:
+            host: pmo-system.pmo-system-dev.svc.cluster.local
+            port:
+              number: 80

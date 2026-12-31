@@ -1,0 +1,11 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: pmo-config
+  labels:
+    app.kubernetes.io/name: pmo-system
+    app.kubernetes.io/part-of: pmo-system
+data:
+  PMO_ENV: "production"
+  PMO_APP_URL: "https://pmo.obelion.ai"
+  PMO_DEBUG: "false"

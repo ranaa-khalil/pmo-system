@@ -32,6 +32,9 @@ metadata:
   annotations:
     argocd.argoproj.io/hook: PreSync
     argocd.argoproj.io/hook-delete-policy: BeforeHookCreation
+    # the completed Job persists after the hook phase — keep ArgoCD from
+    # flagging it as requiresPruning
+    argocd.argoproj.io/compare-options: IgnoreExtraneous
   labels:
     app.kubernetes.io/name: pmo-system
     app.kubernetes.io/part-of: pmo-system

@@ -5,3 +5,4 @@ resources:
   - serviceaccount.yaml
   - service-pvc.yaml
   - deployment.yaml
+  - migration-job.yaml

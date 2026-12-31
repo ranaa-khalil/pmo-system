@@ -1,0 +1,133 @@
+# PMO System — schema migration Job (ArgoCD PreSync hook).
+#
+# Runs the application's supported migration mechanism (`app.migrate`,
+# equivalent to app.main.run_migrations: alembic-baseline schema writer +
+# reference data) as an ArgoCD PreSync hook, so migrations always complete
+# BEFORE the new application rollout starts — a failed migration blocks it.
+#
+# Ordering with VSO (initial deployments included):
+#   PreSync wave -1: VaultConnection / VaultAuth / VaultStaticSecret are
+#     created first (hook-delete-policy: HookFailed — they persist after
+#     success); VSO reconciles the VSS and writes the `pmo-secrets` Secret.
+#   PreSync wave 0 (this Job): the wait-for-vault-secrets init container
+#     mounts `pmo-secrets` and blocks until the Vault-managed keys exist
+#     (a missing Secret keeps the pod in ContainerCreating until VSO writes
+#     it), then migrations run.
+#   Main phase: Deployment (pod startup migration is disabled via
+#     PMO_SKIP_STARTUP_MIGRATION=true from Vault — the Job is the single
+#     controlled migration path).
+#
+# Concurrency: pg advisory lock (session-level, unlocked in finally) so two
+# migration runs against the same database can never interleave. ArgoCD's
+# BeforeHookCreation policy also deletes any previous hook Job before a new
+# sync starts one. Never runs seeds or destructive resets — create-missing
+# tables + reference data only.
+#
+# Image: same name as the Deployment — the overlays' images transformer pins
+# it to the same immutable sha- tag.
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: pmo-migrate
+  annotations:
+    argocd.argoproj.io/hook: PreSync
+    argocd.argoproj.io/hook-delete-policy: BeforeHookCreation
+  labels:
+    app.kubernetes.io/name: pmo-system
+    app.kubernetes.io/part-of: pmo-system
+spec:
+  backoffLimit: 2
+  activeDeadlineSeconds: 900
+  completions: 1
+  parallelism: 1
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: pmo-system
+        app.kubernetes.io/part-of: pmo-system
+    spec:
+      restartPolicy: Never
+      initContainers:
+        - name: wait-for-vault-secrets
+          image: postgres:16-alpine
+          imagePullPolicy: IfNotPresent
+          # Blocks until VSO has synced the Vault data into pmo-secrets
+          # (the Vault-managed keys only exist after the VaultStaticSecret
+          # reconcile). A missing Secret keeps this pod in ContainerCreating.
+          command:
+            - sh
+            - -c
+            - until [ -s /vault-secrets/POSTGRES_PASSWORD ] && [ -s /vault-secrets/PMO_DATABASE_URL ]; do echo "waiting for VSO pmo-secrets sync..."; sleep 2; done; echo "pmo-secrets ready (Vault-managed)"
+          volumeMounts:
+            - name: vault-secrets
+              mountPath: /vault-secrets
+              readOnly: true
+          securityContext:
+            runAsUser: 70
+            runAsGroup: 70
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop:
+                - ALL
+          resources:
+            requests:
+              cpu: 10m
+              memory: 16Mi
+            limits:
+              cpu: 100m
+              memory: 64Mi
+      containers:
+        - name: migrate
+          image: paulahakeem/pmo-system
+          imagePullPolicy: IfNotPresent
+          # DB config exclusively from the Vault-managed Secret
+          envFrom:
+            - secretRef:
+                name: pmo-secrets
+          command:
+            - python
+            - -c
+            - |
+              import logging
+              from sqlalchemy import text
+              from app.database import engine
+              from app.migrate import run_migrations
+
+              logging.basicConfig(level=logging.INFO, format="%(levelname)s %(message)s")
+              log = logging.getLogger("pmo-migrate-job")
+              # Session-level advisory lock: concurrent migration runs against
+              # the same database block here until the holder releases it.
+              LOCK_ID = 7322442
+              with engine.connect() as conn:
+                  log.info("acquiring pg advisory lock %d", LOCK_ID)
+                  conn.execute(text("SELECT pg_advisory_lock(%d)" % LOCK_ID))
+                  conn.commit()
+                  try:
+                      run_migrations()
+                  finally:
+                      conn.execute(text("SELECT pg_advisory_unlock(%d)" % LOCK_ID))
+                      conn.commit()
+              log.info("PMO database migrations completed successfully")
+          securityContext:
+            runAsUser: 999
+            runAsGroup: 999
+            runAsNonRoot: true
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop:
+                - ALL
+          resources:
+            requests:
+              cpu: 100m
+              memory: 256Mi
+            limits:
+              cpu: "1"
+              memory: 1Gi
+      securityContext:
+        runAsNonRoot: true
+        seccompProfile:
+          type: RuntimeDefault
+      volumes:
+        - name: vault-secrets
+          secret:
+            secretName: pmo-secrets

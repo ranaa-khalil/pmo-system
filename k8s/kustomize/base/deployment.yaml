@@ -23,17 +23,11 @@ spec:
         - name: wait-for-postgres
           image: postgres:16-alpine
           imagePullPolicy: IfNotPresent
-          env:
-            - name: POSTGRES_USER
-              valueFrom:
-                secretKeyRef:
-                  name: pmo-secrets
-                  key: postgres-user
-            - name: POSTGRES_DB
-              valueFrom:
-                secretKeyRef:
-                  name: pmo-secrets
-                  key: postgres-database
+          # All environment variables (incl. POSTGRES_USER/POSTGRES_DB) come
+          # from Vault via VSO (VaultStaticSecret -> pmo-secrets).
+          envFrom:
+            - secretRef:
+                name: pmo-secrets
           command:
             - sh
             - -c
@@ -56,49 +50,12 @@ spec:
         - name: app
           image: paulahakeem/pmo-system
           imagePullPolicy: IfNotPresent
-          env:
-            - name: POSTGRES_USER
-              valueFrom:
-                secretKeyRef:
-                  name: pmo-secrets
-                  key: postgres-user
-            - name: POSTGRES_PASSWORD
-              valueFrom:
-                secretKeyRef:
-                  name: pmo-secrets
-                  key: postgres-password
-            - name: POSTGRES_DB
-              valueFrom:
-                secretKeyRef:
-                  name: pmo-secrets
-                  key: postgres-database
-            - name: PMO_DATABASE_URL
-              value: postgresql://$(POSTGRES_USER):$(POSTGRES_PASSWORD)@postgres-rw.postgres.svc.cluster.local:5432/$(POSTGRES_DB)
-            - name: PMO_SECRET_KEY
-              valueFrom:
-                secretKeyRef:
-                  name: pmo-secrets
-                  key: pmo-secret-key
-            - name: INFRA_ENCRYPTION_KEY
-              valueFrom:
-                secretKeyRef:
-                  name: pmo-secrets
-                  key: infra-encryption-key
-            - name: PMO_ENV
-              valueFrom:
-                configMapKeyRef:
-                  name: pmo-config
-                  key: PMO_ENV
-            - name: PMO_APP_URL
-              valueFrom:
-                configMapKeyRef:
-                  name: pmo-config
-                  key: PMO_APP_URL
-            - name: PMO_DEBUG
-              valueFrom:
-                configMapKeyRef:
-                  name: pmo-config
-                  key: PMO_DEBUG
+          # All application environment variables come from Vault via VSO
+          # (VaultStaticSecret -> pmo-secrets, synced every 60s). No
+          # ConfigMap-sourced env vars — Vault is the single source of truth.
+          envFrom:
+            - secretRef:
+                name: pmo-secrets
           ports:
             - name: http
               containerPort: 8000

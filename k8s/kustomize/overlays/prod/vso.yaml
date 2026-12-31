@@ -1,0 +1,80 @@
+# VSO integration for PMO System (this namespace only).
+#
+# Vault is the single source of truth for ALL application environment
+# variables. VaultStaticSecret syncs the KV v2 path into the `pmo-secrets`
+# Kubernetes Secret every 60s and rollout-restarts the app Deployment when
+# values change. Kubernetes auth is per-environment: ServiceAccount
+# `pmo-system-vault` + Vault role `pmo-system-prod` (read-only, this path
+# only) — PROD can never read DEV secrets and vice versa.
+---
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: pmo-system-vault
+  labels:
+    app.kubernetes.io/name: pmo-system
+    app.kubernetes.io/part-of: pmo-system
+  annotations:
+    argocd.argoproj.io/hook: PreSync
+    argocd.argoproj.io/hook-delete-policy: HookFailed
+    argocd.argoproj.io/sync-wave: "-1"
+---
+apiVersion: secrets.hashicorp.com/v1beta1
+kind: VaultConnection
+metadata:
+  name: pmo-vault
+  labels:
+    app.kubernetes.io/name: pmo-system
+    app.kubernetes.io/part-of: pmo-system
+  annotations:
+    argocd.argoproj.io/hook: PreSync
+    argocd.argoproj.io/hook-delete-policy: HookFailed
+    argocd.argoproj.io/sync-wave: "-1"
+spec:
+  # internal cluster endpoint — no public exposure
+  address: http://vault.vault.svc.cluster.local:8200
+---
+apiVersion: secrets.hashicorp.com/v1beta1
+kind: VaultAuth
+metadata:
+  name: pmo-vault-auth
+  labels:
+    app.kubernetes.io/name: pmo-system
+    app.kubernetes.io/part-of: pmo-system
+  annotations:
+    argocd.argoproj.io/hook: PreSync
+    argocd.argoproj.io/hook-delete-policy: HookFailed
+    argocd.argoproj.io/sync-wave: "-1"
+spec:
+  vaultConnectionRef: pmo-vault
+  method: kubernetes
+  mount: kubernetes
+  kubernetes:
+    role: pmo-system-prod
+    serviceAccount: pmo-system-vault
+    audiences:
+      - vault
+---
+apiVersion: secrets.hashicorp.com/v1beta1
+kind: VaultStaticSecret
+metadata:
+  name: pmo-secrets
+  labels:
+    app.kubernetes.io/name: pmo-system
+    app.kubernetes.io/part-of: pmo-system
+  annotations:
+    argocd.argoproj.io/hook: PreSync
+    argocd.argoproj.io/hook-delete-policy: HookFailed
+    argocd.argoproj.io/sync-wave: "-1"
+spec:
+  vaultAuthRef: pmo-vault-auth
+  type: kv-v2
+  mount: secret
+  path: pmo-system/prod
+  refreshAfter: 60s
+  destination:
+    name: pmo-secrets
+    create: true
+  rolloutRestartTargets:
+    - kind: Deployment
+      name: pmo-system

@@ -21,6 +21,12 @@ class Settings(BaseSettings):
     app_name: str = "PMO System"
     debug: bool = True
 
+    # Disable the startup schema migration (run_migrations at import time).
+    # Set PMO_SKIP_STARTUP_MIGRATION=true in deployments that run the
+    # migration through a dedicated job (k8s PreSync hook) — keeps pod
+    # startup free of uncontrolled schema writes.
+    skip_startup_migration: bool = False
+
     # GitHub integration (optional — set PMO_GITHUB_TOKEN to enable sync)
     github_token: str = ""
 

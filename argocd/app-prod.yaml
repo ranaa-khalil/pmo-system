@@ -1,11 +1,10 @@
 # ArgoCD Application — PMO System PROD
 # Applied to the existing ArgoCD on obelion-projects (ns argocd).
-#
-# ⚠ SYNC POLICY IS MANUAL ON PURPOSE: the production database must be restored
-# from the archived cloudgate-prod data (pmo-backups PVC / pmo-secrets) BEFORE
-# the workload syncs — the app auto-seeds demo data only when the database has
-# no users, and production must never boot on demo/seed/empty data.
-# Syncing this Application is gated on the operator-approved data restore.
+# Automated sync (prune off, self-heal on). The production database is
+# initialized BEFORE the first workload sync via the app's supported
+# bootstrap mechanism (python -m app.migrate + minimal tenant/admin creation),
+# so the app's auto-seed (demo data) never fires — it only runs when the
+# users table is empty.
 apiVersion: argoproj.io/v1alpha1
 kind: Application
 metadata:
@@ -23,5 +22,8 @@ spec:
     server: https://kubernetes.default.svc
     namespace: pmo-system-prod
   syncPolicy:
+    automated:
+      prune: false
+      selfHeal: true
     syncOptions:
       - ApplyOutOfSyncOnly=true

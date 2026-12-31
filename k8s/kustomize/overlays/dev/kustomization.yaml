@@ -5,7 +5,7 @@ namespace: pmo-system-dev
 
 resources:
   - ../../base
-  - configmap.yaml
+  - vso.yaml
   - virtualservice.yaml
 
 images:

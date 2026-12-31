@@ -58,9 +58,12 @@ from app.routers import (
 
 logger = logging.getLogger("app.main")
 
-# Keep startup migration for compatibility. Production deployments can run the
-# same migration explicitly first with `python -m app.migrate`.
-run_migrations()
+# Startup migration is compatibility-only and skipped when the deployment
+# runs migrations through the dedicated k8s PreSync job
+# (PMO_SKIP_STARTUP_MIGRATION=true). The job (`python -m app.migrate`,
+# equivalent to run_migrations) is the single controlled migration path.
+if not settings.skip_startup_migration:
+    run_migrations()
 
 app = FastAPI(
     title=settings.app_name,

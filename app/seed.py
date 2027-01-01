@@ -5,9 +5,11 @@ Creates: 1 OPEX tenant, super admin, tenant admin, 2 clients, 2 projects,
 
 Run with: python -m app.seed
 """
+import os
 from datetime import date
 
 import app.models  # noqa: F401 — register all models
+from app.config import settings
 from app.database import Base, SessionLocal, engine
 from app.models.backlog_item import BacklogItem
 from app.models.client import Client
@@ -45,7 +47,8 @@ RACI_ROLES = [
     ("Operations Lead", "Owns execution for operations work. Accountable for the Execute gate."),
 ]
 
-DEFAULT_PASSWORD = "Pmo@2026"
+DEFAULT_PASSWORD = os.getenv("PMO_SEED_PASSWORD") or "Pmo@2026"
+CLIENT_PASSWORD = os.getenv("PMO_SEED_CLIENT_PASSWORD") or "Client@2026"
 
 DEFAULT_PLANS = [
     {"name": "Free", "description": "Perfect for small teams getting started with project management. Includes core PMO features with basic limits.",
@@ -89,13 +92,15 @@ def seed_raci_roles_for_tenant(db, tenant_id: int) -> int:
 
 def seed():
     """Create minimal demo data if the database is empty."""
+    if settings.is_production and not (os.getenv("PMO_SEED_PASSWORD") and os.getenv("PMO_SEED_CLIENT_PASSWORD")):
+        raise RuntimeError("Set PMO_SEED_PASSWORD and PMO_SEED_CLIENT_PASSWORD before the first production start.")
     Base.metadata.create_all(bind=engine)
     db = SessionLocal()
 
     # ── Tenant ──────────────────────────────────────────────────────────
     from app.models.tenant import Tenant, TenantMembership
 
-    tenant = db.query(Tenant).first()
+    tenant = db.query(Tenant).filter(Tenant.slug == "opex").first() or db.query(Tenant).order_by(Tenant.id).first()
     if not tenant:
         tenant = Tenant(name="OPEX", slug="opex", plan="enterprise", status="active")
         db.add(tenant)
@@ -198,6 +203,7 @@ def seed():
             contact_name="Aldaana Almuqrin",
             contact_email="pmo@nitc.gov.sa",
             description="Princess Nourah University — Cloud Services",
+            industry="Government",
             account_manager_id=rana.id,
             tenant_id=tenant.id,
         )
@@ -210,12 +216,24 @@ def seed():
             name="GO Telecom",
             contact_email="partners@gotelecom.com.sa",
             description="Telecom partner for connectivity",
+            industry="Telecom",
             account_manager_id=rana.id,
             tenant_id=tenant.id,
         )
         db.add(go)
     db.commit()
     print("✅ Created client: GO Telecom")
+
+    # ── Client portal account (sample) ──────────────────────────────────
+    from app.models.portal import ClientUser
+    if not db.query(ClientUser).filter(ClientUser.email == "client@nitc.gov.sa").first():
+        db.add(ClientUser(
+            tenant_id=tenant.id, client_id=nitc.id, name="Aldaana Almuqrin",
+            email="client@nitc.gov.sa", hashed_password=hash_password(CLIENT_PASSWORD),
+        ))
+        nitc.portal_enabled = True
+        db.commit()
+        print("✅ Created client portal account: client@nitc.gov.sa")
 
     # ── Project 1: PNU Cloud ────────────────────────────────────────────
     pnu = db.query(Project).filter(Project.name == "PNU Cloud").first()
@@ -591,46 +609,46 @@ def seed():
         db.commit()
         print("✅ Created 3 user tasks")
 
-    # ── Infrastructure ──────────────────────────────────────────────────
-    from app.models.infrastructure import InfraAsset, InfraDatabase, InfraEnvironment, InfraSecret, InfraService
-    if db.query(InfraEnvironment).filter(InfraEnvironment.project_id == pnu.id).count() == 0:
-        dev_env = InfraEnvironment(project_id=pnu.id, name="Development", env_type="development",
-                                   url="https://dev.pnu-cloud.opex.com.sa", status="Active",
-                                   description="Dev environment for PNU Cloud", tenant_id=tenant.id)
-        prod_env = InfraEnvironment(project_id=pnu.id, name="Production", env_type="production",
-                                    url="https://pnu-cloud.opex.com.sa", status="Active",
-                                    description="Prod environment for PNU Cloud", tenant_id=tenant.id)
-        cg_dev = InfraEnvironment(project_id=cg.id, name="Development", env_type="development",
-                                  url="https://dev.cloudgate.opex.com.sa", status="Active",
-                                  description="Dev environment for CloudGate", tenant_id=tenant.id)
+# ── Infrastructure ──────────────────────────────────────────────────
+    from app.models.infrastructure import Asset, Environment, InfraDatabase, InfraService, Secret
+    from app.services.encryption import encrypt_value
+    if db.query(Environment).filter(Environment.tenant_id == tenant.id).count() == 0:
+        dev_env = Environment(tenant_id=tenant.id, name="Development", type="development",
+                              url="https://dev.pnu-cloud.opex.com.sa", status="active",
+                              description="Dev environment for PNU Cloud")
+        prod_env = Environment(tenant_id=tenant.id, name="Production", type="production",
+                               url="https://pnu-cloud.opex.com.sa", status="active",
+                               description="Prod environment for PNU Cloud")
+        cg_dev = Environment(tenant_id=tenant.id, name="CloudGate Development", type="development",
+                             url="https://dev.cloudgate.opex.com.sa", status="active",
+                             description="Dev environment for CloudGate")
         db.add_all([dev_env, prod_env, cg_dev])
         db.commit()
 
         db.add_all([
-            InfraSecret(project_id=pnu.id, name="DATABASE_URL", value="postgresql://user:pass@db.local:5432/pnu_cloud",
-                        environment_id=dev_env.id, description="Primary database connection", tenant_id=tenant.id),
-            InfraSecret(project_id=pnu.id, name="JWT_SECRET", value="super-secret-key",
-                        environment_id=prod_env.id, description="JWT signing key", tenant_id=tenant.id),
+            Secret(tenant_id=tenant.id, name="DATABASE_URL", category="database",
+                   environment_id=dev_env.id, encrypted_value=encrypt_value("postgresql://user:***@db.local:5432/pnu_cloud"),
+                   description="Primary database connection", status="active"),
+            Secret(tenant_id=tenant.id, name="JWT_SECRET", category="authentication",
+                   environment_id=prod_env.id, encrypted_value=encrypt_value("super-secret-key"),
+                   description="JWT signing key", status="active"),
         ])
         db.add_all([
-            InfraAsset(project_id=pnu.id, name="PNU Cloud API Server", asset_type="server",
-                       environment_id=dev_env.id, status="Running",
-                       description="Primary API server", tenant_id=tenant.id),
-            InfraAsset(project_id=pnu.id, name="PostgreSQL Database", asset_type="database",
-                       environment_id=prod_env.id, status="Running",
-                       description="Primary database", tenant_id=tenant.id),
+            Asset(tenant_id=tenant.id, project_id=pnu.id, name="PNU Cloud API Server", asset_type="server",
+                  environment_id=dev_env.id, status="active",
+                  metadata_json='{"description": "Primary API server"}'),
+            Asset(tenant_id=tenant.id, project_id=pnu.id, name="PostgreSQL Database", asset_type="database",
+                  environment_id=prod_env.id, status="active",
+                  metadata_json='{"description": "Primary database"}'),
         ])
         db.add_all([
-            InfraService(project_id=pnu.id, name="API Gateway", service_type="internal",
-                         environment_id=dev_env.id, status="Healthy",
-                         description="Kong API Gateway", tenant_id=tenant.id),
-            InfraService(project_id=pnu.id, name="Auth Service", service_type="internal",
-                         environment_id=dev_env.id, status="Healthy",
-                         description="Keycloak authentication", tenant_id=tenant.id),
+            InfraService(tenant_id=tenant.id, name="API Gateway", service_type="internal",
+                         environment_id=dev_env.id, status="active"),
+            InfraService(tenant_id=tenant.id, name="Auth Service", service_type="internal",
+                         environment_id=dev_env.id, status="active"),
         ])
-        db.add(InfraDatabase(project_id=pnu.id, name="PNU Cloud Primary DB", db_type="postgresql",
-                             environment_id=prod_env.id, port=5432, status="Running",
-                             description="Primary PostgreSQL database", tenant_id=tenant.id))
+        db.add(InfraDatabase(tenant_id=tenant.id, name="PNU Cloud Primary DB", db_type="postgresql",
+                             host="db.local", port=5432, environment_id=prod_env.id))
         db.commit()
         print("✅ Created infrastructure (3 envs, 2 secrets, 2 assets, 2 services, 1 database)")
 
@@ -676,6 +694,19 @@ def seed():
         db.commit()
         print("✅ Created 3 notifications")
 
+    # ── Engagements (proto 11: the account review shows 2 engagement cards) ─
+    from app.models.engagement import Engagement as _Engagement
+    for _eng_name in ("PNU Cloud", "CloudGate Platform"):
+        if not db.query(_Engagement).filter(
+            _Engagement.client_id == nitc.id, _Engagement.name == _eng_name, _Engagement.tenant_id == tenant.id,
+        ).first():
+            db.add(_Engagement(
+                tenant_id=tenant.id, client_id=nitc.id, name=_eng_name,
+                status="active", pmo_lead_id=rana.id,
+            ))
+            db.commit()
+            print(f"✅ Created engagement: {_eng_name} (NITC / PNU)")
+
     # ── Summary ─────────────────────────────────────────────────────────
     print("\n" + "=" * 60)
     print("PMO System — Seed Complete")
@@ -683,7 +714,7 @@ def seed():
     print(f"  Tenant:      {tenant.name} (slug: {tenant.slug})")
     print("  Super admin: admin@pmosystem.app")
     print("  Tenant admin: rana@opex.com.sa")
-    print(f"  Password:    {DEFAULT_PASSWORD} (change after first login!)")
+    print("  Password:    PMO_SEED_PASSWORD, or the README default when unset")
     print(f"  Clients:     {db.query(Client).count()}")
     print(f"  Projects:    {db.query(Project).count()}")
     print(f"  Backlog:     {db.query(BacklogItem).count()} items")

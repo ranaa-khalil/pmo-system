@@ -47,7 +47,10 @@ class TestPortalManagement:
         # The passcode must never be retrievable again
         status_resp = client.get(f"/api/clients/{c.id}/portal", headers=auth_headers)
         assert status_resp.status_code == 200
-        assert status_resp.json() == {"client_id": c.id, "portal_enabled": True}
+        st = status_resp.json()
+        assert st["client_id"] == c.id and st["portal_enabled"] is True
+        assert st["share"]["progress"] is True  # share settings are returned
+        assert "invite_sent_at" in st and "last_signed_in_at" in st
 
     def test_enable_portal_requires_contact_email(self, client, auth_headers, db, portal_world):
         from app.models.client import Client

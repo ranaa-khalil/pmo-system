@@ -27,6 +27,7 @@ class BacklogItemBase(BaseModel):
     acceptance_criteria: str | None = None
     dependencies: str | None = None
     board_order: int | None = None
+    source: str = "Internal"  # Phase 4 Revision A: Internal | Client request | Copilot
 
     @field_validator("kpi_id", "story_points", "board_order", mode="before")
     @classmethod
@@ -67,6 +68,7 @@ class BacklogItemUpdate(BaseModel):
     dependencies: str | None = None
     start_date: date | None = None  # ISO date — Gantt scheduling
     end_date: date | None = None
+    source: str | None = None  # Phase 4 Revision A: Internal | Client request | Copilot
 
     @field_validator("kpi_id", "story_points", "assigned_to", mode="before")
     @classmethod
@@ -82,6 +84,8 @@ class BacklogItemResponse(BacklogItemBase):
     project_id: int
     current_phase: str
     status: str
+    owner_name: str | None = None  # handoff 18 owner column (additive)
+    item_code: str | None = None  # handoff 18 item code, e.g. PNU-12 (additive)
     github_issue_number: int | None = None
     github_synced_at: str | None = None
     github_issue_url: str | None = None
@@ -90,6 +94,7 @@ class BacklogItemResponse(BacklogItemBase):
     github_assignees: str | None = None
     github_last_sync_at: str | None = None
     assigned_to: int | None = None
+    assigned_to_name: str | None = None
     board_order: int | None = None
     start_date: date | None = None
     end_date: date | None = None
@@ -98,6 +103,12 @@ class BacklogItemResponse(BacklogItemBase):
     depends_on: list[BacklogItemBrief] = []
     blocked_by: list[BacklogItemBrief] = []
     parent_item_id: int | None = None
+    # Requirement checks (Phase 4 Revision C, handoff 21/22): the drawer's
+    # panel reads this bundle — readiness (derived or override) + both
+    # validation blocks with who + when. requirement_state is the flat
+    # per-item state the Work list's quality filters read.
+    requirement: dict = {}
+    requirement_state: dict = {}
     model_config = {"from_attributes": True}
 
 

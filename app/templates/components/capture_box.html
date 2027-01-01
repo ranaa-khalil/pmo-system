@@ -4,48 +4,84 @@
 <!-- dedupe) → Confirm/Dismiss. Behavior: static/js/app/capture_box.js.      -->
 <!-- Context: box_id (unique per include), show_fallback (set when the form  -->
 <!-- fallback is already visible right beside this box).                     -->
-<div x-data="captureBox('{{ box_id | default('capture') }}')" class="surface rounded-xl border border-ink-200/60 p-3">
+<div x-data="captureBox('{{ box_id | default('capture') }}')" class="flex flex-col gap-2 rounded-lg border border-line p-2.5 transition-colors focus-within:border-faint">
 
-    <!-- One-line input + → (the 2-step create: sentence → amber Confirm) -->
-    <form @submit.prevent="submit()" class="flex items-center gap-2">
-        <input x-model="notes" type="text"
-               placeholder="Say it once — &quot;add bulk import for transcripts&quot;"
-               class="flex-1 min-w-0 px-3 py-2 rounded-lg border border-ink-200 text-[12.5px] bg-white outline-none focus:ring-2 focus:ring-brand-400 focus:border-brand-400 transition-all">
-        <!-- Source chips pick the destination (Work item / My Task) -->
-        <div class="flex items-center rounded-lg bg-ink-100 p-0.5 shrink-0">
-            <button type="button" @click="destination = 'work_item'"
-                    class="px-2 py-1 rounded-md text-[10.5px] font-semibold transition-all"
-                    :class="destination === 'work_item' ? 'bg-white text-ink-800 shadow-sm' : 'text-ink-400 hover:text-ink-600'">Work item</button>
-            <button type="button" @click="destination = 'my_task'"
-                    class="px-2 py-1 rounded-md text-[10.5px] font-semibold transition-all"
-                    :class="destination === 'my_task' ? 'bg-white text-ink-800 shadow-sm' : 'text-ink-400 hover:text-ink-600'">My Task</button>
+    <!-- Handoff capture form: zap icon → borderless input → Capture-as radios → -->
+    <!-- project select → Add (one row, flex-wrap)                                 -->
+    <form @submit.prevent="submit()" class="flex flex-wrap items-center gap-2">
+        <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-zap ml-1 text-faint" aria-hidden="true"><path d="M15.914 4a1.5 1.5 0 0 0-2.474-1.561l-9 9A1.5 1.5 0 0 0 5.5 14h4.002a.5.5 0 0 1 .471.666L8.086 20a1.5 1.5 0 0 0 2.475 1.56l9-9A1.5 1.5 0 0 0 18.5 10h-3.997a.5.5 0 0 1-.472-.667z"></path></svg>
+        <input x-model="notes" type="text" aria-label="Quick capture"
+               placeholder="Capture work — &quot;add bulk import for transcripts, urgent&quot;"
+               class="h-9 min-w-[200px] flex-1 bg-transparent text-sm outline-none placeholder:text-faint">
+        <!-- Capture-as radios pick the destination (Work item / My task) -->
+        <div role="radiogroup" aria-label="Capture as" class="inline-flex rounded-md bg-hover p-0.5">
+            <button type="button" role="radio" :aria-checked="String(destination === 'work_item')" @click="destination = 'work_item'"
+                    class="press flex h-7 items-center gap-1.5 rounded px-2.5 text-[13px]"
+                    :class="destination === 'work_item' ? 'bg-bg font-medium text-text shadow-card' : 'text-muted hover:text-text'">Work item</button>
+            <button type="button" role="radio" :aria-checked="String(destination === 'my_task')" @click="destination = 'my_task'"
+                    class="press flex h-7 items-center gap-1.5 rounded px-2.5 text-[13px]"
+                    :class="destination === 'my_task' ? 'bg-bg font-medium text-text shadow-card' : 'text-muted hover:text-text'">My task</button>
         </div>
-        <button type="submit" :disabled="submitting || !notes.trim()"
-                class="w-8 h-8 rounded-lg bg-gradient-to-r from-indigo-500 to-violet-500 text-white flex items-center justify-center shrink-0 hover:opacity-90 transition-all disabled:opacity-40"
-                title="Capture">→</button>
+        <!-- Project select: pre-picks the destination project (parking-lot model).
+             Preselect the first project once the list loads (proto 02-home shows
+             the select on 'PNU Cloud', not the empty placeholder). -->
+        <select x-model="parkProjectId" aria-label="Project"
+                x-effect="if (!parkProjectId && (store()?.projects || []).length) parkProjectId = String(store().projects[0].id)"
+                class="h-8 w-44 rounded-md border border-line bg-bg px-2.5 pr-7 text-[13px] text-text placeholder:text-faint transition-[border-color,box-shadow] duration-150 hover:border-faint focus:border-accent focus:shadow-[0_0_0_3px_color-mix(in_srgb,var(--accent)_14%,transparent)] focus:outline-none disabled:opacity-60 cursor-pointer">
+            <option value="">Project…</option>
+            <template x-for="p in (store()?.projects || [])" :key="p.id">
+                <option :value="p.id" x-text="p.name"></option>
+            </template>
+        </select>
+        <button type="submit" :disabled="submitting || !notes.trim()" title="Type something to capture"
+                class="press inline-flex select-none items-center justify-center gap-1.5 whitespace-nowrap rounded-md font-medium disabled:cursor-not-allowed h-8 px-3 text-[13px] bg-accent text-on-accent shadow-[inset_0_-1px_0_rgba(0,0,0,0.12)] hover:bg-accent-hover disabled:bg-hover disabled:text-faint disabled:shadow-none">Add</button>
     </form>
 
     <!-- Loading line -->
-    <div x-show="submitting" x-cloak class="mt-2 text-[11px] text-ink-400">Capturing…</div>
+    <div x-show="submitting" x-cloak class="mt-2 text-[11px] text-faint">Capturing…</div>
+
+    <!-- Quick-capture parse preview (proto 03-home-capture): parsed title,
+         type select, priority bars, destination, Enter hint. -->
+    <div x-show="notes.trim()" x-cloak x-effect="if (captureParsed) previewType = captureParsed.type"
+         class="anim-fade ml-7 flex flex-wrap items-center gap-x-2 gap-y-1 text-[13px] text-muted">
+        <span>Will add</span>
+        <span class="inline-flex items-center gap-1 font-medium text-text"><span class="inline-flex shrink-0 text-faint"><svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M11.017 2.814a1 1 0 0 1 1.966 0l1.051 5.558a2 2 0 0 0 1.594 1.594l5.558 1.051a1 1 0 0 1 0 1.966l-5.558 1.051a2 2 0 0 0-1.594 1.594l-1.051 5.558a1 1 0 0 1-1.966 0l-1.051-5.558a2 2 0 0 0-1.594-1.594l-5.558-1.051a1 1 0 0 1 0-1.966l5.558-1.051a2 2 0 0 0 1.594-1.594z"></path></svg></span> <span x-text="captureParsed ? captureParsed.title : ''"></span></span>
+        <span>as a</span>
+        <select x-model="previewType" aria-label="Type" class="h-8 rounded-md border border-line bg-bg px-2.5 py-0 text-[13px] text-text transition-[border-color,box-shadow] duration-150 hover:border-faint focus:border-accent focus:outline-none disabled:opacity-60 cursor-pointer pr-7 w-auto">
+            <option>Feature</option><option>Story</option><option>Bug</option><option>Chore</option>
+        </select>
+        <span class="inline-flex items-center gap-1.5 text-[13px] text-muted" :title="(captureParsed?.priority || 'Medium') + ' priority'" :aria-label="(captureParsed?.priority || 'Medium') + ' priority'">
+            <span aria-hidden="true" class="inline-flex h-3 items-end gap-[2px]">
+                <span class="w-[3px] rounded-[1px]" :class="(captureParsed?.priority || 'Medium') === 'Critical' || (captureParsed?.priority || 'Medium') === 'High' ? 'bg-tone-red' : (captureParsed?.priority || 'Medium') === 'Medium' ? 'bg-tone-orange' : 'bg-tone-gray'" style="height: 5.25px;"></span>
+                <span class="w-[3px] rounded-[1px]" :class="(captureParsed?.priority || 'Medium') === 'Critical' || (captureParsed?.priority || 'Medium') === 'High' ? 'bg-tone-red' : (captureParsed?.priority || 'Medium') === 'Medium' ? 'bg-tone-orange' : 'bg-tone-gray'" style="height: 7.5px;"></span>
+                <span class="w-[3px] rounded-[1px]" :class="(captureParsed?.priority || 'Medium') === 'Critical' || (captureParsed?.priority || 'Medium') === 'High' ? 'bg-tone-red' : (captureParsed?.priority || 'Medium') === 'Medium' ? 'bg-tone-orange' : 'bg-tone-gray'" style="height: 9.75px;"></span>
+                <span class="w-[3px] rounded-[1px]" :class="(captureParsed?.priority || 'Medium') === 'Critical' || (captureParsed?.priority || 'Medium') === 'High' ? 'bg-tone-red' : (captureParsed?.priority || 'Medium') === 'Medium' ? 'bg-tone-orange' : 'bg-tone-gray'" style="height: 12px;"></span>
+            </span>
+            <span :class="(captureParsed?.priority || 'Medium') === 'Critical' || (captureParsed?.priority || 'Medium') === 'High' ? 'text-tone-red' : (captureParsed?.priority || 'Medium') === 'Medium' ? 'text-tone-orange' : 'text-muted'" x-text="captureParsed?.priority || 'Medium'"></span>
+        </span>
+        <span x-show="destination === 'work_item'">to <span x-text="store() ? (projectName(parkProjectId) || 'the selected project') : 'the selected project'"></span> · Requirements</span>
+        <span x-show="destination === 'task'">to My tasks</span>
+        <span class="ml-auto text-xs text-faint">Enter ↵</span>
+    </div>
 
     <!-- Amber Confirm bar — every AI draft is a draft: per-item checkboxes + -->
     <!-- dedupe inline + Confirm/Dismiss (nothing executes before the tap) -->
-    <div x-show="result" x-cloak class="mt-2.5 rounded-lg border border-amber-200 bg-amber-50 p-2.5">
+    <div x-show="result" x-cloak class="mt-2.5 rounded-lg border border-line bg-tone-yellow-bg p-2.5">
         <div class="flex items-center gap-1.5 mb-2">
-            <span class="text-[10px] font-bold uppercase tracking-wider text-amber-700 shrink-0">Confirm capture</span>
-            <span class="text-[10.5px] text-amber-700/80 truncate" x-text="result?.message"></span>
+            <span class="text-[11px] font-medium text-tone-yellow shrink-0">Confirm capture</span>
+            <span class="text-[10.5px] text-tone-yellow truncate" x-text="result?.message"></span>
         </div>
         <div class="space-y-1.5 max-h-52 overflow-y-auto">
             <template x-for="d in (result?.items || [])" :key="d.key">
-                <label class="flex items-start gap-2 rounded-lg bg-white/70 border border-amber-100 px-2 py-1.5 cursor-pointer">
-                    <input type="checkbox" x-model="checked[d.key]" class="mt-0.5 w-3.5 h-3.5 rounded border-amber-300 text-amber-600 focus:ring-amber-400">
+                <label class="flex items-start gap-2 rounded-lg bg-[color-mix(in_srgb,var(--bg)_70%,transparent)] border border-line px-2 py-1.5 cursor-pointer">
+                    <input type="checkbox" x-model="checked[d.key]" class="mt-0.5 w-3.5 h-3.5 rounded border-line text-tone-yellow focus:ring-accent">
                     <span class="min-w-0 flex-1">
-                        <span class="block text-[12px] font-medium text-ink-800 break-words" x-text="d.title"></span>
+                        <span class="block text-[12px] font-medium text-text break-words" x-text="d.title"></span>
                         <span class="flex items-center gap-1.5 mt-0.5 flex-wrap">
-                            <span class="text-[9.5px] px-1.5 py-0.5 rounded-full bg-ink-100 text-ink-500" x-text="d.item_type"></span>
-                            <span class="text-[9.5px] px-1.5 py-0.5 rounded-full bg-brand-50 text-brand-600" x-show="d.epic" x-text="d.epic"></span>
-                            <span class="text-[9.5px] px-1.5 py-0.5 rounded-full bg-amber-100 text-amber-700 font-semibold" x-show="d.needs_structuring">needs structuring</span>
-                            <span class="text-[9.5px] font-medium text-amber-700" x-show="d.dedupe" x-text="'Already captured as #' + (d.dedupe?.item_id ?? '') + ' — merge?'"></span>
+                            <span class="text-[9.5px] px-1.5 py-0.5 rounded-full bg-callout text-muted" x-text="d.item_type"></span>
+                            <span class="text-[9.5px] px-1.5 py-0.5 rounded-full bg-tone-blue-bg text-tone-blue" x-show="d.epic" x-text="d.epic"></span>
+                            <span class="text-[9.5px] px-1.5 py-0.5 rounded-full bg-tone-yellow-bg text-tone-yellow font-semibold" x-show="d.needs_structuring">needs structuring</span>
+                            <span class="text-[9.5px] font-medium text-tone-yellow" x-show="d.dedupe" x-text="'Already captured as #' + (d.dedupe?.item_id ?? '') + ' — merge?'"></span>
                         </span>
                     </span>
                 </label>
@@ -54,7 +90,7 @@
         <!-- Parking lot: a no-project line needs a filed project before it lands -->
         <div x-show="result?.parking_lot" x-cloak class="mt-2">
             <select x-model="parkProjectId"
-                    class="w-full px-2.5 py-1.5 rounded-lg border border-amber-200 bg-white text-[11.5px] outline-none focus:ring-2 focus:ring-amber-300">
+                    class="w-full px-2.5 py-1.5 rounded-lg border border-line bg-bg text-[11.5px] outline-none focus:ring-2 focus:ring-accent">
                 <option value="">Parking lot — pick a project to file it…</option>
                 <template x-for="p in (store()?.projects || [])" :key="p.id">
                     <option :value="p.id" x-text="p.name"></option>
@@ -63,16 +99,13 @@
         </div>
         <div class="flex items-center gap-2 mt-2">
             <button @click="confirm()" :disabled="confirmDisabled()"
-                    class="px-3 py-1.5 rounded-lg bg-amber-500 text-white text-[11.5px] font-semibold hover:bg-amber-600 transition-all disabled:opacity-40">Confirm</button>
+                    class="px-3 py-1.5 rounded-lg bg-fill-orange text-white text-[11.5px] font-semibold hover:bg-fill-orange transition-all disabled:opacity-40">Confirm</button>
             <button @click="dismiss()" :disabled="confirming"
-                    class="px-3 py-1.5 rounded-lg text-[11.5px] font-medium text-ink-500 hover:bg-amber-100 transition-all">Dismiss</button>
-            <span class="text-[10px] text-ink-400 ml-auto" x-text="checkedCount() + ' selected'"></span>
+                    class="px-3 py-1.5 rounded-lg text-[11.5px] font-medium text-muted hover:bg-tone-yellow-bg transition-all">Dismiss</button>
+            <span class="text-[10px] text-faint ml-auto" x-text="checkedCount() + ' selected'"></span>
         </div>
     </div>
 
-    <!-- Manual path, always visible (interaction rule 7: AI never blocks) -->
-    {% if show_fallback != 'false' %}
-    <button @click="skipToForm()"
-            class="mt-1.5 text-[11px] font-medium text-ink-400 hover:text-brand-600 transition-colors">Skip AI — add with the form</button>
-    {% endif %}
+    <!-- Manual path (interaction rule 7: AI never blocks): the full form stays -->
+    <!-- reachable via the Work board's + New item and the drawer's + New item.  -->
 </div>

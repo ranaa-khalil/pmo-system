@@ -59,15 +59,24 @@ def _loaders_table(js: str) -> str:
 
 
 def test_the_tab_bar_is_cockpit_plus_nine_deep_admin_tabs():
-    """10 buttons: Cockpit, KPIs, Roadmap, Docs, RAID, Releases, Stakeholders,
-    Infrastructure, GitHub Board, Env & Personas."""
+    """Redesign (handoff 15): 6 GROUP buttons (Overview | Plan | Work |
+    Releases | Governance | Team & setup) + Client (what the client did in the
+    portal: requests, demo requests, UAT decisions) + sub-pills carrying the
+    fine-grained cockpit tabs (KPIs, Roadmap, RAID, Docs, Approvals,
+    Stakeholders, Infrastructure, GitHub Board, Env & Personas)."""
     src = _read(PROJECT_DETAIL)
-    row = re.search(r"<!-- Tabs -->.*?</div>\s*\n\s*<!-- Cockpit tab", src, re.S)
+    row = re.search(r"<!-- Tabs \(handoff 15\).*?\n\s*<!-- Cockpit tab", src, re.S)
     assert row, "tabs row missing"
-    buttons = re.findall(r"projectTab='([a-z-]+)'", row.group(0))
-    assert buttons == ["cockpit", "kpis", "roadmap", "backlog", "docs", "risks", "releases",
-                       "stakeholders", "infrastructure", "github", "env"], \
-        f"unexpected tab set: {buttons}"
+    groups = re.findall(r"setProjectGroup\('([a-z-]+)'\)", row.group(0))
+    assert groups == ["overview", "plan", "work", "releases", "governance", "team", "client"], \
+        f"unexpected group set: {groups}"
+    # the fine-grained tabs live in planning.js's projectGroupMembers map
+    js = _read(PLANNING_JS)
+    members = re.findall(r"tab: '([a-z-]+)'", js)
+    assert members == ["kpis", "roadmap", "risks", "decisions", "docs",
+                       "approvals", "stakeholders", "people", "setup",
+                       "infrastructure", "github", "env"], \
+        f"unexpected sub-tab set: {members}"
 
 
 def test_the_folded_tabs_have_no_panels_left():
@@ -181,7 +190,10 @@ def test_approvals_fold_into_the_one_inbox():
     inbox = _fn_body(js, "openApprovalInbox")
     assert "this.navigate('today')" in inbox, "the inbox is Today's needs-you queue"
     src = _read(PROJECT_DETAIL)
-    assert "openApprovalInbox()" in src, "the verdict bar's gates tile opens the inbox"
+    assert "openCockpitRow" in src, "the cockpit's needs-you rows 1-click into their surface"
+    js = _read(PLANNING_JS)
+    assert _fn_body(js, "openApprovalInbox"), "the ONE approvals inbox entry point survives"
+    assert "openApproval({ id: row.ref_id })" in _fn_body(js, "openCockpitRow"), "gates open the approval detail"
 
 
 def test_no_second_approvals_surface():
@@ -212,14 +224,17 @@ def test_approval_rows_open_the_detail_in_one_click():
     assert "this.navigate('projects')" not in today_row, "no legacy projects-list hack"
 
 
-def test_gates_stay_first_class_in_the_verdict_bar():
-    """The verdict bar keeps the gates queue (count + aging) — no duplicate."""
+def test_gates_stay_first_class_in_the_cockpit():
+    """The cockpit keeps the gates queue (count + aging) — no duplicate.
+    (The old Verdict bar is removed per handoff 15; the stat cards + the
+    health composite carry the gates count and gate aging.)"""
     src = _read(PROJECT_DETAIL)
     section = re.search(r"<!-- Cockpit tab.*?<!-- KPIs tab -->", src, re.S)
     assert section, "cockpit section missing"
     section = section.group(0)
     assert "projectPendingGates.length" in section, "the open-gates count stays"
     assert "projectHealth?.gate_aging" in section, "the gate-aging chip stays"
+    assert "Verdict</h3>" not in section, "the redundant Verdict bar is gone"
 
 
 def test_approval_data_still_loads():
@@ -324,7 +339,7 @@ def test_infra_subtabs_are_filter_chips():
     for label in ("Overview", "Assets", "Secrets", "Environments", "Services", "Databases"):
         assert f"label: '{label}'" in src, f"chip {label} missing"
     # the one segmented-control style (the Work view's mode chips)
-    assert "bg-gradient-to-r from-indigo-500 to-violet-500 text-white shadow-sm" in src
+    assert "bg-accent text-white shadow-sm" in src
     # the old tab-active sub-tab bar is gone
     assert "infraSubTab='overview' ? 'tab-active" not in src
     # the panels keep their state machine
@@ -360,11 +375,12 @@ def test_kickoff_intake_is_unreachable_from_the_project_page():
 
 
 def test_the_integrated_capture_paths_still_stand():
-    """The capture box keeps its house includes (Work header, Today, the item
-    drawer, the FAB) — untouched files, verified from the project page's side."""
+    """The capture box keeps its house includes (Today, the item drawer, the
+    FAB) — untouched files, verified from the project page's side. The work
+    board no longer hosts it (handoff 05: no capture row)."""
+    assert "components/capture_box.html" not in _read(REPO / "app/templates/pmo/views/work.html")
     for rel, needle in (
-        ("app/templates/pmo/views/work.html", "components/capture_box.html"),
-        ("app/templates/pmo/views/today.html", "components/capture_box.html"),
+        ("app/templates/pmo/views/home.html", "components/capture_box.html"),
         ("app/templates/pmo/modals/fab.html", "components/capture_box.html"),
         ("app/templates/components/item_drawer.html", "components/capture_box.html"),
     ):

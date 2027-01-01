@@ -25,6 +25,7 @@ from app.models.tenant import Tenant
 from app.models.user import User
 from app.schemas.guest_link import GuestDecisionCreate, GuestLinkCreate
 from app.services.auth import hash_password, verify_password
+from app.services.client_gate import CLIENT_STEP_ROLE, require_client_acceptance
 from app.services.notifications import (
     log_activity,
     notify_approval_created,
@@ -79,6 +80,8 @@ def create_guest_link(
         ).first()
         if not step:
             raise HTTPException(status_code=404, detail="Approval step not found")
+        if step.role_name == CLIENT_STEP_ROLE:
+            raise HTTPException(status_code=403, detail="The client decides this step in the client portal.")
     if not 1 <= body.expires_in_days <= 90:
         raise HTTPException(status_code=400, detail="expires_in_days must be between 1 and 90")
 
@@ -175,6 +178,7 @@ def view_guest_approval(token: str, db: Session = Depends(get_db)):
         lowest_pending = next((s for s in steps if s.status == "Pending"), None)
         can_decide = (
             request.status == "Pending"
+            and bound_step.role_name != CLIENT_STEP_ROLE
             and bound_step.status == "Pending"
             and lowest_pending is not None
             and lowest_pending.id == bound_step.id
@@ -231,6 +235,8 @@ def guest_decide(token: str, body: GuestDecisionCreate, db: Session = Depends(ge
         ).first()
         if not step:
             raise HTTPException(status_code=404, detail="Bound step not found")
+        if step.role_name == CLIENT_STEP_ROLE:
+            raise HTTPException(status_code=403, detail="The client decides this step in the client portal.")
         if step.status != "Pending":
             raise HTTPException(status_code=400, detail=f"Step is already '{step.status}'")
         # Sorted-pending drive: a step is decidable when it is the LOWEST-ORDER
@@ -247,6 +253,13 @@ def guest_decide(token: str, body: GuestDecisionCreate, db: Session = Depends(ge
                 status_code=400,
                 detail=f"This step is not the current step (current: step {pending[0].step_order})",
             )
+
+    # A guest's last approval moves the release too.
+    if (step and body.decision == "Approved" and len(pending) == 1 and request.request_type == "release"
+            and request.release_id and request.target_phase):
+        moving = tenant_scoped(db, Release, link.tenant_id).filter(Release.id == request.release_id).first()
+        if moving:
+            require_client_acceptance(db, moving, request.target_phase)
 
     # Verbatim audit row for every guest decision
     db.add(ApprovalGuestDecision(

@@ -10,7 +10,8 @@ artifact_chain entry (entity_type="decision") so the trail is tamper-evident.
 KPI hook (plan v1 R3): decision latency is measured from these rows —
 made_at vs the linked approval request's timeline; no second place to look.
 """
-from sqlalchemy import Column, ForeignKey, Index, Integer, String, Text
+from sqlalchemy import Column, ForeignKey, Index, Integer, String, Table, Text
+from sqlalchemy.orm import relationship
 from sqlalchemy.sql import func
 
 from app.database import Base
@@ -20,6 +21,16 @@ SOURCES = ["manual", "gate", "ai"]
 
 # Lifecycle: active until something supersedes it
 STATUSES = ["active", "superseded"]
+
+
+# Association table: which backlog items a decision affects (handoff 26
+# "Items it affects" — multi-pick; the single item_id stays for compat)
+decision_items = Table(
+    "decision_items",
+    Base.metadata,
+    Column("decision_id", Integer, ForeignKey("decision_records.id", ondelete="CASCADE"), primary_key=True),
+    Column("item_id", Integer, ForeignKey("backlog_items.id", ondelete="CASCADE"), primary_key=True),
+)
 
 
 class DecisionRecord(Base):
@@ -48,6 +59,18 @@ class DecisionRecord(Base):
         Integer, ForeignKey("decision_records.id", ondelete="SET NULL"), nullable=True
     )
     status = Column(String(20), nullable=False, default="active")  # active | superseded
+    release_id = Column(Integer, ForeignKey("releases.id", ondelete="SET NULL"), nullable=True)
+
+    # Release the decision lands in (handoff 26 Release select)
+    release = relationship("Release", foreign_keys=[release_id], lazy="selectin", viewonly=True)
+
+    # Affected items (handoff 26 "Items it affects" multi-pick)
+    affected_items = relationship(
+        "BacklogItem",
+        secondary=decision_items,
+        lazy="selectin",
+        viewonly=True,
+    )
 
     # Rethink v2 Phase A: decisions-by-project + newest-first (the composite the
     # migration a7c2e9f41d05 creates for existing databases).

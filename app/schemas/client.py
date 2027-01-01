@@ -9,6 +9,7 @@ class ClientBase(BaseModel):
     contact_name: str | None = None
     contact_email: EmailStr | None = None
     description: str | None = None
+    industry: str | None = None
 
 
 class ClientCreate(ClientBase):
@@ -20,11 +21,13 @@ class ClientUpdate(BaseModel):
     contact_name: str | None = None
     contact_email: EmailStr | None = None
     description: str | None = None
+    industry: str | None = None
 
 
 class ClientResponse(ClientBase):
     id: int
     account_manager_id: int | None = None
     created_at: datetime
+    portal_enabled: bool = False
 
     model_config = {"from_attributes": True}

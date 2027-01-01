@@ -32,6 +32,11 @@ class SecurityHeadersMiddleware(BaseHTTPMiddleware):
         # x-show elements visible, all actions dead — the "popups on load"
         # incident). Scripts stay fully nonced; the eval surface is our own
         # self-hosted, nonced Alpine + app code only.
+        # The design-built pages (app/web_frontend.py) set their own policy
+        # with exact hashes of their inline scripts.
+        if "Content-Security-Policy" in response.headers:
+            response.headers["Permissions-Policy"] = "geolocation=(), microphone=(), camera=()"
+            return response
         response.headers["Content-Security-Policy"] = (
             "default-src 'self'; "
             "script-src 'self' 'nonce-{nonce}' 'unsafe-eval'; "

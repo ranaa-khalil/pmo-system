@@ -13,8 +13,8 @@
 ### 1. Clone the repository
 
 ```bash
-git clone https://github.com/ranaa-khalil/pmo-system.git
-cd pmo-system
+git clone https://github.com/ranaa-khalil/PMO-New.git
+cd PMO-New
 ```
 
 ### 2. Configure environment
@@ -101,11 +101,11 @@ Open `https://pmo-system.obelion.ai` in your browser.
 
 **Super Admin (manages all tenants):**
 - Email: `admin@pmosystem.app`
-- Password: `Pmo@2026`
+- Password: the `PMO_SEED_PASSWORD` value (local default: `Pmo@2026`)
 
 **Tenant Admin (OPEX tenant):**
 - Email: `rana@opex.com.sa`
-- Password: `Pmo@2026`
+- Password: the `PMO_SEED_PASSWORD` value (local default: `Pmo@2026`)
 
 ⚠️ **Change both passwords immediately after first login.**
 

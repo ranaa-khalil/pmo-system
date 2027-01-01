@@ -57,6 +57,23 @@ def _migration():
     return mod
 
 
+# Later revisions that add tenant tables carry their own TENANT_TABLES list and
+# enable the same policy; together they must cover every tenant table.
+LATER_RLS_FILES = [
+    REPO_ROOT / "alembic" / "versions" / "b4e8c2d6f1a3_client_portal_accounts.py",
+]
+
+
+def _later_tables() -> set:
+    out = set()
+    for path in LATER_RLS_FILES:
+        spec = importlib.util.spec_from_file_location(path.stem, path)
+        mod = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(mod)
+        out |= set(mod.TENANT_TABLES)
+    return out
+
+
 def _model_tenant_tables() -> set:
     """Base.metadata tables carrying a tenant_id column (the migration input)."""
     return {
@@ -72,8 +89,9 @@ class TestRlsPolicyEnumeration:
     def test_policy_count_equals_tenant_scoped_table_count(self):
         mod = _migration()
         model_tables = _model_tenant_tables()
-        assert set(mod.TENANT_TABLES) == model_tables - {EXCLUDED_TABLE}
-        assert len(mod.TENANT_TABLES) == len(model_tables) - 1
+        covered = set(mod.TENANT_TABLES) | _later_tables()
+        assert covered == model_tables - {EXCLUDED_TABLE}
+        assert not set(mod.TENANT_TABLES) & _later_tables()
 
     def test_every_listed_table_carries_tenant_id(self):
         mod = _migration()

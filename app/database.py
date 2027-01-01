@@ -11,13 +11,13 @@ Base = declarative_base()
 # pool_pre_ping recycles connections dropped by DB restarts/failovers
 # (prevents transient 500s); pool_size + max_overflow sized for a
 # multi-worker deployment.
+_is_sqlite = settings.database_url.startswith("sqlite")
 engine = create_engine(
     settings.database_url,
-    connect_args={"check_same_thread": False} if settings.database_url.startswith("sqlite") else {},
+    connect_args={"check_same_thread": False} if _is_sqlite else {},
     pool_pre_ping=True,
-    pool_size=10,
-    max_overflow=20,
-    pool_recycle=1800,
+    # Pool sizing applies to Postgres only; SQLite (CI) rejects these arguments.
+    **({} if _is_sqlite else {"pool_size": 10, "max_overflow": 20, "pool_recycle": 1800}),
 )
 
 # Session factory

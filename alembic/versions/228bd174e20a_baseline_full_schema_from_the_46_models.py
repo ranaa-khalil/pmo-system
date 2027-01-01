@@ -202,7 +202,7 @@ def upgrade() -> None:
     sa.Column('description', sa.Text(), nullable=True),
     sa.Column('account_manager_id', sa.Integer(), nullable=True),
     sa.Column('portal_passcode_hash', sa.String(length=255), nullable=True),
-    sa.Column('portal_enabled', sa.Boolean(), server_default=sa.text('0'), nullable=False),
+    sa.Column('portal_enabled', sa.Boolean(), server_default=sa.false(), nullable=False),
     sa.Column('created_at', sa.DateTime(timezone=True), server_default=sa.text('(CURRENT_TIMESTAMP)'), nullable=False),
     sa.Column('updated_at', sa.DateTime(timezone=True), nullable=True),
     sa.ForeignKeyConstraint(['account_manager_id'], ['users.id'], ondelete='SET NULL'),

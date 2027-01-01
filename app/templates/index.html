@@ -7,6 +7,12 @@
     <meta http-equiv="Pragma" content="no-cache">
     <meta http-equiv="Expires" content="0">
     <title>PMO System — Obelion</title>
+    <!-- Theme before first paint (no flash): .dark class from localStorage
+         'obelion-pmo:theme' (light | dark | system). tokens.css swaps every
+         colour under .dark; the Alpine store (core.js) owns switches after. -->
+    <script nonce="{{ csp_nonce }}">
+    (function(){try{var p=localStorage.getItem('obelion-pmo:theme')||'system';var d=p==='dark'||(p==='system'&&window.matchMedia('(prefers-color-scheme: dark)').matches);document.documentElement.classList.toggle('dark',d);}catch(e){}})();
+    </script>
     <!-- Compiled Tailwind (ADR-07 — the Play CDN JIT is gone; artifact built by
          npm run build:css from tailwind.src.css + tokens.css, ?v= cache-busted,
          same head position the JIT's injected style occupied) -->
@@ -15,10 +21,8 @@
          20261122 through every rebuild) serves old styles to new markup:
          the drawer rendered w-full uncapped (read as full-screen) and new
          board classes were missing. Pinned by test_css_version_parity. -->
-    <link rel="stylesheet" href="/static/css/tailwind.compiled.css?v=20261129b">
-    <link rel="preconnect" href="https://fonts.googleapis.com">
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;450;500;600;700;800;900&display=swap" rel="stylesheet">
+    <link rel="preload" href="/static/fonts/InterVariable.woff2" as="font" type="font/woff2" crossorigin>
+    <link rel="stylesheet" href="/static/css/tailwind.compiled.css?v=20270101l">
     <script nonce="{{ csp_nonce }}" src="/static/chart.umd.min.js"></script>
     <script nonce="{{ csp_nonce }}" src="/static/marked.min.js"></script>
     <!-- App CSS — modular (theme → components → views, original cascade order) -->
@@ -38,7 +42,7 @@
          cached copy (no Cache-Control on /static), breaking load-order fixes. -->
     <script nonce="{{ csp_nonce }}" src="/static/js/app/pmo-app.js?v={{ csp_nonce }}" type="module"></script>
 </head>
-<body class="h-full bg-ink-50 font-sans text-ink-700"
+<body class="h-full bg-bg font-sans text-text"
       @quick-add-task.window="quickAddTask($event.detail.title)"
       @open-full-task-modal.window="openTaskModal()">
 
@@ -49,25 +53,37 @@
 {% include 'pmo/auth/login.html' %}
 {% include 'pmo/auth/forgot_password.html' %}
 <!-- ==================== APP SHELL ==================== -->
-<div x-show="isLoggedIn" x-cloak class="fixed inset-0 flex">
+<!-- Handoff scroll model: the PAGE scrolls (min-h-dvh flex row, sticky sidebar) -->
+<div x-show="isLoggedIn" x-cloak class="flex min-h-dvh">
+    <!-- Handoff 02-04: skip-to-content a11y link (first focusable element) -->
+    <a href="#main-content" class="sr-only focus:not-sr-only focus:absolute focus:z-[60] focus:m-2 focus:rounded focus:bg-accent focus:px-3 focus:py-1.5 focus:text-[13px] focus:text-on-accent">Skip to content</a>
     {% include 'pmo/shell/sidebar.html' %}
 
     <!-- ==================== MAIN CONTENT ==================== -->
-    <div class="flex-1 flex flex-col overflow-hidden mesh-bg">
+    <div class="flex-1 flex flex-col min-w-0">
         {% include 'pmo/shell/topbar.html' %}
+        <!-- Platform announcement (set by the Super admin in Platform settings) -->
+        <div x-show="platformAnnouncement && !announcementHidden && !isSuperAdmin" x-cloak class="flex items-center gap-3 px-5 py-2 text-[13px] sm:px-10"
+             :class="({ blue: 'bg-tone-blue-bg text-tone-blue', orange: 'bg-tone-orange-bg text-tone-orange', red: 'bg-tone-red-bg text-tone-red' })[platformAnnouncement?.tone || 'blue']" role="status">
+            <span class="flex-1" x-text="platformAnnouncement?.text"></span>
+            <button type="button" @click="hideAnnouncement()" aria-label="Close announcement" class="rounded px-1.5 opacity-70 hover:opacity-100">✕</button>
+        </div>
 
         <!-- Page content -->
-        <main class="flex-1 overflow-y-auto px-10 py-8">
+        <main id="main-content" :class="['today','dashboard','decisions','client-detail','settings','profile'].includes(route) ? 'max-w-[1040px]' : (route === 'work' ? 'max-w-none' : 'max-w-[1200px]')" class="mx-auto flex w-full flex-col gap-8 px-5 pb-24 pt-6 sm:px-10 sm:pt-8">
 
-{% include 'pmo/views/today.html' %}
+{% include 'pmo/views/home.html' %}
 
 {% include 'pmo/views/work.html' %}
 
-{% include 'pmo/views/dashboard.html' %}
 
 {% include 'pmo/views/clients.html' %}
 
 {% include 'pmo/views/client_detail.html' %}
+
+{% include 'pmo/views/team.html' %}
+
+{% include 'pmo/views/profile.html' %}
 
 {% include 'pmo/views/projects.html' %}
 
@@ -76,6 +92,8 @@
 {% include 'pmo/views/tasks.html' %}
 
 {% include 'pmo/views/decisions.html' %}
+
+{% include 'pmo/views/reports.html' %}
 
 {% include 'pmo/views/settings.html' %}
 
@@ -88,6 +106,11 @@
 {% include 'pmo/views/admin_tenants.html' %}
 
 {% include 'pmo/views/admin_plans.html' %}
+{% include 'pmo/views/admin_users.html' %}
+{% include 'pmo/views/admin_roles.html' %}
+{% include 'pmo/views/admin_settings.html' %}
+{% include 'pmo/views/admin_reporting.html' %}
+{% include 'pmo/views/admin_audit.html' %}
 
 {% include 'pmo/views/admin_tenant_detail.html' %}
 
@@ -108,7 +131,7 @@
      route-scoped views — they render from every route (dashboard rows too). -->
 {% include 'components/approval_modals.html' %}
 
-{% include 'pmo/modals/fab.html' %}
+<!-- Quick-Add FAB retired (screen 05 has no floating chrome; capture lives on Home) -->
 
 {% include 'pmo/modals/task.html' %}
 
@@ -119,6 +142,7 @@
 {% include 'pmo/modals/client.html' %}
 
 {% include 'pmo/modals/project.html' %}
+{% include 'pmo/modals/user_account.html' %}
 
 {% include 'pmo/modals/toast.html' %}
 

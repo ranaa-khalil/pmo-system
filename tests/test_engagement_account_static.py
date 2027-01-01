@@ -86,9 +86,9 @@ def test_engagement_status_chip_map_is_the_lifecycle():
     chip = re.search(r"engagementStatusChipClass\(status\) \{.*?\n\},", js, re.S)
     assert chip, "engagementStatusChipClass missing from engagements.js"
     body = chip.group(0)
-    assert "active: 'bg-emerald-50" in body
-    assert "paused: 'bg-amber-50" in body
-    assert "closed: 'bg-ink-100" in body
+    assert "active: 'bg-tone-green-bg" in body
+    assert "paused: 'bg-tone-yellow-bg" in body
+    assert "closed: 'bg-callout" in body
 
 
 def test_contract_value_renders_verbatim():
@@ -108,16 +108,17 @@ def test_rollup_chips_open_the_project():
     assert 'x-text="proj.name"' in src
 
 
-def test_health_chips_render_why_strings_non_empty_and_amber_for_warnings():
-    """Why chips render all four sub-scores, non-empty only; warnings go amber."""
+def test_health_chips_render_stat_chips_from_the_health_payload():
+    """Proto 11: stat chips render Health / Oldest gate / overdue / gates from
+    the health payload, non-empty only (hidden when zero)."""
     src = _read(CLIENT_HTML)
-    for key in ("schedule", "approvals", "tasks", "kpis"):
-        assert f"engagementHealth[proj.id].why?.{key} || []).filter(c => c)" in src, \
-            f"the {key} why chips must render non-empty strings only"
-    # amber for warnings — the B2 conditions (pending gates / overdue / below target)
-    assert "engagementHealth[proj.id].pending_approvals > 0 ? 'bg-amber-50" in src
-    assert "engagementHealth[proj.id].overdue_tasks > 0 ? 'bg-amber-50" in src
-    assert "engagementHealth[proj.id].kpis_below_target > 0 ? 'bg-amber-50" in src
+    for key in ("health_score", "gate_aging", "overdue_tasks", "pending_approvals"):
+        assert f"engagementHealth[proj.id].{key}" in src, \
+            f"the {key} stat chip must render from the health payload"
+    # stat chips hide when zero (non-empty only)
+    assert "engagementHealth[proj.id].gate_aging > 0" in src
+    assert "engagementHealth[proj.id].overdue_tasks > 0" in src
+    assert "engagementHealth[proj.id].pending_approvals > 0" in src
     # gate aging renders next to the approval chips
     assert "engagementHealth[proj.id].gate_aging > 0" in src
 
@@ -140,15 +141,21 @@ def test_no_engagement_create_or_edit_ui():
 
 
 def test_existing_client_fields_and_editing_survive():
-    """Additive only: the client info card, edit entry and projects grid stay."""
+    """Additive only: the Details form (handoff 11) carries the client
+    fields; the engagements rollup (the browsing path) stays. The back
+    button is replaced by the topbar breadcrumb; editing is inline via
+    Save changes (PUT /clients/{id} + the account-manager endpoint)."""
     src = _read(CLIENT_HTML)
-    assert '@click="backToClients()"' in src
     assert 'x-text="selectedClient?.name"' in src
-    assert "@click=\"openClientModal(selectedClient)\"" in src
-    assert "x-text=\"selectedClient?.contact_name || '—'\"" in src
-    assert "x-text=\"selectedClient?.contact_email || '—'\"" in src
-    assert '@click="openProjectModal({ client_id: selectedClient?.id })"' in src
-    assert "@click=\"openProject(p)\"" in src
+    assert 'x-model="clientDetailsForm.contact_name"' in src
+    assert 'x-model="clientDetailsForm.contact_email"' in src
+    assert 'x-model="clientDetailsForm.account_manager_id"' in src
+    assert '@click="saveClientDetails()"' in src
+    assert '@click="openNewProjectWizard({ clientId: selectedClient?.id })"' in src
+    assert "@click=\"backToClients()\"" not in src, "the breadcrumb replaces the back button"
+    # Projects browsing lives in the engagements rollup now (screen 11) —
+    # the old duplicate Related-Projects grid is consolidated into it.
+    assert '@click="openProjectById(proj.id)"' in src
 
 
 def test_lazy_fetch_is_never_part_of_a_burst():

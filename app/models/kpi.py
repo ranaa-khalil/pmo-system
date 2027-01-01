@@ -19,6 +19,10 @@ class KPI(Base):
     unit = Column(String(50), nullable=True)
     category = Column(String(100), nullable=True)
     vision_objective = Column(String(500), nullable=True)
+    # Phase 4 Revision A: higher-is-better ('higher') or lower-is-better
+    # ('lower' — downtime, cost, response time). The Strategy bullet bars
+    # read it to decide which side of target is progress.
+    direction = Column(String(10), nullable=False, default="higher", server_default="higher")
     created_at = Column(String, server_default=func.now(), nullable=False)
 
     def __repr__(self):

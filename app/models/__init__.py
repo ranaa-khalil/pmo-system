@@ -2,6 +2,7 @@
 from app.models.activity_log import ActivityLog
 from app.models.ai_interaction import AiInteraction
 from app.models.api_key import ApiKey
+from app.models.app_doc import AppDoc
 from app.models.approval import ApprovalChecklistItem, ApprovalRequest, ApprovalStep
 from app.models.artifact_chain import ArtifactChain
 from app.models.automation_rule import AutomationRule
@@ -9,6 +10,7 @@ from app.models.backlog_item import BacklogItem
 from app.models.beat_run import BeatRun
 from app.models.client import Client
 from app.models.comment import Comment
+from app.models.custom_role import CustomRole
 from app.models.decision_record import DecisionRecord
 from app.models.engagement import Engagement
 from app.models.form_template import FormInstance, FormTemplate
@@ -33,6 +35,8 @@ from app.models.notification import Notification, NotificationPreference
 from app.models.password_reset_token import PasswordResetToken
 from app.models.permission import Permission
 from app.models.plan import Plan
+from app.models.platform import PlatformAudit, PlatformKV
+from app.models.portal import ClientUser, DemoRequest, PortalMessage, PortalReleaseDecision
 from app.models.project import Project
 from app.models.project_test_account import ProjectTestAccount
 from app.models.project_view import ProjectView
@@ -96,4 +100,6 @@ __all__ = [
     "Environment", "Secret", "SecretVersion", "SecretAccessLog",
     "Asset", "InfraService", "InfraDatabase",
     "PasswordResetToken",
+    "ClientUser", "PortalMessage", "PortalReleaseDecision", "DemoRequest", "CustomRole",
+    "PlatformKV", "PlatformAudit", "AppDoc",
 ]

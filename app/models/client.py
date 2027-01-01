@@ -17,6 +17,8 @@ class Client(Base):
     contact_name = Column(String(255), nullable=True)
     contact_email = Column(String(255), nullable=True)
     description = Column(Text, nullable=True)
+    # Industry label (proto 11: the client subtitle prefixes it — "Government · 2 engagements").
+    industry = Column(String(120), nullable=True)
     account_manager_id = Column(Integer, ForeignKey("users.id", ondelete="SET NULL"), nullable=True)
     # Client portal: hashed passcode; NULL/empty = portal disabled for this client.
     # Portal logins authenticate by contact_email + passcode.
@@ -25,6 +27,10 @@ class Client(Base):
     # app/migrate.py and production use) — fresh create_all/alembic deploys
     # must not diverge from the live schema.
     portal_enabled = Column(Boolean, nullable=False, server_default=text("false"))
+    # What the client sees on the portal (JSON string of booleans); NULL = all visible.
+    portal_share = Column(String(), nullable=True)
+    portal_invite_sent_at = Column(DateTime(timezone=True), nullable=True)
+    portal_last_signed_in_at = Column(DateTime(timezone=True), nullable=True)
     created_at = Column(DateTime(timezone=True), server_default=func.now(), nullable=False)
     updated_at = Column(DateTime(timezone=True), onupdate=func.now())
 

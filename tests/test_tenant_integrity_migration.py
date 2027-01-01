@@ -35,7 +35,7 @@ from app.models.tenant import Tenant
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
 ALEMBIC_INI = REPO_ROOT / "alembic.ini"
-REVISION = "f7a3e9c1d5b8"  # tenant-RLS isolation revision (chains from c1d5e9f3a7b2)
+REVISION = "k7a9c1e3f5b8"  # Revision J (app_docs: the design frontend's saved data) — the chain now heads here
 PREVIOUS_HEAD = "a7c2e9f41d05"
 
 

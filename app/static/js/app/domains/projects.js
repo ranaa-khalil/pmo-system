@@ -5,7 +5,7 @@
 export const projects = {
 // ===== Tenant branding =====
 tenantBranding: window.__TENANT_BRANDING || null,
-settingsTab: 'personal',
+settingsTab: 'workspace',
 tenantBrandingForm: { app_name: '', primary_color: '#7c3aed', logo_url: '', hide_powered_by: false },
 tenantLimitsForm: { max_users: 999999, max_projects: 999999, max_clients: 999999 },
 usageCurrent: { users: 0, projects: 0 },
@@ -47,7 +47,7 @@ releaseStatuses: ['Planning', 'In Progress', 'Testing', 'UAT', 'Pre-Release', 'R
 // 422s on anything else) — no meta/lookup endpoint exists, so the dropdowns
 // render these; update both sides together. Completed/Cancelled are terminal.
 projectStatuses: ['Active', 'On Hold', 'Completed', 'Cancelled'],
-projectHealths: ['On track', 'At risk', 'Off track'],
+projectHealths: ['On track', 'At risk', 'Breached'],
 
 
 // ===== User management state =====
@@ -152,11 +152,11 @@ async deleteStakeholder(id) {
 
 raciColor(type) {
     return {
-        'R': 'bg-blue-100 text-blue-700',
-        'A': 'bg-emerald-100 text-emerald-700',
-        'C': 'bg-amber-100 text-amber-700',
-        'I': 'bg-ink-100 text-ink-500',
-    }[type] || 'bg-ink-100 text-ink-500';
+        'R': 'bg-tone-blue-bg text-tone-blue',
+        'A': 'bg-tone-green-bg text-tone-green',
+        'C': 'bg-tone-yellow-bg text-tone-yellow',
+        'I': 'bg-callout text-muted',
+    }[type] || 'bg-callout text-muted';
 },
 
 
@@ -227,9 +227,138 @@ async loadCoverage() {
 
 // ===== User Management =====
 async loadUsers() {
+    this.usersLoading = true;
     try {
         this.users = await this.api('GET', '/users');
     } catch { this.users = []; }
+    this.usersLoading = false;
 },
+
+// ===== People & roles (handoff 28) =====
+gateRoles: [],
+gateRolesLoading: false,
+gateRolePicker: null,           // role_name whose member picker is open
+
+async loadGateRoles() {
+    if (!this.selectedProject) return;
+    this.gateRolesLoading = true;
+    try {
+        this.gateRoles = await this.api('GET', `/projects/${this.selectedProject.id}/gate-roles`);
+    } catch { this.gateRoles = []; }
+    this.gateRolesLoading = false;
+},
+
+// The role's assigned holder (a user id) — the role cards show Unassigned
+// when none.
+gateRoleHolder(roleName) {
+    const r = (this.gateRoles || []).find(x => x.role_name === roleName);
+    return r ? r.user_id : null;
+},
+
+// 'N of 5 assigned' chip (handoff 28).
+get gateAssignedCount() {
+    return (this.gateRoles || []).filter(x => x.user_id).length;
+},
+
+// Assign a user to a gate role: POST /projects/{id}/assignments, then
+// refresh the roles + assignments.
+async assignGateUser(roleName, userId) {
+    if (!this.selectedProject || !userId) return;
+    const role = (this.gateRoles || []).find(x => x.role_name === roleName);
+    if (!role) return;
+    try {
+        // Replace any existing holder for this role (one holder per gate)
+        const existing = (this.projectAssignments || []).find(a => a.role_name === roleName);
+        if (existing) await this.api('DELETE', `/assignments/${existing.id}`);
+        await this.api('POST', `/projects/${this.selectedProject.id}/assignments`, {
+            user_id: Number(userId),
+            role_id: role.role_id,
+            project_id: this.selectedProject.id,
+        });
+        this.gateRolePicker = null;
+        await Promise.all([this.loadGateRoles(), this.loadStakeholders()]);
+        this.showToast(roleName + ' assigned', 'success');
+    } catch (e) { this.showToast(e.message || 'Failed to assign', 'error'); }
+},
+
+// Per-member facts for the Team cards: items here (project) + open total
+// (tenant, from the workload strip).
+memberItemsHere(userId) {
+    return (this.backlogItems || []).filter(i => i.assigned_to === userId).length;
+},
+
+memberOpenTotal(userId) {
+    const w = (this.workload || []).find(x => x.user_id === userId);
+    return w ? w.total : null;
+},
+
+
+    // ─── Setup tab (handoff 29): details + GitHub sync + environments ───
+    setupForm: { name: '', status: 'Active', client_id: null, description: '' },
+    setupLead: null,
+    setupSaving: false,
+    setupEnvForm: { name: '', url: '' },
+    initSetupForm() {
+        const p = this.selectedProject || {};
+        this.setupForm = {
+            name: p.name || '',
+            status: p.status || 'Active',
+            client_id: p.client_id || null,
+            description: p.description || '',
+        };
+        this.setupLead = p.project_manager_id || null;
+        this.setupEnvForm = { name: '', url: '' };
+    },
+    async saveSetupDetails() {
+        if (!this.selectedProject?.id) return;
+        this.setupSaving = true;
+        try {
+            const updated = await this.api('PUT', `/projects/${this.selectedProject.id}`, this.setupForm);
+            this.selectedProject = { ...this.selectedProject, ...updated };
+            const idx = this.projects.findIndex(x => x.id === updated.id);
+            if (idx >= 0) this.projects[idx] = { ...this.projects[idx], ...updated };
+            if (this.setupLead !== (updated.project_manager_id ?? null)) {
+                await this.api('PUT', `/projects/${this.selectedProject.id}/project-manager`, { project_manager_id: this.setupLead });
+                this.selectedProject.project_manager_id = this.setupLead;
+            }
+            this.showToast('Details saved', 'success');
+        } catch (e) {
+            this.showToast(e.message || 'Failed to save details', 'error');
+        } finally {
+            this.setupSaving = false;
+        }
+    },
+    async addSetupEnvironment() {
+        const projectId = this.selectedProject?.id;
+        if (!projectId || !this.setupEnvForm.name.trim()) return;
+        try {
+            await this.api('POST', `/projects/${projectId}/infra/environments`, {
+                name: this.setupEnvForm.name.trim(),
+                url: this.setupEnvForm.url.trim() || null,
+            });
+            this.setupEnvForm = { name: '', url: '' };
+            this.infraEnvironments = await this.api('GET', `/projects/${projectId}/infra/environments`);
+            this.showToast('Environment added', 'success');
+        } catch (e) {
+            this.showToast(e.message || 'Failed to add environment', 'error');
+        }
+    },
+    async disconnectGithub() {
+        const projectId = this.selectedProject?.id;
+        if (!projectId) return;
+        try {
+            this.githubBoardConfig = await this.api('PUT', `/projects/${projectId}/github-config`, {
+                ...this.githubBoardConfig,
+                repo: '', project_node_id: '', project_title: '', project_url: '',
+            });
+            await this.loadGithubSyncStatus(projectId);
+            this.showToast('Repository disconnected', 'success');
+        } catch (e) {
+            this.showToast(e.message || 'Failed to disconnect', 'error');
+        }
+    },
+    githubExportPhaseOptions() {
+        return ['Requirements', 'Design', 'Development', 'Testing', 'Ready for UAT'];
+    },
 
 };

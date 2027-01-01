@@ -1,6 +1,6 @@
 """Backlog API router — business requirements following the 9-phase process."""
 
-from datetime import UTC
+from datetime import UTC, datetime
 
 from fastapi import APIRouter, Depends, HTTPException, Query
 from pydantic import BaseModel
@@ -23,6 +23,7 @@ from app.schemas.backlog import (
     DependencyAdd,
     SubitemTree,
 )
+from app.services.codes import item_code as _item_code
 from app.services.github import GitHubService
 from app.services.notifications import log_activity
 from app.services.release_machine import advance_backlog_item_phase
@@ -179,7 +180,20 @@ def list_backlog_items(
         query = query.filter(BacklogItem.current_phase == phase)
     if status:
         query = query.filter(BacklogItem.status == status)
-    return query.order_by(BacklogItem.created_at.desc()).all()
+    items = query.order_by(BacklogItem.created_at.desc()).all()
+    # Handoff 18 owner column: batch-load assignee names (additive)
+    from app.models.user import User as _User
+    ids = {i.assigned_to for i in items if i.assigned_to}
+    names = {}
+    if ids:
+        for u in db.query(_User).filter(_User.id.in_(ids)).all():
+            names[u.id] = u.name
+    proj = db.query(Project).filter(Project.id == project_id).first()
+    proj_name = proj.name if proj else ""
+    for i in items:
+        i.owner_name = names.get(i.assigned_to)
+        i.item_code = _item_code(proj_name, i.id)
+    return items
 
 
 @router.get("/projects/{project_id}/backlog/rail")
@@ -257,7 +271,138 @@ def get_backlog_item(
     item = tenant_scoped(db, BacklogItem, current_tenant.id).filter(BacklogItem.id == item_id).first()
     if not item:
         raise HTTPException(status_code=404, detail="Backlog item not found")
-    return item
+    resp = BacklogItemResponse.model_validate(item)
+    resp.requirement = _requirement_bundle(db, item)
+    return resp
+
+
+def _user_name(db: Session, uid) -> str | None:
+    if not uid:
+        return None
+    u = db.query(User).filter(User.id == uid).first()
+    return u.name if u else None
+
+
+def _requirement_bundle(db: Session, item: BacklogItem) -> dict:
+    """The drawer's requirement checks (handoff 21/22).
+
+    Ready = the handoff's derivation — has a description, acceptance criteria
+    and an owner — unless overridden by hand ('Follow the rule' off). Each
+    validation block carries both sign-offs: Product Owner and client.
+    """
+    override = item.requirement_ready_override
+    derived_ready = bool(item.description and item.acceptance_criteria and item.assigned_to)
+    ready = override or ("ready" if derived_ready else "not_ready")
+    return {
+        "ready": ready,
+        "derived": override is None,
+        "derived_ready": derived_ready,
+        "req": {
+            "po": _user_name(db, item.req_validated_by),
+            "po_at": item.req_validated_at,
+            "client": _user_name(db, item.req_client_by) or ("Client (portal)" if item.req_client_at else None),
+            "client_at": item.req_client_at,
+            "validated": bool(item.req_validated_by and item.req_client_at),
+        },
+        "criteria": {
+            "po": _user_name(db, item.criteria_validated_by),
+            "po_at": item.criteria_validated_at,
+            "client": _user_name(db, item.criteria_client_by) or ("Client (portal)" if item.criteria_client_at else None),
+            "client_at": item.criteria_client_at,
+            "validated": bool(item.criteria_validated_by and item.criteria_client_at),
+        },
+    }
+
+
+@router.post("/backlog/{item_id}/requirement-ready", response_model=BacklogItemResponse)
+def set_requirement_ready(
+    item_id: int,
+    body: dict,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+    current_tenant: Tenant = Depends(get_current_tenant),
+):
+    """Override the requirement readiness by hand (handoff 22's
+    'Ready (by hand)' / 'Not ready (by hand)'). Body: {"value": "ready" |
+    "not_ready" | null} — null returns to the derived rule."""
+    item = tenant_scoped(db, BacklogItem, current_tenant.id).filter(BacklogItem.id == item_id).first()
+    if not item:
+        raise HTTPException(status_code=404, detail="Backlog item not found")
+    value = body.get("value")
+    if value not in ("ready", "not_ready", None):
+        raise HTTPException(status_code=422, detail="value must be ready, not_ready or null")
+    item.requirement_ready_override = value
+    db.commit()
+    db.refresh(item)
+    resp = BacklogItemResponse.model_validate(item)
+    resp.requirement = _requirement_bundle(db, item)
+    return resp
+
+
+def _stamp_validation(item, who: str, field_by: str, field_at: str, user: User, clear: bool):
+    if clear:
+        setattr(item, field_by, None)
+        setattr(item, field_at, None)
+    else:
+        setattr(item, field_by, user.id)
+        setattr(item, field_at, datetime.now(UTC).isoformat())
+
+
+@router.post("/backlog/{item_id}/validate-requirement", response_model=BacklogItemResponse)
+def validate_requirement(
+    item_id: int,
+    body: dict,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+    current_tenant: Tenant = Depends(get_current_tenant),
+):
+    """Stamp the requirement validation (handoff 22). Body: {"who": "po" |
+    "client", "clear": false} — po stamps req_validated_by/at, client stamps
+    req_client_by/at; clear=true removes the sign-off."""
+    item = tenant_scoped(db, BacklogItem, current_tenant.id).filter(BacklogItem.id == item_id).first()
+    if not item:
+        raise HTTPException(status_code=404, detail="Backlog item not found")
+    who = body.get("who")
+    if who not in ("po", "client"):
+        raise HTTPException(status_code=422, detail="who must be po or client")
+    clear = bool(body.get("clear"))
+    if who == "po":
+        _stamp_validation(item, who, "req_validated_by", "req_validated_at", current_user, clear)
+    else:
+        _stamp_validation(item, who, "req_client_by", "req_client_at", current_user, clear)
+    db.commit()
+    db.refresh(item)
+    resp = BacklogItemResponse.model_validate(item)
+    resp.requirement = _requirement_bundle(db, item)
+    return resp
+
+
+@router.post("/backlog/{item_id}/validate-criteria", response_model=BacklogItemResponse)
+def validate_criteria(
+    item_id: int,
+    body: dict,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+    current_tenant: Tenant = Depends(get_current_tenant),
+):
+    """Stamp the acceptance-criteria validation (handoff 22). Body:
+    {"who": "po" | "client", "clear": false}."""
+    item = tenant_scoped(db, BacklogItem, current_tenant.id).filter(BacklogItem.id == item_id).first()
+    if not item:
+        raise HTTPException(status_code=404, detail="Backlog item not found")
+    who = body.get("who")
+    if who not in ("po", "client"):
+        raise HTTPException(status_code=422, detail="who must be po or client")
+    clear = bool(body.get("clear"))
+    if who == "po":
+        _stamp_validation(item, who, "criteria_validated_by", "criteria_validated_at", current_user, clear)
+    else:
+        _stamp_validation(item, who, "criteria_client_by", "criteria_client_at", current_user, clear)
+    db.commit()
+    db.refresh(item)
+    resp = BacklogItemResponse.model_validate(item)
+    resp.requirement = _requirement_bundle(db, item)
+    return resp
 
 
 @router.put("/backlog/board-order", response_model=None)

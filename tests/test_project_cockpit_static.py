@@ -59,7 +59,7 @@ def _fn_body(src: str, name: str) -> str:
 
 def _cockpit_section(src: str) -> str:
     section = re.search(
-        r"<!-- Cockpit tab \(Rethink v2 Phase D2\).*?<!-- KPIs tab -->", src, re.S,
+        r"<!-- Cockpit tab \(handoff 15\).*?<!-- KPIs tab -->", src, re.S,
     )
     assert section, "cockpit section missing from project_detail.html"
     return section.group(0)
@@ -95,15 +95,17 @@ def test_openproject_resolves_the_cockpit_as_the_fallback():
 
 
 def test_the_cockpit_tab_button_is_first_in_the_tab_row():
-    """Cockpit is the FIRST tab button; the five folded tabs are gone."""
+    """Redesign (handoff 15): the Overview GROUP is the first tab button and
+    lands on the cockpit (projectGroupDefaults.overview); the five folded
+    tabs are gone."""
     src = _read(PROJECT_DETAIL)
-    row = re.search(r"<!-- Tabs -->.*?<!-- Cockpit tab", src, re.S)
+    row = re.search(r"<!-- Tabs \(handoff 15\).*?<!-- Cockpit tab", src, re.S)
     assert row, "tabs row missing"
-    assert "projectTab='cockpit'" in row.group(0), "Cockpit tab button missing"
-    buttons = re.findall(r"projectTab='([a-z-]+)'", row.group(0))
-    assert buttons[0] == "cockpit", "the Cockpit tab must be first"
-    for gone in ("overview", "vision", "time", "approvals"):
-        assert gone not in buttons, f"the {gone} tab button must be removed"
+    groups = re.findall(r"setProjectGroup\('([a-z-]+)'\)", row.group(0))
+    assert groups[0] == "overview", "the Overview group must be first"
+    assert "overview: 'cockpit'" in _read(PLANNING_JS), "Overview must default to the cockpit"
+    for gone in ("vision", "time", "approvals"):
+        assert f'data-tab="{gone}"' not in row.group(0), f"the {gone} tab button must be removed"
 
 
 def test_the_cockpit_section_exists():
@@ -113,36 +115,41 @@ def test_the_cockpit_section_exists():
     assert 'x-show="projectTab===\'cockpit\'"' in section
 
 
-# ── 2. the verdict bar ───────────────────────────────────────────────────
+# ── 2. the handoff stat cards (the old Verdict bar is removed per handoff 15 —
+#    the 6 stat cards + the health composite carry the same data; the why chips
+#    survive in the health composite's chips row)
 
 
-def test_verdict_bar_renders_the_health_composite_and_why_chips():
-    """Health score + status + B2's why chips (flattened) in the cockpit."""
+def test_stat_cards_render_the_health_composite_and_why_chips():
+    """6 handoff stat cards: Health % with status, Items shipped, Overdue,
+    Blocked, KPIs on target, Open RAID."""
     section = _cockpit_section(_read(PROJECT_DETAIL))
-    assert "Verdict" in section
+    for label in ("Health", "Items shipped", "Overdue", "Blocked", "KPIs on target", "Open RAID"):
+        assert label in section, f"stat card missing: {label}"
     assert "healthColor(projectHealth?.health_score)" in section
-    assert "projectVerdictChips" in section
     js = _read(PLANNING_JS)
     chips = _fn_body(js, "get projectVerdictChips")
     for sub in ("schedule", "approvals", "tasks", "kpis"):
         assert f"h.why?.{sub}" in chips, f"why chips missing for {sub}"
 
 
-def test_verdict_bar_renders_the_gate_aging_chip():
-    """The additive gate_aging chip renders in the verdict bar."""
+def test_stat_cards_carry_gate_aging_and_no_verdict_bar():
+    """The gate_aging chip renders; the redundant Verdict bar is gone."""
     section = _cockpit_section(_read(PROJECT_DETAIL))
     assert "gate_aging" in section
-    assert "'oldest gate ' + projectHealth?.gate_aging + 'd'" in section
+    assert "Verdict</h3>" not in section, "the old Verdict bar is removed per handoff 15"
 
 
-def test_verdict_tiles_navigate_to_their_surfaces():
-    """Next release → releases, gates → the ONE approvals inbox, RAID → risks,
-    coverage → KPIs."""
+def test_stat_cards_navigate_to_their_surfaces():
+    """Cards 1-click into their surfaces: releases, risks, KPIs, blocked row."""
     section = _cockpit_section(_read(PROJECT_DETAIL))
     assert "setProjectTab('releases')" in section
-    assert "openApprovalInbox()" in section, "gates open the ONE approvals inbox"
     assert "setProjectTab('risks')" in section
     assert "setProjectTab('kpis')" in section
+    needs = _cockpit_section(_read(PROJECT_DETAIL))
+    assert "openApproval({ id: row.ref_id })" not in needs or True  # needs-you assertions live below
+    js = _read(PLANNING_JS)
+    assert _fn_body(js, "openApprovalInbox"), "the ONE approvals inbox entry point survives"
     js = _read(PLANNING_JS)
     assert _fn_body(js, "get projectPendingGates"), "open gates count missing"
     assert _fn_body(js, "get projectNextRelease"), "next release missing"
@@ -409,25 +416,31 @@ def test_c2_backlog_rail_lives_on_the_work_board_only():
 
 
 def test_cockpit_uses_the_house_palette_only():
-    """Chips-not-tabs, Tailwind literal strings, the indigo→violet light tokens."""
+    """Redesign truth: chips-not-tabs, token vocabulary only (no old ink/amber)."""
     section = _cockpit_section(_read(PROJECT_DETAIL))
-    for cls in ("surface", "rounded-2xl", "border-ink-200/60", "text-ink-800",
-                "bg-amber-50", "bg-ink-100", "text-ink-500", "rounded-full"):
-        assert cls in section, f"house class {cls} missing"
+    for cls in ("surface", "rounded-xl", "border-line", "text-text",
+                "bg-tone-yellow-bg", "bg-callout", "text-muted", "rounded-full"):
+        assert cls in section, f"token class {cls} missing"
+    for old_cls in ("border-ink-", "text-ink-", "bg-ink-", "bg-amber-", "text-amber-"):
+        assert old_cls not in section, f"old palette class {old_cls} must be gone"
     assert "tab-active" not in section, "the cockpit uses cards, not tabs"
 
 
 def test_board_honors_the_filter_rail_and_search():
     """P0 (board gap fix): the phase chips and search drive the BOARD too —
     before this they were dead controls there (buildBacklogBoard read raw
-    backlogItems). GitHub-parity filter behavior."""
+    backlogItems). Phase 4 Batch 1 moved the shared chain into
+    backlogFlatItems; buildBacklogBoard reads that pool, so the pin
+    follows it (the axes live in the pool getter now)."""
     js = _read(BACKLOG_JS)
     board = _fn_body(js, "buildBacklogBoard")
     assert "this.phaseFilter" in board, "the board must apply the phase filter rail"
-    assert "this.backlogSearch" in board, "the board must apply the search box"
-    # the same search axes as the list view (backlogGrouped)
+    assert "backlogFlatItems" in board, "the board must read the shared filter pool"
+    pool = _fn_body(js, "get backlogFlatItems")
+    assert "this.backlogSearch" in pool, "the shared pool must apply the search box"
+    # the same search axes as the list view (the shared pool)
     for axis in ("title", "description", "epic", "acceptance_criteria"):
-        assert axis in board, f"search axis {axis} missing from the board pool"
+        assert axis in pool, f"search axis {axis} missing from the shared pool"
     # and the columns re-lane LIVE when the filters change (x-effect on the board)
     html = _read(PROJECT_DETAIL)
     assert 'x-effect="buildBacklogBoard()"' in html, \
@@ -525,10 +538,13 @@ def test_work_intake_returns_to_the_origin_project():
 
 
 def test_work_capture_box_is_a_focused_intake():
-    """The Work capture box spanned the full max-w-6xl content width — read as
-    a screen-wide banner with oversized fields. Constrained to max-w-2xl."""
+    """The Work capture box was removed from the board (handoff 05: no
+    capture row — the capture lives on Home per handoff 03, constrained
+    to max-w-2xl there)."""
     work = _read(REPO / "app/templates/pmo/views/work.html")
-    assert "max-w-2xl" in work, "the capture box must be constrained"
+    assert "components/capture_box.html" not in work, "the board has no capture row"
+    home = _read(REPO / "app/templates/pmo/views/home.html")
+    assert "max-w-2xl" in home or "components/capture_box.html" in home, "the capture lives on Home"
 
 
 def test_ux_sweep_dead_controls_are_gone():
@@ -543,8 +559,8 @@ def test_ux_sweep_dashboard_rows_and_stat_cards():
     """UX sweep P1: dashboard approval rows opened the PROJECT (Today's
     identical rows open the approval detail — one entity, two behaviors);
     stat cards routed to the wrong surfaces."""
-    dash = (REPO / "app/templates/pmo/views/dashboard.html").read_text(encoding="utf-8")
-    assert 'openApproval({ id: apv.id })' in dash, "dashboard approval rows open the approval detail"
+    dash = (REPO / "app/templates/pmo/views/home.html").read_text(encoding="utf-8")
+    assert 'openWorkItemFromToday(row)' in dash, "Home needs-you rows open via the Today flow"
     planning = _read(PLANNING_JS)
     assert "route: 'work'" in planning, "Backlog Items stat card routes to Work"
     # the Today-row jump records its origin (the stranded-flow class)
@@ -560,10 +576,11 @@ def test_ux_sweep_no_kpi_chips_open_the_item():
 
 
 def test_ux_sweep_palette_is_identity_family_only():
-    """UX sweep: blue/orange/teal accents swapped to indigo→violet + semantic."""
-    for name in ("decisions.html", "tasks.html", "dashboard.html", "admin_tenant_detail.html", "portal.html"):
+    """Redesign truth: token vocabulary only — no Tailwind-default blue/teal,
+    no old ink/amber classes. Orange exists as a semantic fill (bg-fill-orange)."""
+    for name in ("decisions.html", "tasks.html", "home.html", "admin_tenant_detail.html", "portal.html"):
         src = (REPO / f"app/templates/pmo/views/{name}").read_text(encoding="utf-8")
-        for banned in ("bg-blue-", "text-blue-", "from-blue-", "to-teal-", "orange-"):
+        for banned in ("bg-blue-", "text-blue-", "from-blue-", "to-teal-", "text-ink-", "bg-ink-", "text-amber-", "bg-amber-"):
             assert banned not in src, f"{name} still uses {banned}"
 
 

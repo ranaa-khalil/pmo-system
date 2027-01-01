@@ -141,7 +141,7 @@ def test_project_health_healthy_when_empty(notif_world, client, db):
     assert resp.status_code == 200
     data = resp.json()
     assert data["health_score"] == 100
-    assert data["status"] == "Healthy"
+    assert data["status"] == "On track"
 
 
 def test_project_health_penalised_by_overdue_tasks(notif_world, client, db, auth_user):

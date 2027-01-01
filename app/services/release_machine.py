@@ -59,6 +59,7 @@ def advance_release_phase(db: Session, tenant: Tenant, user: User, release: Rele
         _create_phase_approval,
         _sync_release_items_to_phase,
     )
+    from app.services.client_gate import require_client_acceptance
     from app.services.lifecycle import (
         get_effective_lifecycle,
         release_gate,
@@ -118,7 +119,8 @@ def advance_release_phase(db: Session, tenant: Tenant, user: User, release: Rele
                 "message": f"Approval still pending from {role}. Request #{existing.id}.",
             }
         elif existing.status == "Approved":
-            # Approval granted — advance the release now
+            # Approval granted — advance the release now, unless the client still has to accept
+            require_client_acceptance(db, release, next_phase)
             release.status = next_phase
             # release_date stamps at the ladder's live stage (software:
             # "Released", byte-identical to the old literal).

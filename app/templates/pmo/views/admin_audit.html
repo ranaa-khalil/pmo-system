@@ -1,0 +1,38 @@
+            <!-- ============ ADMIN: AUDIT LOG ============ -->
+            <div x-show="route === 'admin-audit' && !selectedTenantDetail" x-cloak class="view-enter mx-auto flex w-full max-w-[1040px] flex-col gap-6 pb-16">
+                <div>
+                    <h1 class="text-[28px] font-bold tracking-tight text-text">Audit log</h1>
+                    <p class="mt-1.5 max-w-2xl text-[15px] text-muted">Every change made in this console: who did it, when, and why. Entries can't be edited or removed.</p>
+                </div>
+                <div class="flex flex-wrap items-center gap-2">
+                    <div class="relative min-w-[220px] flex-1">
+                        <svg class="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-faint" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path stroke-linecap="round" d="m20 20-3.5-3.5"/></svg>
+                        <input type="search" x-model="pcAuditQ" @input.debounce.300ms="loadAudit()" placeholder="Search tenant, admin or detail" aria-label="Search the audit log"
+                               class="h-8 w-full rounded-md border border-line bg-bg pl-8 pr-2.5 text-sm text-text placeholder:text-faint hover:border-faint focus:border-accent focus:outline-none">
+                    </div>
+                    <select x-model="pcAuditAction" @change="loadAudit()" aria-label="Action" class="h-8 w-52 cursor-pointer rounded-md border border-line bg-bg px-2.5 pr-7 text-sm text-text hover:border-faint focus:border-accent focus:outline-none">
+                        <option value="">All actions</option>
+                        <template x-for="a in (pcAudit.actions || [])" :key="'aa-' + a"><option :value="a" x-text="a"></option></template>
+                    </select>
+                    <span class="text-[13px] text-muted" x-text="(pcAudit.items || []).length + ' entries'"></span>
+                </div>
+                <div x-show="(pcAudit.items || []).length" class="overflow-hidden rounded-lg border border-line">
+                    <ul class="divide-y divide-line">
+                        <template x-for="e in (pcAudit.items || [])" :key="'al-' + e.id">
+                            <li class="flex flex-wrap items-start gap-x-4 gap-y-1 px-4 py-3 text-[13px]">
+                                <span class="w-36 shrink-0 tabular-nums text-muted" x-text="pcDateTime(e.at)"></span>
+                                <div class="min-w-0 flex-1">
+                                    <div class="text-text"><span class="font-medium" x-text="e.actor_name"></span> · <span x-text="e.action.toLowerCase()"></span> <span class="font-medium" x-text="e.target"></span></div>
+                                    <div x-show="e.detail" class="text-xs text-muted" x-text="e.detail"></div>
+                                    <div x-show="e.reason" class="mt-0.5 text-xs text-muted" x-text="'Reason: “' + e.reason + '”'"></div>
+                                </div>
+                                <span :class="pcTag(/Suspend|Cancel|Delet|Deactivat|off/.test(e.action) ? 'orange' : /Creat|Add|Activat|on$/.test(e.action) ? 'green' : 'gray')" x-text="e.action"></span>
+                            </li>
+                        </template>
+                    </ul>
+                </div>
+                <div x-show="!(pcAudit.items || []).length" class="flex flex-col items-center gap-1 rounded-lg border border-dashed border-line px-6 py-12 text-center">
+                    <p class="font-medium text-text" x-text="pcAuditQ || pcAuditAction ? 'Nothing matches' : 'No changes yet'"></p>
+                    <p class="text-[13px] text-muted">Creating tenants, changing plans, suspending, roles and settings changes are all recorded here.</p>
+                </div>
+            </div>

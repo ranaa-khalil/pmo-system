@@ -1,90 +1,139 @@
-            <!-- ============ ADMIN: DASHBOARD ============ -->
-            <div x-show="route === 'admin-dashboard' && !selectedTenantDetail" x-cloak class="view-enter space-y-6 max-w-7xl">
-                <!-- Header -->
-                <div class="flex items-center justify-between">
-                    <div>
-                        <h1 class="text-[28px] font-bold text-ink-900 tracking-tight">Dashboard</h1>
-                        <p class="text-[14px] text-ink-500 mt-1.5">System-wide insights and statistics.</p>
-                    </div>
-                    <button @click="loadAdminInsights()" class="text-[13px] font-medium text-ink-600 hover:text-ink-800 bg-ink-100 hover:bg-ink-200 px-4 py-2 rounded-xl transition-all">Refresh</button>
+            <!-- ============ ADMIN: PLATFORM OVERVIEW ============ -->
+            <div x-show="route === 'admin-dashboard' && !selectedTenantDetail" x-cloak class="view-enter mx-auto flex w-full max-w-[1040px] flex-col gap-8 pb-16">
+                <div>
+                    <h1 class="text-[28px] font-bold tracking-tight text-text">Platform overview</h1>
+                    <p class="mt-1.5 max-w-2xl text-[15px] text-muted" x-text="pcOverviewLead || 'Loading…'"></p>
                 </div>
 
-                <!-- Stats cards -->
-                <div class="grid grid-cols-4 gap-5" x-show="adminInsights">
-                    <div @click="route = 'admin-tenants'" class="surface rounded-2xl border border-ink-200/60 p-5 cursor-pointer hover:border-brand-300 hover:shadow-md transition-all group">
-                        <div class="text-[12px] font-semibold text-ink-400 uppercase tracking-wider">Total Tenants</div>
-                        <div class="text-[32px] font-bold text-ink-900 mt-1 group-hover:text-brand-600 transition-colors" x-text="adminInsights?.totals?.tenants || 0"></div>
-                        <div class="text-[11px] text-emerald-600 mt-1"><span x-text="adminInsights?.totals?.active_tenants || 0"></span> active · <span x-text="adminInsights?.totals?.suspended_tenants || 0"></span> suspended</div>
+                <!-- KPIs -->
+                <div class="grid grid-cols-2 gap-3 lg:grid-cols-4">
+                    <button type="button" @click="navigate('admin-tenants')" class="press flex flex-col gap-1 rounded-lg border border-line p-4 text-left hover:bg-hover">
+                        <span class="text-[13px] text-muted">Paying tenants</span>
+                        <span class="text-2xl font-bold tabular-nums tracking-tight text-text" x-text="pcOverview?.counts?.active ?? '—'"></span>
+                        <span class="text-xs text-faint" x-text="(pcOverview?.counts?.trial ?? 0) + ' on trial'"></span>
+                    </button>
+                    <div class="flex flex-col gap-1 rounded-lg border border-line p-4">
+                        <span class="text-[13px] text-muted">Monthly revenue</span>
+                        <span class="text-2xl font-bold tabular-nums tracking-tight text-text" x-text="pcOverview ? pcMoney(pcOverview.mrr) : '—'"></span>
+                        <span class="text-xs text-faint">Active tenants, yearly plans ÷ 12</span>
                     </div>
-                    <div @click="route = 'admin-tenants'" class="surface rounded-2xl border border-ink-200/60 p-5 cursor-pointer hover:border-brand-300 hover:shadow-md transition-all group">
-                        <div class="text-[12px] font-semibold text-ink-400 uppercase tracking-wider">Total Users</div>
-                        <div class="text-[32px] font-bold text-ink-900 mt-1 group-hover:text-brand-600 transition-colors" x-text="adminInsights?.totals?.members || 0"></div>
-                        <div class="text-[11px] text-ink-400 mt-1">across all tenants</div>
-                    </div>
-                    <div @click="route = 'admin-tenants'" class="surface rounded-2xl border border-ink-200/60 p-5 cursor-pointer hover:border-brand-300 hover:shadow-md transition-all group">
-                        <div class="text-[12px] font-semibold text-ink-400 uppercase tracking-wider">Total Projects</div>
-                        <div class="text-[32px] font-bold text-ink-900 mt-1 group-hover:text-brand-600 transition-colors" x-text="adminInsights?.totals?.projects || 0"></div>
-                        <div class="text-[11px] text-ink-400 mt-1"><span x-text="adminInsights?.totals?.releases || 0"></span> releases</div>
-                    </div>
-                    <div @click="route = 'admin-tenants'" class="surface rounded-2xl border border-ink-200/60 p-5 cursor-pointer hover:border-brand-300 hover:shadow-md transition-all group">
-                        <div class="text-[12px] font-semibold text-ink-400 uppercase tracking-wider">Backlog Items</div>
-                        <div class="text-[32px] font-bold text-ink-900 mt-1 group-hover:text-brand-600 transition-colors" x-text="adminInsights?.totals?.backlog_items || 0"></div>
-                        <div class="text-[11px] text-ink-400 mt-1"><span x-text="adminInsights?.totals?.api_keys || 0"></span> API keys</div>
+                    <button type="button" @click="navigate('admin-users')" class="press flex flex-col gap-1 rounded-lg border border-line p-4 text-left hover:bg-hover">
+                        <span class="text-[13px] text-muted">Members</span>
+                        <span class="text-2xl font-bold tabular-nums tracking-tight text-text" x-text="pcOverview ? pcOverview.members.toLocaleString('en-US') : '—'"></span>
+                        <span class="text-xs text-faint">Across all active tenants</span>
+                    </button>
+                    <div class="flex flex-col gap-1 rounded-lg border border-line p-4">
+                        <span class="text-[13px] text-muted">Projects</span>
+                        <span class="text-2xl font-bold tabular-nums tracking-tight text-text" x-text="pcOverview ? pcOverview.projects.toLocaleString('en-US') : '—'"></span>
+                        <span class="text-xs text-faint">Across all active tenants</span>
                     </div>
                 </div>
 
-                <!-- Plan distribution -->
-                <div class="surface rounded-2xl border border-ink-200/60 p-5" x-show="adminInsights">
-                    <h3 class="text-[14px] font-semibold text-ink-800 mb-4">Plan Distribution</h3>
-                    <div class="grid grid-cols-2 md:grid-cols-4 gap-3">
-                        <template x-for="(count, plan) in (adminInsights?.plan_distribution || {})" :key="plan">
-                            <div @click="route = 'admin-plans'" class="bg-ink-100/60 rounded-xl p-3 text-center cursor-pointer hover:bg-brand-50 hover:border-brand-300 border border-transparent transition-all group">
-                                <div class="text-[11px] font-bold uppercase tracking-wider text-ink-600 group-hover:text-brand-600 transition-colors" x-text="plan"></div>
-                                <div class="text-[24px] font-bold text-ink-900 mt-1 group-hover:text-brand-600 transition-colors" x-text="count"></div>
-                                <div class="text-[10px] text-ink-400 mt-0.5" x-text="count === 1 ? 'tenant' : 'tenants'"></div>
-                            </div>
-                        </template>
+                <!-- Needs a look -->
+                <section class="rounded-lg border border-line">
+                    <div class="flex items-center gap-2 border-b border-line px-4 py-2.5">
+                        <h2 class="flex-1 text-sm font-semibold text-text">Needs a look</h2>
+                        <span class="text-xs text-muted" x-text="(pcOverview?.attention || []).length"></span>
                     </div>
-                </div>
+                    <div class="p-4">
+                        <p x-show="pcOverview && !pcOverview.attention.length" class="text-[13px] text-muted">Every tenant is within limits, no trials ending, nothing suspended.</p>
+                        <ul x-show="pcOverview?.attention?.length" class="-my-1 flex flex-col divide-y divide-line">
+                            <template x-for="(a, i) in (pcOverview?.attention || [])" :key="'att-' + i">
+                                <li>
+                                    <button type="button" @click="loadTenantDetail(a.tenant_id)" class="press group flex w-full items-center gap-3 rounded-md py-2.5 text-left hover:bg-hover sm:px-2">
+                                        <span class="size-2 shrink-0 rounded-full" :class="{ red: 'bg-fill-red', orange: 'bg-fill-orange', blue: 'bg-fill-blue', gray: 'bg-faint' }[a.tone]"></span>
+                                        <span class="w-44 shrink-0 truncate text-sm font-medium text-text" x-text="a.tenant"></span>
+                                        <span class="min-w-0 flex-1 truncate text-[13px] text-muted" x-text="a.text"></span>
+                                        <span class="hidden h-[22px] items-center rounded border border-line px-2 text-xs font-medium text-muted sm:inline-flex" x-text="a.plan"></span>
+                                        <span class="text-faint group-hover:text-text" aria-hidden="true">→</span>
+                                    </button>
+                                </li>
+                            </template>
+                        </ul>
+                    </div>
+                </section>
 
-                <!-- Per-tenant usage breakdown -->
-                <div class="surface rounded-2xl border border-ink-200/60 p-5" x-show="adminInsights">
-                    <h3 class="text-[14px] font-semibold text-ink-800 mb-4">Tenant Usage Overview</h3>
-                    <div class="overflow-x-auto">
-                        <table class="w-full text-[12px]">
-                            <thead>
-                                <tr class="text-left text-[10px] font-semibold text-ink-400 uppercase tracking-wider border-b border-ink-100">
-                                    <th class="pb-2 pr-4">Tenant</th>
-                                    <th class="pb-2 pr-4">Plan</th>
-                                    <th class="pb-2 pr-4">Status</th>
-                                    <th class="pb-2 pr-4 text-center">Users</th>
-                                    <th class="pb-2 pr-4 text-center">Projects</th>
-                                    <th class="pb-2 pr-4 text-center">Releases</th>
-                                    <th class="pb-2 pr-4 text-center">Backlog</th>
-                                    <th class="pb-2 pr-4">Created</th>
-                                </tr>
-                            </thead>
-                            <tbody>
-                                <template x-for="t in (adminInsights?.tenants || [])" :key="t.id">
-                                    <tr class="border-b border-ink-100/60 hover:bg-ink-50/50 transition-colors cursor-pointer" @click="loadTenantDetail(t.id)">
-                                        <td class="py-2.5 pr-4 font-semibold text-ink-900" x-text="t.name"></td>
-                                        <td class="py-2.5 pr-4">
-                                            <span class="text-[9px] font-bold px-2 py-1 rounded uppercase tracking-wider bg-ink-100 text-ink-600" x-text="t.plan"></span>
-                                        </td>
-                                        <td class="py-2.5 pr-4">
-                                            <span class="text-[9px] font-bold px-2 py-1 rounded uppercase tracking-wider"
-                                                  :class="{'bg-emerald-100 text-emerald-700': t.status === 'active', 'bg-rose-100 text-rose-700': t.status === 'suspended', 'bg-ink-200 text-ink-500': t.status === 'cancelled'}"
-                                                  x-text="t.status"></span>
-                                        </td>
-                                        <td class="py-2.5 pr-4 text-center font-medium text-ink-700" x-text="t.members"></td>
-                                        <td class="py-2.5 pr-4 text-center font-medium text-ink-700" x-text="t.projects"></td>
-                                        <td class="py-2.5 pr-4 text-center font-medium text-ink-700" x-text="t.releases"></td>
-                                        <td class="py-2.5 pr-4 text-center font-medium text-ink-700" x-text="t.backlog_items"></td>
-                                        <td class="py-2.5 pr-4 text-[10px] text-ink-400" x-text="t.created_at ? new Date(t.created_at).toLocaleDateString() : ''"></td>
-                                    </tr>
+                <div class="grid grid-cols-1 gap-4 lg:grid-cols-[1.4fr_1fr]">
+                    <!-- Plans -->
+                    <section class="rounded-lg border border-line">
+                        <div class="flex items-center gap-2 border-b border-line px-4 py-2.5">
+                            <h2 class="flex-1 text-sm font-semibold text-text">Plans</h2>
+                            <button type="button" @click="navigate('admin-plans')" class="text-xs text-accent hover:underline">Manage plans</button>
+                        </div>
+                        <div class="p-4">
+                            <div class="flex h-3 overflow-hidden rounded-full bg-tone-gray-bg" role="img" aria-label="Tenants per plan">
+                                <template x-for="(d, i) in (pcOverview?.plans || [])" :key="'pb-' + d.plan_id">
+                                    <span x-show="d.tenants > 0" :class="PC_PLAN_COLORS[i % PC_PLAN_COLORS.length]" :style="'width:' + (d.tenants / pcPlanBarTotal * 100) + '%'" :title="d.name + ': ' + d.tenants"></span>
                                 </template>
-                            </tbody>
-                        </table>
-                    </div>
+                            </div>
+                            <ul class="mt-4 flex flex-col gap-2">
+                                <template x-for="(d, i) in (pcOverview?.plans || [])" :key="'pl-' + d.plan_id">
+                                    <li class="flex items-center gap-2.5 text-[13px]">
+                                        <span class="size-2.5 rounded-sm" :class="PC_PLAN_COLORS[i % PC_PLAN_COLORS.length]"></span>
+                                        <span class="flex-1 text-text"><span x-text="d.name"></span><span x-show="!d.active" class="text-faint"> · inactive</span></span>
+                                        <span class="w-24 text-right tabular-nums text-muted" x-text="d.tenants + (d.tenants === 1 ? ' tenant' : ' tenants')"></span>
+                                        <span class="w-28 text-right tabular-nums text-text" x-text="d.free ? 'Free' : (d.mrr ? pcMoney(d.mrr) + ' /mo' : '—')"></span>
+                                    </li>
+                                </template>
+                            </ul>
+                        </div>
+                    </section>
+                    <!-- New tenants -->
+                    <section class="rounded-lg border border-line">
+                        <div class="flex items-center gap-2 border-b border-line px-4 py-2.5">
+                            <h2 class="flex-1 text-sm font-semibold text-text">New tenants</h2>
+                            <span class="text-xs text-muted">last 6 months</span>
+                        </div>
+                        <div class="p-4">
+                            <div class="flex h-32 items-end gap-3">
+                                <template x-for="m in (pcOverview?.months || [])" :key="m.key">
+                                    <div class="flex flex-1 flex-col items-center gap-1.5">
+                                        <span class="text-xs tabular-nums text-muted" x-text="m.count || ''"></span>
+                                        <div class="w-full rounded-t bg-fill-blue" :style="'height:' + Math.max(3, m.count / pcMonthMax * 88) + 'px'" :title="m.count + ' new in ' + m.label"></div>
+                                        <span class="text-xs text-muted" x-text="m.label"></span>
+                                    </div>
+                                </template>
+                            </div>
+                        </div>
+                    </section>
                 </div>
+
+                <div class="grid grid-cols-1 gap-4 lg:grid-cols-2">
+                    <!-- Largest tenants -->
+                    <section class="rounded-lg border border-line">
+                        <div class="flex items-center gap-2 border-b border-line px-4 py-2.5">
+                            <h2 class="flex-1 text-sm font-semibold text-text">Largest tenants</h2>
+                            <button type="button" @click="navigate('admin-tenants')" class="text-xs text-accent hover:underline">All tenants</button>
+                        </div>
+                        <ul class="flex flex-col divide-y divide-line px-4 py-1">
+                            <template x-for="t in (pcOverview?.largest || [])" :key="'lg-' + t.id">
+                                <li>
+                                    <button type="button" @click="loadTenantDetail(t.id)" class="press flex w-full items-center gap-3 py-2.5 text-left text-[13px] hover:bg-hover sm:px-2">
+                                        <span class="min-w-0 flex-1 truncate font-medium text-text" x-text="t.name"></span>
+                                        <span :class="pcTag(PC_STATUS_TONE[t.display_status])" x-text="t.display_status"></span>
+                                        <span class="w-32 text-right tabular-nums text-muted" x-text="t.members + ' / ' + (t.limit_users ?? '∞') + ' members'"></span>
+                                    </button>
+                                </li>
+                            </template>
+                            <li x-show="pcOverview && !pcOverview.largest.length" class="py-3 text-[13px] text-muted">No tenants yet.</li>
+                        </ul>
+                    </section>
+                    <!-- Recent admin activity -->
+                    <section class="rounded-lg border border-line">
+                        <div class="flex items-center gap-2 border-b border-line px-4 py-2.5">
+                            <h2 class="flex-1 text-sm font-semibold text-text">Recent admin activity</h2>
+                            <button type="button" @click="navigate('admin-audit')" class="text-xs text-accent hover:underline">Audit log</button>
+                        </div>
+                        <ul class="flex flex-col divide-y divide-line px-4 py-1">
+                            <template x-for="e in (pcOverview?.recent || [])" :key="'ra-' + e.id">
+                                <li class="flex flex-col py-2 text-[13px]">
+                                    <span class="text-text"><span class="font-medium" x-text="e.actor_name"></span> · <span x-text="e.action.toLowerCase()"></span> <span class="text-muted" x-text="e.target"></span></span>
+                                    <span class="text-xs text-faint" x-text="pcDateTime(e.at) + (e.detail ? ' · ' + e.detail : '') + (e.reason ? ' · “' + e.reason + '”' : '')"></span>
+                                </li>
+                            </template>
+                            <li x-show="pcOverview && !pcOverview.recent.length" class="py-3 text-[13px] text-muted">No admin changes recorded yet. Changes made in this console show up here.</li>
+                        </ul>
+                    </section>
+                </div>
+                <p class="text-xs text-faint">Revenue is calculated from plan prices. Payments are handled outside Obelion.</p>
             </div>

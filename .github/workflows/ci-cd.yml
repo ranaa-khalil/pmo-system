@@ -49,13 +49,26 @@ jobs:
 
       - name: Test container starts
         run: |
+          # The container runs as the non-root "pmo" user, which can only write
+          # in /app/data and /app/uploads, so the test database lives there.
           docker run -d --name pmo-test -p 8001:8000 \
-            -e PMO_DATABASE_URL="sqlite:///./test.db" \
+            -e PMO_DATABASE_URL="sqlite:////app/data/test.db" \
             -e PMO_SECRET_KEY="test-secret" \
             -e PMO_ENV="test" \
             pmo-system:${{ github.sha }}
-          sleep 5
-          curl -s http://localhost:8001/health | grep -q "healthy"
+          # Startup creates and seeds the database: wait up to 60s for /health.
+          ok=""
+          for i in $(seq 1 30); do
+            if curl -s http://localhost:8001/health | grep -q "healthy"; then ok=1; break; fi
+            sleep 2
+          done
+          if [ -z "$ok" ]; then
+            echo "Container did not become healthy. Logs:"
+            docker logs pmo-test
+            docker rm -f pmo-test
+            exit 1
+          fi
+          echo "Container healthy after $((i * 2))s or less"
           docker stop pmo-test
           docker rm pmo-test
 

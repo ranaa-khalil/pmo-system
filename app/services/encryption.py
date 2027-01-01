@@ -32,8 +32,12 @@ def _get_fernet() -> Fernet:
         key = Fernet.generate_key().decode()
         warnings.warn(
             "INFRA_ENCRYPTION_KEY not set — using ephemeral key. "
-            "Secrets will be unreadable after restart."
+            "Secrets will be unreadable after restart.",
+            stacklevel=2,
         )
+    # Hosts such as Render generate standard base64; Fernet wants the URL-safe form.
+    if isinstance(key, str):
+        key = key.strip().replace("+", "-").replace("/", "_")
     return Fernet(key.encode() if isinstance(key, str) else key)
 
 

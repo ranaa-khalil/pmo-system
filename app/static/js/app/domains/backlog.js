@@ -8,6 +8,17 @@ backlogItems: [],
 backlogFormMode: 'feature',  // 'feature' or 'epic'
 backlogSearch: '',  // search query for backlog items
 boardGroupBy: '',  // list grouping: '' = epic, or type | priority | assignee | phase
+workQuickTitle: '',
+workQuickType: 'Story',
+backlogTypeFilter: '',
+backlogStatusFilter: '',
+backlogOwnerFilter: '',
+backlogQualityFilter: '',  // handoff 18 quality flags: '' | Overdue | No KPI | No criteria
+boardMineOnly: false,      // handoff 20 board Mine toggle
+boardReleaseFilter: '',    // handoff 20 release filter pills
+backlogSelected: [],       // handoff 18 bulk selection (x key + checkboxes)
+backlogCursor: -1,         // handoff 18 keyboard cursor (↑↓ to move)
+bulkAssignee: '',
     projectViews: [],  // saved views for this project
     viewsLoading: false,
     savingView: false,
@@ -249,19 +260,8 @@ get aiGroupedSuggestions() {
 },
 
 get backlogGrouped() {
-    if (!this.boardGroupBy || this.boardGroupBy === 'epic') return this.backlogByEpic;
-    let items = this.phaseFilter ? this.filteredBacklogItems : this.backlogItems;
-    if (this.backlogSearch && this.backlogSearch.trim()) {
-        const q = this.backlogSearch.trim().toLowerCase();
-        items = items.filter(i =>
-            (i.title || '').toLowerCase().includes(q) ||
-            (i.description || '').toLowerCase().includes(q) ||
-            (i.epic || '').toLowerCase().includes(q) ||
-            (i.acceptance_criteria || '').toLowerCase().includes(q) ||
-            (i.primary_actor || '').toLowerCase().includes(q) ||
-            (i.item_type || '').toLowerCase().includes(q)
-        );
-    }
+    if (!this.boardGroupBy || this.boardGroupBy === 'epic' || this.boardGroupBy === 'flat') return this.backlogByEpic;
+    let items = this.backlogFlatItems;
     const field = this.boardGroupBy;
     // The select's values map to the item's real properties — 'type' and
     // 'phase' don't exist on the payload (item_type / current_phase do);
@@ -278,9 +278,155 @@ get backlogGrouped() {
     return Object.keys(groups).sort().map(k => ({ key: k, label: k, items: groups[k] }));
 },
 
-get backlogByEpic() {
+// Handoff 18 filter bar options
+get backlogTypeOptions() {
+    return [...new Set(this.backlogItems.map(i => i.item_type).filter(Boolean))].sort();
+},
+get backlogStatusOptions() {
+    return [...new Set(this.backlogItems.map(i => i.status).filter(Boolean))].sort();
+},
+get backlogOwnerOptions() {
+    const seen = new Set();
+    const out = [];
+    for (const i of this.backlogItems) {
+        if (i.assigned_to && i.owner_name && !seen.has(i.assigned_to)) {
+            seen.add(i.assigned_to);
+            out.push({ id: String(i.assigned_to), name: i.owner_name });
+        }
+    }
+    return out.sort((a, b) => a.name.localeCompare(b.name));
+},
+// Handoff 18 item code: project key + id (e.g. PNU-12). The key is the
+// first word when it's already an uppercase acronym (PNU Cloud → PNU),
+// else the initials of the words.
+itemCode(item) {
+    if (!item) return '';
+    const name = this.selectedProject?.name || '';
+    const words = name.split(/\s+/).filter(Boolean);
+    let key = '';
+    if (words.length && /^[A-Z0-9]{2,5}$/.test(words[0])) {
+        key = words[0];
+    } else {
+        key = words.map(w => w[0]).join('').toUpperCase().slice(0, 3) || 'ITEM';
+    }
+    return key + '-' + item.id;
+},
+// Handoff 18 quality flags — the list's Ready column and quality filters.
+// Overdue = end_date in the past and the item is not Done (Gantt dates).
+isOverdue(item) {
+    if (!item || item.status === 'Done' || !item.end_date) return false;
+    return new Date(item.end_date + 'T23:59:59') < new Date();
+},
+itemQualityFlags(item) {
+    const flags = [];
+    if (this.isOverdue(item)) flags.push('Overdue');
+    if (!item.kpi_id) flags.push('Not linked to a KPI');
+    if (!item.acceptance_criteria) flags.push('No acceptance criteria');
+    // Requirement checks (handoff 22): the three release-gate flags — the
+    // flat state every item response carries (requirement_state).
+    const rs = item.requirement_state || {};
+    if (rs.ready === 'not_ready') flags.push('Requirement not ready');
+    if (rs.req_validated === false) flags.push('Requirement not validated');
+    if (rs.criteria_validated === false) flags.push('Criteria not validated');
+    return flags;
+},
+itemMatchesQuality(item) {
+    const f = this.backlogQualityFilter;
+    if (!f) return true;
+    if (f === 'Overdue') return this.isOverdue(item);
+    if (f === 'No KPI') return !item.kpi_id;
+    if (f === 'No criteria') return !item.acceptance_criteria;
+    const rs = item.requirement_state || {};
+    if (f === 'Req not ready') return rs.ready === 'not_ready';
+    if (f === 'Req not validated') return rs.req_validated === false;
+    if (f === 'Criteria not validated') return rs.criteria_validated === false;
+    return true;
+},
+// Handoff 18 'Shipped in v0.9.0' badge — the item's target release has
+// shipped (release lifecycle terminal state: Released).
+shippedRelease(item) {
+    if (!item || !item.target_release) return '';
+    const rel = (this.projectReleases || []).find(r =>
+        (r.version || r.name) === item.target_release && r.status === 'Released');
+    return rel ? (rel.version || rel.name) : '';
+},
+// Handoff 18: the keyboard cursor's item id (row highlight without
+// recomputing the flat list per row).
+get backlogCursorId() {
+    const list = this.backlogFlatList();
+    if (this.backlogCursor < 0 || this.backlogCursor >= list.length) return null;
+    return list[this.backlogCursor] ? list[this.backlogCursor].id : null;
+},
+// Visible rows in display order — epic view = each group's epic + features;
+// grouped view = each group's items; flat view = the pool.
+backlogFlatList() {
+    if (this.backlogView !== 'list') return [];
+    if (this.boardGroupBy === 'flat') return this.backlogFlatItems;
+    if (this.boardGroupBy && this.boardGroupBy !== 'epic') {
+        return this.backlogGrouped.flatMap(g => g.items);
+    }
+    return this.backlogByEpic.flatMap(g => [g.epicItem, ...g.items].filter(Boolean));
+},
+backlogMoveCursor(dir) {
+    const list = this.backlogFlatList();
+    if (!list.length) return;
+    if (this.backlogCursor < 0) this.backlogCursor = dir > 0 ? 0 : list.length - 1;
+    else this.backlogCursor = Math.min(list.length - 1, Math.max(0, this.backlogCursor + dir));
+    this.$nextTick(() => {
+        const rows = document.querySelectorAll('[data-backlog-row]');
+        const row = rows[Math.min(this.backlogCursor, rows.length - 1)];
+        if (row) row.scrollIntoView({ block: 'nearest' });
+    });
+},
+backlogToggleSelect(id) {
+    const i = this.backlogSelected.indexOf(id);
+    if (i >= 0) this.backlogSelected.splice(i, 1);
+    else this.backlogSelected.push(id);
+},
+// Handoff 18 bulk bar: advance phase / assign / delete on the selection.
+async bulkAdvancePhase() {
+    const targets = this.backlogItems.filter(i => this.backlogSelected.includes(i.id) && this.canAdvanceItem(i.current_phase));
+    for (const t of targets) {
+        try { await this.advanceBacklogItem(t.id); } catch (e) { /* keep going */ }
+    }
+    this.backlogSelected = [];
+},
+async bulkAssign() {
+    if (!this.bulkAssignee) return;
+    const targets = this.backlogItems.filter(i => this.backlogSelected.includes(i.id));
+    for (const t of targets) {
+        try {
+            await this.api('PATCH', `/backlog/${t.id}`, { assigned_to: this.bulkAssignee === 'unassigned' ? null : this.bulkAssignee });
+        } catch (e) { /* keep going */ }
+    }
+    this.bulkAssignee = '';
+    this.backlogSelected = [];
+    if (this.selectedProject) await this.loadBacklog(this.selectedProject.id);
+    this.showToast('Selection updated', 'success');
+},
+async bulkDelete() {
+    const targets = this.backlogItems.filter(i => this.backlogSelected.includes(i.id));
+    for (const t of targets) {
+        try { await this.deleteBacklogItem(t.id); } catch (e) { /* keep going */ }
+    }
+    this.backlogSelected = [];
+},
+get visibleBacklogCount() {
+    // Handoff 18 meta line: 'Showing N of N' — counts follow the active view.
+    if (this.backlogView === 'list' && this.boardGroupBy === 'flat') return this.backlogFlatItems.length;
+    if (this.backlogView === 'list' && this.boardGroupBy && this.boardGroupBy !== 'epic') {
+        return this.backlogGrouped.reduce((n, g) => n + g.items.length, 0);
+    }
+    return this.backlogByEpic.reduce((n, g) => n + g.items.length + (g.epicItem ? 1 : 0), 0);
+},
+// One shared filter chain — the pool every Work view reads (epic groups,
+// group-by, flat table, board). Quality flags + the handoff 18 filter bar.
+get backlogFlatItems() {
     let items = this.phaseFilter ? this.filteredBacklogItems : this.backlogItems;
-    // Apply search filter
+    if (this.backlogTypeFilter) items = items.filter(i => (i.item_type || '') === this.backlogTypeFilter);
+    if (this.backlogStatusFilter) items = items.filter(i => (i.status || '') === this.backlogStatusFilter);
+    if (this.backlogOwnerFilter) items = items.filter(i => String(i.assigned_to || '') === this.backlogOwnerFilter);
+    if (this.backlogQualityFilter) items = items.filter(i => this.itemMatchesQuality(i));
     if (this.backlogSearch && this.backlogSearch.trim()) {
         const q = this.backlogSearch.trim().toLowerCase();
         items = items.filter(i =>
@@ -292,6 +438,10 @@ get backlogByEpic() {
             (i.item_type || '').toLowerCase().includes(q)
         );
     }
+    return items;
+},
+get backlogByEpic() {
+    let items = this.backlogFlatItems;
     const epicItems = items.filter(i => i.item_type === 'Epic');
     const featureItems = items.filter(i => i.item_type !== 'Epic');
     const groups = {};
@@ -318,15 +468,14 @@ get backlogByEpic() {
 
 // Avatar colors based on name
 avatarColor(name) {
-    // Identity family only: indigo→violet shades + rose/amber accents —
-    // no blue/cyan/teal (the house palette bans them as identity colors).
+    // Handoff tone pairs (bg-tone-X-bg + text-tone-X), dark-aware.
     const colors = [
-        'bg-gradient-to-br from-violet-400 to-purple-500',
-        'bg-gradient-to-br from-indigo-400 to-violet-500',
-        'bg-gradient-to-br from-rose-400 to-rose-500',
-        'bg-gradient-to-br from-amber-400 to-amber-500',
-        'bg-gradient-to-br from-fuchsia-400 to-violet-500',
-        'bg-gradient-to-br from-violet-300 to-indigo-400',
+        'bg-tone-purple-bg text-tone-purple',
+        'bg-tone-blue-bg text-tone-blue',
+        'bg-tone-red-bg text-tone-red',
+        'bg-tone-yellow-bg text-tone-yellow',
+        'bg-tone-pink-bg text-tone-pink',
+        'bg-tone-green-bg text-tone-green',
     ];
     const hash = name.charCodeAt(0) % colors.length;
     return colors[hash];
@@ -345,6 +494,61 @@ renderMarkdown(text) {
     return autolinkRefs('<div class="md-content">' + text.replace(/\n/g, '<br>') + '</div>');
 },
 
+// Requirement checks (handoff 21/22): the drawer's panel. The bundle lives
+// on the fresh item row (openWorkItem → /backlog/{id}); the stamping
+// endpoints return the replacement bundle, so the panel updates in place.
+get workRequirement() {
+    return this.workDetail?.item?.requirement || null;
+},
+async setRequirementReady(value) {
+    try {
+        const resp = await this.api('POST', `/backlog/${this.selectedWorkItem.id}/requirement-ready`, { value });
+        if (this.workDetail?.item) this.workDetail.item.requirement = resp.requirement;
+        this.showToast(value === null ? 'Following the rule again' : (value === 'ready' ? 'Marked ready (by hand)' : 'Marked not ready (by hand)'), 'success');
+    } catch (e) { this.showToast(e.message, 'error'); }
+},
+async validateRequirement(who, clear) {
+    try {
+        const resp = await this.api('POST', `/backlog/${this.selectedWorkItem.id}/validate-requirement`, { who, clear: !!clear });
+        if (this.workDetail?.item) this.workDetail.item.requirement = resp.requirement;
+        this.showToast(clear ? 'Sign-off removed' : 'Requirement validation signed', 'success');
+    } catch (e) { this.showToast(e.message, 'error'); }
+},
+async validateCriteria(who, clear) {
+    try {
+        const resp = await this.api('POST', `/backlog/${this.selectedWorkItem.id}/validate-criteria`, { who, clear: !!clear });
+        if (this.workDetail?.item) this.workDetail.item.requirement = resp.requirement;
+        this.showToast(clear ? 'Sign-off removed' : 'Criteria validation signed', 'success');
+    } catch (e) { this.showToast(e.message, 'error'); }
+},
+// Dependencies (handoff 21): '+ Add a dependency…' over the project's flat
+// items, minus the item itself and its existing dependencies.
+get workDependencyOptions() {
+    const self = this.selectedWorkItem;
+    if (!self) return [];
+    const existing = new Set([
+        ...((this.workDetail?.item?.depends_on || []).map(d => d.id)),
+        ...((self.depends_on || []).map(d => d.id)),
+    ]);
+    return (this.backlogFlatItems || []).filter(i => i.id !== self.id && !existing.has(i.id));
+},
+async addWorkDependency(depId) {
+    try {
+        const resp = await this.api('POST', `/backlog/${this.selectedWorkItem.id}/dependencies/${depId}`);
+        if (this.workDetail?.item) this.workDetail.item.depends_on = resp.depends_on;
+        if (this.selectedWorkItem) this.selectedWorkItem.depends_on = resp.depends_on;
+        this.workDependencyPickerOpen = false;
+        this.showToast('Dependency added', 'success');
+    } catch (e) { this.showToast(e.message, 'error'); }
+},
+async removeWorkDependency(depId) {
+    try {
+        const resp = await this.api('DELETE', `/backlog/${this.selectedWorkItem.id}/dependencies/${depId}`);
+        if (this.workDetail?.item) this.workDetail.item.depends_on = resp.depends_on;
+        if (this.selectedWorkItem) this.selectedWorkItem.depends_on = resp.depends_on;
+        this.showToast('Dependency removed', 'success');
+    } catch (e) { this.showToast(e.message, 'error'); }
+},
 async openItemRef(id) {
     // Open a #N reference — fetch the item if it is not already loaded
     const known = (this.backlogItems || []).find(i => i.id === Number(id));
@@ -446,6 +650,11 @@ async init() {
             this.authToken = null;
         }
     }
+    // A client portal session survives a page refresh.
+    if (!this.isLoggedIn && localStorage.getItem('pmo_portal_token')) {
+        this.portalMode = true;
+        this.loadPortal();
+    }
     if (this.isLoggedIn) {
         if (this.isSuperAdmin) {
             // Super admin: load admin dashboard, skip tenant data
@@ -453,23 +662,51 @@ async init() {
             this.route = 'admin-dashboard';
             await this.loadAdminInsights();
             await this.loadAdminPlans();
+            this.loadProfileStats();  // no active tenant -> zeroed stats
+            this.pcLoadMe();
         } else {
             // Tenant user: load tenant branding + workspace data
             await this.loadTenant();  // Load branding for sidebar/logo
             this.applyBranding();  // Apply CSS variables + title
-            await Promise.all([this.loadClients(), this.loadProjects(), this.loadDashboard(), this.loadRoles(), this.loadUsers(), this.loadNotifications(), this.loadActivity(), this.checkAIStatus()]);
+            await Promise.all([this.loadClients(), this.loadProjects(), this.loadDashboard(), this.loadRoles(), this.loadUsers(), this.loadNotifications(), this.loadActivity(), this.checkAIStatus(), this.loadPreferences(), this.loadProfileStats(), this.loadAnnouncement()]);
             // Poll notifications every 30 seconds
             setInterval(() => this.loadNotifications(), 30000);
         }
+        // URL routing (screens 02/03/05): a shared path like /tasks or
+        // /decisions boots straight into that view. Project hash deep-links
+        // (#/p/{id}/{tab}) keep working via the projectRouteEffect.
+        this.initFromURL();
+        // Keyboard hub (⌘K / ⌘J / ⌘\ / ?) — bound on restore too (login()
+        // binds it, but a restored session never went through login()).
+        this.initPaletteShortcuts();
+        this.initTheme();
+        if (!this._popstateBound) {
+            this._popstateBound = true;
+            window.addEventListener('popstate', () => this.initFromURL());
+        }
     }
+    // One sign-in per browser: when another tab signs in or out as someone
+    // else, this tab follows it instead of keeping (and later restoring) the old one.
+    const tokenUser = (t) => { try { return JSON.parse(atob(t.split('.')[1].replace(/-/g, '+').replace(/_/g, '/'))).sub; } catch { return null; } };
+    window.addEventListener('storage', (e) => {
+        if (e.key !== 'pmo_token' || e.newValue === this.authToken) return;
+        if (e.newValue && this.authToken && tokenUser(e.newValue) === tokenUser(this.authToken)) {
+            this.authToken = e.newValue;  // same person, fresher token
+            return;
+        }
+        if (!e.newValue) { window.location.replace('/login'); return; }
+        window.location.reload();
+    });
     // Sliding session: refresh the token before the 8h expiry (at 6h mark),
     // then keep it fresh every 30 minutes of activity.
     const REFRESH_MS = 30 * 60 * 1000;
     setInterval(async () => {
         if (!this.isLoggedIn || document.hidden) return;  // only active tabs
         try {
+            // Another tab signed someone else in: never write over that.
+            if (localStorage.getItem('pmo_token') !== this.authToken) return;
             const res = await this.api('POST', '/auth/refresh');
-            if (res && res.access_token) {
+            if (res && res.access_token && localStorage.getItem('pmo_token') === this.authToken) {
                 this.authToken = res.access_token;
                 localStorage.setItem('pmo_token', res.access_token);
             }
@@ -489,6 +726,27 @@ async loadBacklog() {
         this.loadAvailableDeps(this.selectedProject.id, this.editingBacklogId || 0);
     } catch {
         this.backlogItems = [];
+    }
+},
+
+// Quick add (handoff 18): type a title and press Enter
+async quickAddWorkItem() {
+    const title = (this.workQuickTitle || '').trim();
+    if (!title) return;
+    try {
+        await this.api('POST', `/projects/${this.selectedProject.id}/backlog`, {
+            project_id: this.selectedProject.id,
+            title,
+            item_type: this.workQuickType || 'Story',
+            priority: 'Medium',
+            current_phase: 'Requirements',
+            status: 'Draft',
+        });
+        this.workQuickTitle = '';
+        await this.loadBacklog();
+        this.showToast('Item added', 'success');
+    } catch (e) {
+        this.showToast(e.message || 'Could not add the item', 'error');
     }
 },
 
@@ -627,20 +885,17 @@ buildBacklogBoard() {
     // The pool honors the SAME phase-filter rail and search box the list uses —
     // before this the chips and search were dead controls on the board (they
     // never reached buildBacklogBoard). GitHub-parity filter behavior.
-    let pool = (this.backlogItems || []).filter(i => i.item_type !== 'Epic');
+    let pool = this.backlogFlatItems.filter(i => i.item_type !== 'Epic');
     if (this.phaseFilter && this.phaseFilter.length) {
         pool = pool.filter(i => this.phaseFilter.includes(i.current_phase));
     }
-    if (this.backlogSearch && this.backlogSearch.trim()) {
-        const q = this.backlogSearch.trim().toLowerCase();
-        pool = pool.filter(i =>
-            (i.title || '').toLowerCase().includes(q) ||
-            (i.description || '').toLowerCase().includes(q) ||
-            (i.epic || '').toLowerCase().includes(q) ||
-            (i.acceptance_criteria || '').toLowerCase().includes(q) ||
-            (i.primary_actor || '').toLowerCase().includes(q) ||
-            (i.item_type || '').toLowerCase().includes(q)
-        );
+    // Handoff 20: Mine toggle + release filter pills on the board.
+    if (this.boardMineOnly && this.currentUser) {
+        const mine = pool.filter(i => !i.assigned_to || String(i.assigned_to) === String(this.currentUser.id));
+        if (mine.length) pool = mine;
+    }
+    if (this.boardReleaseFilter) {
+        pool = pool.filter(i => (i.target_release || '') === this.boardReleaseFilter);
     }
     const lanePhases = rail
         ? rail.phases.filter(p => !p.is_release_stage).map(p => p.name)
@@ -823,7 +1078,21 @@ workRailPhaseNames() {
     if (anyRail) return names;
     return this.observedPhaseNames(this.workItems || []);
 },
-buildWorkBoard() {
+priorityBarClass(priority, bar) {
+        // Proto 05 card: 4 bars, fill count by priority (Low 1 / Medium 2 /
+        // High 3 / Critical 4); Critical fills red, the rest muted.
+        const n = priority === 'Critical' ? 4 : priority === 'High' ? 3
+            : priority === 'Low' ? 1 : 2;
+        if (bar > n) return 'bg-tone-gray-bg';
+        return priority === 'Critical' ? 'bg-tone-red' : 'bg-muted';
+    },
+
+    itemInitials(name) {
+        if (!name) return '';
+        return name.split(/\s+/).filter(Boolean).map(w => w[0]).slice(0, 2).join('').toUpperCase();
+    },
+
+    buildWorkBoard() {
     // One lane per group; Epic-type items are not work (they're groupings)
     const pool = this.workFiltered.filter(i => i.item_type !== 'Epic');
     const groupBy = this.workGroupBy || 'phase';
@@ -842,6 +1111,19 @@ buildWorkBoard() {
         if (stragglers.length && this.workBoardColumns.length) {
             this.workBoardColumns[this.workBoardColumns.length - 1].items.push(...stragglers);
         }
+        // Blocked lane (handoff 05's standing 6th column): blocked items leave
+        // their phase lane and gather in a dedicated red-badged lane at the end.
+        // Always rendered, like the phase lanes — an empty Blocked lane is real
+        // state, not an omission.
+        const blockedItems = pool.filter(i => i.blocked);
+        const bset = new Set(blockedItems.map(i => i.id));
+        for (const lane of this.workBoardColumns) {
+            if (lane.kind === 'phase') lane.items = lane.items.filter(i => !bset.has(i.id));
+        }
+        this.workBoardColumns.push({
+            key: 'blocked', label: 'Blocked', kind: 'blocked',
+            items: blockedItems.sort((a, b) => this.boardItemCompare(a, b)),
+        });
         return;
     }
     this.workBoardColumns = this.workGroupLanes(pool, groupBy);
@@ -853,6 +1135,10 @@ workLaneFor(item, groupBy) {
     if (groupBy === 'assignee') {
         if (item.assigned_to == null) return { key: 'unassigned', label: 'Unassigned' };
         return { key: String(item.assigned_to), label: item.assigned_to_name || 'User #' + item.assigned_to };
+    }
+    if (groupBy === 'project') {
+        const label = item.project || this.projectName(item.project_id) || '—';
+        return { key: String(item.project_id ?? '—'), label };
     }
     const field = groupBy === 'epic' ? 'epic' : 'item_type';
     const value = (item[field] || '').trim();
@@ -881,6 +1167,86 @@ workGroupLanes(items, groupBy) {
 get workListGrouped() {
     // List view shares the group-by chips: sections per value, payload order inside
     return this.workGroupLanes(this.workFiltered, this.workGroupBy || 'phase');
+},
+get workListGroups() {
+    // proto 18: the List body groups by epic; Flat renders one table
+    if (this.workListFlat) return [{ key: 'flat', label: '', items: this.workFiltered }];
+    const groups = new Map();
+    for (const it of this.workFiltered) {
+        const k = it.epic || 'No epic';
+        if (!groups.has(k)) groups.set(k, { key: k, label: k, items: [] });
+        groups.get(k).items.push(it);
+    }
+    return [...groups.values()];
+},
+get workFlatList() {
+    // Cursor order = the rendered order (groups flattened)
+    return this.workListGroups.flatMap(g => g.items);
+},
+setWorkListFlat(v) {
+    this.workListFlat = v;
+    this.workCursor = -1;
+},
+workListCursorMove(dir) {
+    const list = this.workFlatList;
+    if (!list.length) return;
+    this.workCursor = Math.max(0, Math.min(list.length - 1, (this.workCursor < 0 ? (dir > 0 ? -1 : 0) : this.workCursor) + dir));
+},
+workListEnter() {
+    const it = this.workFlatList[this.workCursor];
+    if (it) this.openWorkItem(it);
+},
+workListSelect() {
+    const it = this.workFlatList[this.workCursor];
+    if (!it) return;
+    if (this.workSelected.has(it.id)) this.workSelected.delete(it.id);
+    else this.workSelected.add(it.id);
+},
+workPriorityChip(p) {
+    if (p === 'Critical') return 'bg-tone-red-bg text-tone-red';
+    if (p === 'High') return 'bg-tone-orange-bg text-tone-orange';
+    if (p === 'Low') return 'bg-tone-gray-bg text-faint';
+    return 'bg-tone-gray-bg text-muted';
+},
+workRelFormat(rel) {
+    // proto 18: 'v0.9.0' verbatim
+    return rel || '\u2014';
+},
+async workQuickAdd() {
+    // Quick add: type a title and press Enter (proto 18) — project-scoped
+    const title = (this.workQuickText || '').trim();
+    if (!title) return;
+    if (!this.workProjectFilter) {
+        this.showToast('Pick a project in the filters first \u2014 quick add lands in that project', 'info');
+        return;
+    }
+    try {
+        await this.api('POST', `/projects/${this.workProjectFilter}/backlog`, { title, item_type: this.workQuickType, project_id: Number(this.workProjectFilter) });
+        this.workQuickText = '';
+        this.showToast('Item added', 'success');
+        this.loadWork();
+    } catch (e) {
+        console.error('workQuickAdd', e);
+        this.showToast('Could not add the item', 'error');
+    }
+},
+exportWorkCSV() {
+    // CSV export of the filtered list (proto 18 toolbar)
+    const cols = ['Code', 'Title', 'Project', 'Type', 'Phase', 'Status', 'Priority', 'Release', 'Owner', 'GitHub'];
+    const esc = v => '"' + String(v == null ? '' : v).replace(/"/g, '""') + '"';
+    const rows = this.workFiltered.map(it => [
+        it.item_code || ('#' + it.id), it.title, it.project, it.item_type || 'Feature',
+        it.phase || it.current_phase || '', it.status || '', it.priority || '',
+        it.target_release || '', it.assigned_to_name || '',
+        it.github_issue_number ? ('#' + it.github_issue_number + ' ' + (it.github_state || '')) : '',
+    ].map(esc).join(','));
+    const csv = [cols.map(esc).join(','), ...rows].join('\n');
+    const blob = new Blob([csv], { type: 'text/csv' });
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = 'work.csv';
+    a.click();
+    URL.revokeObjectURL(a.href);
 },
 workLaneLabel(laneKey) {
     const lane = (this.workBoardColumns || []).find(l => l.key === laneKey);
@@ -1106,11 +1472,11 @@ async exportToGithub(itemIds) {
         this.githubExportResult = await this.api('POST', `/projects/${projectId}/github/export`, { item_ids: itemIds || [] });
         const r = this.githubExportResult;
         if (r.exported > 0) {
-            this.showToast(`Exported ${r.exported} item(s) to GitHub`, 'success');
+            this.showToast(`Exported ${r.exported} item${(r.exported) === 1 ? '' : 's'} to GitHub`, 'success');
         } else if (r.skipped > 0 && r.exported === 0) {
-            this.showToast(`All ${r.skipped} item(s) already synced`, 'info');
+            this.showToast(`All ${r.skipped} item${(r.skipped) === 1 ? '' : 's'} already synced`, 'info');
         } else if (r.failed > 0) {
-            this.showToast(`Export failed for ${r.failed} item(s)`, 'error');
+            this.showToast(`Export failed for ${r.failed} item${(r.failed) === 1 ? '' : 's'}`, 'error');
         } else {
             this.showToast('No items to export', 'info');
         }
@@ -1129,11 +1495,11 @@ async importFromGithub() {
         this.githubImportResult = await this.api('POST', `/projects/${projectId}/github/import`);
         const r = this.githubImportResult;
         if (r.updated > 0) {
-            this.showToast(`Synced from GitHub: ${r.updated} item(s) updated, ${r.closed_count} closed`, 'success');
+            this.showToast(`Synced from GitHub: ${r.updated} item${(r.updated) === 1 ? '' : 's'} updated, ${r.closed_count} closed`, 'success');
         } else if (r.failed > 0 && r.updated === 0) {
-            this.showToast(`Sync failed for ${r.failed} item(s)`, 'error');
+            this.showToast(`Sync failed for ${r.failed} item${(r.failed) === 1 ? '' : 's'}`, 'error');
         } else {
-            this.showToast(`All ${r.unchanged} item(s) up to date`, 'info');
+            this.showToast(`All ${r.unchanged} item${(r.unchanged) === 1 ? '' : 's'} up to date`, 'info');
         }
         await this.loadBacklog();
         await this.loadGithubSyncStatus(projectId);
@@ -1443,16 +1809,16 @@ canAdvanceItem(phase) {
 phaseDotColor(phase) {
     // Cosmetic lane dot — Software lanes keep today's colors, every other
     // phase the neutral dot (colors never gate behavior).
-    return { Development: 'bg-brand-500', Testing: 'bg-amber-400', 'Ready for UAT': 'bg-emerald-400', 'Off-rail': 'bg-ink-300' }[phase] || 'bg-violet-300';
+    return { Development: 'bg-fill-blue', Testing: 'bg-fill-orange', 'Ready for UAT': 'bg-fill-green', 'Off-rail': 'bg-tone-gray-bg' }[phase] || 'bg-tone-purple-bg';
 },
 
 priorityColor(priority) {
     return {
-        'Critical': 'bg-rose-50 text-rose-700',
-        'High': 'bg-amber-50 text-amber-700',
-        'Medium': 'bg-violet-50 text-violet-700',
-        'Low': 'bg-ink-100 text-ink-600',
-    }[priority] || 'bg-ink-100 text-ink-600';
+        'Critical': 'bg-tone-red-bg text-tone-red',
+        'High': 'bg-tone-orange-bg text-tone-orange',
+        'Medium': 'bg-tone-yellow-bg text-tone-yellow',
+        'Low': 'bg-callout text-muted',
+    }[priority] || 'bg-callout text-muted';
 },
 
 };

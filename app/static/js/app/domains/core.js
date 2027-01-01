@@ -11,6 +11,15 @@ loginForm: { email: '', password: '' },
 showPassword: false,
 registerForm: { full_name: '', email: '', password: '', tenant_name: '' },
 loginError: '',
+loginTouched: { email: false, password: false },
+get loginEmailError() {
+    const email = (this.loginForm.email || '').trim();
+    if (!email) return 'Enter your work email';
+    return /^\S+@\S+\.\S+$/.test(email) ? '' : "That doesn't look like an email address";
+},
+get loginPasswordError() {
+    return this.loginForm.password ? '' : 'Enter your password';
+},
 
 
 // ===== App state =====
@@ -18,6 +27,14 @@ route: 'today',
 clients: [],
 projects: [],
 projectFilter: '',
+projectStatusFilter: 'all',
+projectSearch: '',
+inviteOpen: false,
+usersLoading: false,
+profileStats: { open_items: 0, open_tasks: 0, gate_roles: 0, roles: [] },
+    profileForm: { name: '', title: '', department: '', tone: 'blue' },
+    pwForm: { current: '', next: '', confirm: '' },
+    prefs: {},
 clientModalOpen: false,
 projectModalOpen: false,
 editingClient: {},
@@ -202,15 +219,15 @@ notifIcon(type) {
 
 notifColor(type) {
     const colors = {
-        approval_request: 'bg-blue-50 text-blue-600',
-        approval_approved: 'bg-emerald-50 text-emerald-600',
-        approval_rejected: 'bg-rose-50 text-rose-600',
-        task_due: 'bg-amber-50 text-amber-600',
-        task_overdue: 'bg-rose-50 text-rose-600',
-        release_advanced: 'bg-violet-50 text-violet-600',
-        item_sent_back: 'bg-orange-50 text-orange-600',
+        approval_request: 'bg-tone-blue-bg text-tone-blue',
+        approval_approved: 'bg-tone-green-bg text-tone-green',
+        approval_rejected: 'bg-tone-red-bg text-tone-red',
+        task_due: 'bg-tone-yellow-bg text-tone-yellow',
+        task_overdue: 'bg-tone-red-bg text-tone-red',
+        release_advanced: 'bg-tone-purple-bg text-accent',
+        item_sent_back: 'bg-tone-orange-bg text-tone-orange',
     };
-    return colors[type] || 'bg-ink-100 text-ink-600';
+    return colors[type] || 'bg-callout text-muted';
 },
 
 formatTimeAgo(dateStr) {
@@ -225,6 +242,17 @@ formatTimeAgo(dateStr) {
     return date.toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
 },
 
+// Handoff 02: the home Recent activity rows carry absolute timestamps
+// ('9 Dec 2026, 02:00'). formatTimeAgo stays for the notification panel.
+formatTimeAbs(dateStr) {
+    if (!dateStr) return '';
+    const d = new Date(dateStr);
+    if (isNaN(d)) return '';
+    const date = d.toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' });
+    const time = d.toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit', hour12: false });
+    return date + ', ' + time;
+},
+
 activityIcon(action) {
     const icons = {
         created: '✨', updated: '✏️', deleted: '🗑️', advanced: '➡️',
@@ -236,12 +264,12 @@ activityIcon(action) {
 
 activityColor(action) {
     const colors = {
-        created: 'text-emerald-500', updated: 'text-blue-500',
-        deleted: 'text-rose-500', advanced: 'text-violet-500',
-        approved: 'text-emerald-500', rejected: 'text-rose-500',
-        assigned: 'text-amber-500', sent_back: 'text-orange-500',
+        created: 'text-tone-green', updated: 'text-tone-blue',
+        deleted: 'text-tone-red', advanced: 'text-accent',
+        approved: 'text-tone-green', rejected: 'text-tone-red',
+        assigned: 'text-tone-yellow', sent_back: 'text-tone-orange',
     };
-    return colors[action] || 'text-ink-400';
+    return colors[action] || 'text-faint';
 },
 
 async loadProjectHealth(projectId) {
@@ -253,17 +281,17 @@ async loadProjectHealth(projectId) {
 },
 
 healthColor(score) {
-    if (score >= 80) return 'text-emerald-600 bg-emerald-50';
-    if (score >= 60) return 'text-amber-600 bg-amber-50';
-    if (score >= 40) return 'text-orange-600 bg-orange-50';
-    return 'text-rose-600 bg-rose-50';
+    if (score >= 80) return 'text-tone-green bg-tone-green-bg';
+    if (score >= 60) return 'text-tone-yellow bg-tone-yellow-bg';
+    if (score >= 40) return 'text-tone-orange bg-tone-orange-bg';
+    return 'text-tone-red bg-tone-red-bg';
 },
 
 healthBarColor(score) {
-    if (score >= 80) return 'bg-emerald-500';
-    if (score >= 60) return 'bg-amber-500';
-    if (score >= 40) return 'bg-orange-500';
-    return 'bg-rose-500';
+    if (score >= 80) return 'bg-fill-green';
+    if (score >= 60) return 'bg-fill-orange';
+    if (score >= 40) return 'bg-fill-orange';
+    return 'bg-fill-red';
 },
 
 exportBacklog(projectId) {
@@ -284,6 +312,8 @@ exportKPIs(projectId) {
 
 // ===== Auth =====
 async login() {
+    this.loginTouched = { email: true, password: true };
+    if (this.loginEmailError || this.loginPasswordError) return;
     this.loginLoading = true;
     this.loginError = '';
     try {
@@ -293,6 +323,29 @@ async login() {
             body: JSON.stringify(this.loginForm),
         });
         const data = await res.json();
+        if (!res.ok && res.status === 401) {
+            // Client accounts use the same visible form, but retain a scoped
+            // portal token and never enter the staff workspace.
+            const portalRes = await fetch('/api/portal/login', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                    email: this.loginForm.email,
+                    password: this.loginForm.password,
+                    passcode: this.loginForm.password,
+                }),
+            });
+            if (!portalRes.ok) throw new Error('Invalid email or password');
+            const portal = await portalRes.json();
+            localStorage.setItem('pmo_portal_token', portal.access_token);
+            this.portalSession = portal.client;
+            this.portalMode = true;
+            this.loginForm = { email: '', password: '' };
+            this.loginTouched = { email: false, password: false };
+            await this.loadPortal();
+            window.history.replaceState({}, '', '/portal');
+            return;
+        }
         if (!res.ok) throw new Error(data.detail || 'Login failed');
         this.authToken = data.access_token;
         localStorage.setItem('pmo_token', this.authToken);
@@ -300,18 +353,24 @@ async login() {
         this.currentUser = user;
         this.isLoggedIn = true;
         this.loginForm = { email: '', password: '' };
+        this.loginTouched = { email: false, password: false };
         if (user.system_role === 'super_admin') {
             this.resetBranding();  // Super admin: no tenant branding
             this.route = 'admin-dashboard';
             await this.loadAdminInsights();
             await this.loadAdminPlans();
+            this.pcLoadMe();
+            this.navigate('admin-dashboard');
         } else {
             this.route = 'today';
             await this.loadTenant();  // Load tenant branding for sidebar/logo
             this.applyBranding();  // Apply CSS variables + title
             this.initPaletteShortcuts();  // Global ⌘K/Ctrl+K
-            await Promise.all([this.loadClients(), this.loadProjects(), this.loadToday(), this.loadRoles(), this.loadNotifications(), this.loadActivity(), this.checkAIStatus(), this.loadPreferences(), this.loadSlack()]);
+            await Promise.all([this.loadClients(), this.loadProjects(), this.loadToday(), this.loadRoles(), this.loadNotifications(), this.loadActivity(), this.checkAIStatus(), this.loadPreferences(), this.loadSlack(), this.loadProfileStats(), this.loadAnnouncement()]);
             setInterval(() => this.loadNotifications(), 30000);
+            const next = new URLSearchParams(window.location.search).get('next');
+            const nextRoute = next && this.routeFromPath(next);
+            this.navigate(nextRoute || 'today');
         }
     } catch (e) {
         this.loginError = e.message;
@@ -415,6 +474,16 @@ logout() {
 
 navigate(route) {
     if (this.route === 'dashboard' && route !== 'dashboard') { this.destroyCharts(); }
+    // Stale-overlay rule (handoff 21): the item drawer must never stay
+    // mounted behind another page — close it whenever navigation leaves
+    // the project workspace.
+    if (route !== 'project-detail' && this.selectedWorkItem) { this.closeWorkItem(); }
+    // Platform admins live in the console; tenant users never see it.
+    if (this.currentUser) {
+        const adminRoute = String(route).startsWith('admin-') || route === 'profile';
+        if (this.isSuperAdmin && !adminRoute) route = 'admin-dashboard';
+        else if (!this.isSuperAdmin && String(route).startsWith('admin-')) route = 'today';
+    }
     this.route = route;
     if (route === 'roadmap') {
         this.loadAllRoadmaps().then(() => {
@@ -439,12 +508,92 @@ navigate(route) {
         // here (the 16-query burst is heavy; Refresh covers staleness).
         if (!this.dashStats) this.loadDashboard(); }
     if (route === 'tasks') { this.loadTasks(); }
+    if (route === 'reports') { this.loadReports(); this.loadReportAccess(); }
+    if (route === 'team') { this.canManageUsers ? this.loadUserAccounts() : this.loadUsers(); }
     if (route === 'today') { this.loadToday(); }
     if (route === 'work') { this.loadWork(); if (this.workViewMode === 'timeline') this.syncWorkGantt(); }
     if (route === 'settings') { this.loadItemTypes(); }
     if (route === 'projects' || route === 'project-detail') { this.loadItemTypes(); }
-    if (route === 'settings') { this.loadTenant(); this.loadMembers(); this.loadIntegrations(); this.loadTenantLimits(); this.loadAutomation(); this.loadLifecycle(); this.loadOfficerStatus(); }
-    if (route === 'admin-dashboard' || route === 'admin-tenants' || route === 'admin-plans') { this.loadAdminInsights(); this.loadAdminPlans(); }
+    if (route === 'settings') { this.loadTenant(); this.loadMembers(); this.loadUserAccounts(); this.loadIntegrations(); this.loadTenantLimits(); this.loadAutomation(); this.loadLifecycle(); this.loadOfficerStatus(); }
+    if (route === 'admin-roles') { this.pcSettingsTab = 'roles'; this.route = route = 'admin-settings'; }
+    if (route.startsWith('admin-')) { if (!this.pcMe) this.pcLoadMe(); }
+    if (route === 'admin-dashboard') { this.selectedTenantDetail = null; this.loadConsoleOverview(); this.loadAdminPlans(); }
+    if (route === 'admin-tenants') { this.loadConsoleTenants(); this.loadAdminPlans(); if (!this.pcSettings) this.loadPlatformSettings(); }
+    if (route === 'admin-plans') { this.selectedTenantDetail = null; this.loadAdminPlans(); }
+    if (route === 'admin-users') { this.selectedTenantDetail = null; this.loadAdminUsers(); }
+    if (route === 'admin-reporting') { this.selectedTenantDetail = null; this.loadReporting(); }
+    if (route === 'admin-audit') { this.selectedTenantDetail = null; this.loadAudit(); }
+    if (route === 'admin-settings') {
+        this.selectedTenantDetail = null; this.loadPlatformSettings(); this.loadAdminPlans();
+        const tab = new URLSearchParams(window.location.search).get('tab');
+        if (tab) this.pcSettingsTab = tab;
+        if (this.pcSettingsTab === 'roles') this.loadCustomRoles();
+    }
+    // Per-screen document title (handoff 01-04): '<Page> · <app name>'.
+    const brand = (this.tenantBranding && this.tenantBranding.app_name) || 'Obelion PMO';
+    document.title = this.pageTitle ? this.pageTitle + ' · ' + brand : brand + ' — PMO System';
+    // URL routing (screens 02/03/05): every nav paints a shareable path.
+    // The legacy '#/p/{id}/{tab}' project deep-link machinery stays.
+    const path = this.pathForRoute(route);
+    if (path && window.location.pathname !== path) {
+        try { window.history.pushState({ route }, '', path); } catch { /* ignore */ }
+    }
+},
+
+// ===== URL routing (redesign Phase 2, screens 02/03/05) =====
+// Real paths instead of a single SPA state: /tasks, /work, /decisions, ...
+// The project hash deep-links (#/p/{id}/{tab}) stay for existing shares.
+ROUTE_PATHS: {
+    today: '/home', tasks: '/tasks', work: '/work', roadmap: '/roadmap',
+    decisions: '/decisions', projects: '/projects', clients: '/clients',
+    team: '/team', profile: '/profile',
+    settings: '/settings', docs: '/docs', dashboard: '/dashboard',
+    reports: '/reports',
+    'admin-dashboard': '/admin', 'admin-tenants': '/admin/tenants', 'admin-plans': '/admin/plans',
+    'admin-users': '/admin/users', 'admin-reporting': '/admin/reporting', 'admin-audit': '/admin/audit',
+    'admin-settings': '/admin/settings', 'admin-roles': '/admin/roles',
+},
+pathForRoute(route) {
+    return this.ROUTE_PATHS[route] || null;
+},
+routeFromPath(path) {
+    const clean = (path || '/').replace(/\/+$/, '') || '/';
+    for (const [route, p] of Object.entries(this.ROUTE_PATHS)) {
+        if (p === clean) return route;
+    }
+    return null;
+},
+initFromURL() {
+    const path = window.location.pathname;
+    // /projects/{id} → the existing project hash deep-link (screen 05):
+    // rewrite to /projects/#/p/{id} and let the proven machinery open it.
+    const pm = path.match(/^\/projects\/(\d+)(?:\/([a-z-]+))?/);
+    if (pm) {
+        // The opener needs a tab (#/p/{id}/{tab}); no trailing slash, so the
+        // list route's own path write doesn't wipe the hash.
+        const tab = this.isValidProjectTab(pm[2]) ? pm[2] : 'cockpit';
+        try { window.history.replaceState({}, '', '/projects#/p/' + pm[1] + '/' + tab); } catch { /* ignore */ }
+        this._projectLinkBoot = true;
+        this.tryProjectDeepLink();
+        return;
+    }
+    let route = this.routeFromPath(path);
+    // The boot pass right after a /projects/{id} link: the project is opening,
+    // so don't send it back to the list (once only; Back still works after).
+    if (route === 'projects' && this._projectLinkBoot) { this._projectLinkBoot = false; return; }
+    if (this.isSuperAdmin && !(route || '').startsWith('admin-') && route !== 'profile') route = 'admin-dashboard';
+    if (this.isSuperAdmin && route === this.route) {
+        // Boot already set the route: still load its data and fix the address.
+        this.navigate(route);
+    } else if (route && route !== this.route && route !== 'project-detail') {
+        this.navigate(route);
+    } else if (route === 'today' && !this.today && !this.todayLoading) {
+        // Restore path: the boot above leaves this.route at its default
+        // ('today'), so the navigate() branch never runs and loadToday()
+        // would never fire — Home rendered empty (no home summary,
+        // needs-you, drift radar) until the user navigated away and back.
+        this.loadToday();
+    }
 },
 
 async loadAllRoadmaps() {
@@ -464,8 +613,26 @@ initPaletteShortcuts() {
         if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') {
             e.preventDefault();
             this.togglePalette();
+        } else if ((e.metaKey || e.ctrlKey) && e.key === '\\') {
+            // Screens 02/46: ⌘\ collapses the sidebar (persisted).
+            e.preventDefault();
+            this.toggleSidebarCollapsed();
+        } else if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'j') {
+            // Screens 02/31: ⌘J opens Copilot — the topbar button's label.
+            e.preventDefault();
+            this.toggleCopilot();
         } else if (e.key === 'Escape' && this.paletteOpen) {
             this.closePalette();
+        } else if (e.key === 'Escape' && this.shortcutsOpen) {
+            this.shortcutsOpen = false;
+        } else if (e.key === '?' && !this.paletteOpen && !this.shortcutsOpen) {
+            // Screens 02/33: "?" opens the shortcuts sheet — not while typing.
+            const t = e.target;
+            const tag = t && (t.tagName || '').toLowerCase();
+            if (tag === 'input' || tag === 'textarea' || tag === 'select' || (t && t.isContentEditable)) return;
+            if (this.paletteOpen || this.copilotOpen || this.notifPanelOpen) return;
+            e.preventDefault();
+            this.shortcutsOpen = true;
         }
     });
 },
@@ -476,6 +643,11 @@ openPalette() {
     this.paletteOpen = true;
     // Tasks may not be loaded yet — fetch in the background
     if (this.tasks.length === 0 && this.isLoggedIn) this.loadTasks();
+    // Work items too (screens 03/05: the palette is the workspace search)
+    if ((this.workItems || []).length === 0 && this.isLoggedIn) this.loadWork();
+    // Insights (screen 32: Gates/Blocked/Late/KPIs) need the today + dashboards
+    if (!this.today && this.isLoggedIn) this.loadToday();
+    if (!this.dashStats && this.isLoggedIn) this.loadDashboard();
     this.$nextTick(() => {
         const el = document.getElementById('palette-input');
         if (el) el.focus();
@@ -489,40 +661,74 @@ get paletteResults() {
     // current view" is the first result when a project is open, and the
     // kickoff/guided capabilities stay reachable without the drawer tabs.
     const aiCommands = [
-        { type: 'ai_ask', label: this.selectedProject ? `Ask AI about ${this.selectedProject.name}` : 'Ask AI about the current view', icon: '⚡', sub: 'AI' },
-        { type: 'ai_intake', label: 'New project kickoff', icon: '⚡', sub: 'AI' },
-        { type: 'ai_feature', label: 'Feature intake', icon: '⚡', sub: 'AI' },
-        { type: 'ai_risk', label: 'Risk entry', icon: '⚡', sub: 'AI' },
-        { type: 'ai_release', label: 'Release planning', icon: '⚡', sub: 'AI' },
-        { type: 'ai_escalation', label: 'Escalation', icon: '⚡', sub: 'AI' },
-        { type: 'ai_draft', label: 'Draft status update', icon: '⚡', sub: 'AI' },
+        { type: 'new_project', label: 'New project', icon: '＋', sub: '⏎', section: 'Actions' },
+        { type: 'copilot', label: 'Ask Copilot', icon: '⚡', sub: '⌘J', section: 'Actions' },
+        { type: 'dark_mode', label: 'Switch to dark mode', icon: '◐', sub: '', section: 'Actions' },
+        { type: 'ai_ask', label: this.selectedProject ? `Ask AI about ${this.selectedProject.name}` : 'Ask AI about the current view', icon: '⚡', sub: 'AI', section: 'Actions' },
+        { type: 'ai_intake', label: 'New project kickoff', icon: '⚡', sub: 'AI', section: 'Actions' },
+        { type: 'ai_feature', label: 'Feature intake', icon: '⚡', sub: 'AI', section: 'Actions' },
+        { type: 'ai_risk', label: 'Risk entry', icon: '⚡', sub: 'AI', section: 'Actions' },
+        { type: 'ai_release', label: 'Release planning', icon: '⚡', sub: 'AI', section: 'Actions' },
+        { type: 'ai_escalation', label: 'Escalation', icon: '⚡', sub: 'AI', section: 'Actions' },
+        { type: 'ai_draft', label: 'Draft status update', icon: '⚡', sub: 'AI', section: 'Actions' },
     ];
     for (const a of aiCommands) {
         if (!q || a.label.toLowerCase().includes(q) || a.sub.toLowerCase().includes(q)) results.push(a);
     }
     const views = [
-        { type: 'view', label: 'Today', route: 'today', icon: '📅', sub: 'View' },
-        { type: 'view', label: 'Work', route: 'work', icon: '🗂️', sub: 'View' },
-        { type: 'view', label: 'Roadmap', route: 'roadmap', icon: '🛣️', sub: 'View' },
-        { type: 'view', label: 'Dashboard', route: 'dashboard', icon: '📊', sub: 'View' },
-        { type: 'view', label: 'Clients', route: 'clients', icon: '🏢', sub: 'View' },
-        { type: 'view', label: 'Projects', route: 'projects', icon: '📁', sub: 'View' },
-        { type: 'view', label: 'My Tasks', route: 'tasks', icon: '✅', sub: 'View' },
-        { type: 'view', label: 'Settings', route: 'settings', icon: '⚙️', sub: 'View' },
+        { type: 'view', label: 'Home', route: 'today', icon: '📅', sub: 'View', section: 'Pages' },
+        { type: 'view', label: 'Tasks', route: 'tasks', icon: '✅', sub: 'View', section: 'Pages' },
+        { type: 'view', label: 'Work board', route: 'work', icon: '🗂️', sub: 'View', section: 'Pages' },
+        { type: 'view', label: 'Roadmap', route: 'roadmap', icon: '🛣️', sub: 'View', section: 'Pages' },
+        { type: 'view', label: 'Decisions', route: 'decisions', icon: '⚖️', sub: 'View', section: 'Pages' },
+        { type: 'view', label: 'Reports', route: 'reports', icon: '📈', sub: 'View', section: 'Pages' },
+        { type: 'view', label: 'All projects', route: 'projects', icon: '📁', sub: 'View', section: 'Pages' },
+        { type: 'view', label: 'Clients', route: 'clients', icon: '🏢', sub: 'View', section: 'Pages' },
+        { type: 'view', label: 'Team', route: 'team', icon: '👥', sub: 'View', section: 'Pages' },
+        { type: 'view', label: 'Settings', route: 'settings', icon: '⚙️', sub: 'View', section: 'Pages' },
     ];
     for (const v of views) {
         if (!q || v.label.toLowerCase().includes(q)) results.push(v);
     }
     for (const p of this.projects) {
-        if (!q || p.name.toLowerCase().includes(q)) results.push({ type: 'project', label: p.name, icon: '📁', sub: 'Project' });
+        if (!q || p.name.toLowerCase().includes(q)) results.push({ type: 'project', label: p.name, project: p, icon: '📁', sub: 'Project', section: 'Pages' });
+    }
+    // Screen 32 insights: Gates / Blocked / Late / KPIs over the live data.
+    const gates = ((this.today || {}).needs_you || []).filter(r => r.kind === 'approval').length;
+    const blockedRow = ((this.today || {}).needs_you || []).find(r => r.kind === 'blocked');
+    const lateRow = (((this.today || {}).drift_radar || {}).records || [])[0];
+    const kpis = ((this.dashStats || {}).kpi_progress || []);
+    if (!q || 'gates'.includes(q) || 'wait'.includes(q)) results.push({ type: 'insight_gates', label: `Gates ${gates} wait on you`, sub: 'Insight', section: 'Insights' });
+    if (blockedRow && (!q || (blockedRow.title || '').toLowerCase().includes(q) || 'blocked'.includes(q))) {
+        results.push({ type: 'insight_blocked', label: `Blocked ${blockedRow.title}`, item: blockedRow, sub: 'Insight', section: 'Insights' });
+    }
+    if (lateRow && (!q || (lateRow.title || '').toLowerCase().includes(q) || 'late'.includes(q))) {
+        results.push({ type: 'insight_late', label: `Late ${lateRow.drift_days || 0} days: ${lateRow.title}`, release: lateRow, sub: 'Insight', section: 'Insights' });
+    }
+    if (kpis.length && (!q || 'kpis'.includes(q))) {
+        results.push({ type: 'insight_kpis', label: `KPIs ${kpis.length} off target: ${kpis[0].name}`, kpi: kpis[0], sub: 'Insight', section: 'Insights' });
     }
     for (const c of this.clients) {
-        if (!q || c.name.toLowerCase().includes(q)) results.push({ type: 'client', label: c.name, icon: '🏢', sub: 'Client' });
+        if (!q || c.name.toLowerCase().includes(q)) results.push({ type: 'client', label: c.name, icon: '🏢', sub: 'Client', section: 'Results' });
     }
     for (const t of this.tasks) {
-        if (!q || (t.title || '').toLowerCase().includes(q)) results.push({ type: 'task', label: t.title, task: t, icon: '✅', sub: 'Task' });
+        if (!q || (t.title || '').toLowerCase().includes(q)) results.push({ type: 'task', label: t.title, task: t, icon: '✅', sub: 'Task', section: 'Results' });
     }
-    return results.slice(0, 12);
+    // Screens 03/05: the palette is the workspace search — backlog items,
+    // decisions, people and releases are searchable too.
+    for (const b of (this.workItems || [])) {
+        if (!q || (b.title || '').toLowerCase().includes(q)) results.push({ type: 'item', label: b.title, item: b, icon: '🗂️', sub: 'Item', section: 'Results' });
+    }
+    for (const d of (this.decisions || [])) {
+        if (!q || (d.title || '').toLowerCase().includes(q)) results.push({ type: 'decision', label: d.title, decision: d, icon: '⚖️', sub: 'Decision', section: 'Results' });
+    }
+    for (const m of (this.members || [])) {
+        if (!q || (m.full_name || m.name || '').toLowerCase().includes(q)) results.push({ type: 'person', label: m.full_name || m.name, member: m, icon: '👤', sub: 'Person', section: 'Results' });
+    }
+    for (const r of ((this.selectedProject || {}).releases || [])) {
+        if (!q || (r.name || '').toLowerCase().includes(q)) results.push({ type: 'release', label: r.name, release: r, icon: '🚀', sub: 'Release', section: 'Results' });
+    }
+    return results.slice(0, 16);
 },
 paletteHandleKey(e) {
     if (e.key === 'ArrowDown') {
@@ -539,13 +745,34 @@ paletteHandleKey(e) {
 },
 paletteGo(result) {
     this.closePalette();
-    if (result.type === 'view') { this.navigate(result.route); }
-    else if (result.type === 'project') { this.navigate('projects'); }
+    if (result.type === 'view' && result.route === 'team') {
+        this.navigate('team');
+    }
+    else if (result.type === 'view') { this.navigate(result.route); }
+    else if (result.type === 'insight_gates') { this.navigate('today'); }
+    else if (result.type === 'insight_blocked' && result.item) { this.openWorkItem(result.item); }
+    else if (result.type === 'insight_late' && result.release) { this.openDriftRelease(result.release); }
+    else if (result.type === 'insight_kpis' && result.kpi) { this.openProjectRef(result.kpi.project_id, result.kpi.project_name); }
+    else if (result.type === 'project') {
+        // Deep-link straight into the project (screens 02/03 project rows)
+        if (result.project) { this.openProjectRef(result.project.id, result.project.name); }
+        else { this.navigate('projects'); }
+    }
     else if (result.type === 'client') { this.navigate('clients'); }
     else if (result.type === 'task') { this.navigate('tasks'); this.openTaskModal(result.task); }
+    else if (result.type === 'item') { this.openWorkItem(result.item); }
+    else if (result.type === 'decision') { this.openDecision(result.decision); }
+    else if (result.type === 'person') {
+        // The directory is the Team page (screen 12).
+        this.navigate('team');
+    }
+    else if (result.type === 'release') { this.openRelease(result.release); }
     // Rethink MVP #4: AI commands — ask is a launcher (pre-filled input, no
     // surprise LLM call); capabilities reuse the existing starters.
     else if (result.type === 'ai_ask') { this.aiAskCurrentView(); }
+    else if (result.type === 'new_project') { this.openNewProjectWizard(); }
+    else if (result.type === 'copilot') { this.copilotOpen = true; if (!this.copilotMessages.length) this.seedCopilotGreeting(); }
+    else if (result.type === 'dark_mode') { this.themePref = this.themePref === 'dark' ? 'light' : 'dark'; this.applyTheme(); }
     else if (result.type === 'ai_intake') { this.copilotStartProjectKickoff(); }
     else if (result.type === 'ai_feature') { this.copilotStartFeatureIntake(); }
     else if (result.type === 'ai_risk') { this.copilotStartRiskIntake(); }
@@ -610,6 +837,12 @@ async sendSlackDigest() {
 async loadPreferences() {
     try {
         const prefs = await this.api('GET', '/me/preferences');
+        if (prefs.theme && ['light', 'dark', 'system'].includes(prefs.theme)) {
+            // Per-user theme wins over the localStorage default
+            this.themePref = prefs.theme;
+            try { localStorage.setItem('obelion-pmo:theme', prefs.theme); } catch { /* ignore */ }
+        }
+        this.initTheme();
         if (prefs.task_view_mode && ['list', 'board', 'calendar'].includes(prefs.task_view_mode)) {
             this.taskViewMode = prefs.task_view_mode;
         }
@@ -703,6 +936,71 @@ copyShareLink(link) {
         () => this.showToast('Share link copied', 'success'),
         () => window.prompt('Copy this share link:', url),
     );
+},
+
+
+// ===== Theme: Light / Dark / Match system (redesign Phase 1) =====
+// Stored per user — localStorage for the pre-paint inline script (no flash),
+// /me/preferences 'theme' as the per-user store. The inline head script
+// applies .dark before first paint; this section owns switches afterwards.
+themePref: (() => { try { return localStorage.getItem('obelion-pmo:theme') || 'system'; } catch { return 'system'; } })(),
+themeMqBound: false,
+uiDark: false,
+
+resolvedTheme() {
+    const pref = this.themePref || 'system';
+    if (pref === 'system') {
+        try { return window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light'; }
+        catch { return 'light'; }
+    }
+    return pref;
+},
+applyTheme() {
+    const dark = this.resolvedTheme() === 'dark';
+    document.documentElement.classList.toggle('dark', dark);
+    document.documentElement.classList.toggle('light', !dark);
+    // Reactive mirror so the topbar sun/moon button re-renders.
+    this.uiDark = dark;
+},
+// Topbar theme button (screen 02): a plain light↔dark toggle — 'system' stays
+// available via the user menu / settings switch, not the top bar.
+toggleThemeLightDark() {
+    this.setTheme(this.resolvedTheme() === 'dark' ? 'light' : 'dark');
+},
+themeDark() {
+    return this.resolvedTheme() === 'dark';
+},
+setTheme(pref) {
+    if (!['light', 'dark', 'system'].includes(pref)) return;
+    // Cross-fade colours briefly so the switch feels smooth, not a flash.
+    document.documentElement.classList.add('theme-transition');
+    setTimeout(() => document.documentElement.classList.remove('theme-transition'), 260);
+    this.themePref = pref;
+    this.applyTheme();
+    try { localStorage.setItem('obelion-pmo:theme', pref); } catch { /* ignore */ }
+    if (this.isLoggedIn) {
+        this.api('PUT', '/me/preferences', { key: 'theme', value: pref }).catch(() => {});
+    }
+},
+cycleTheme() {
+    const order = ['light', 'dark', 'system'];
+    this.setTheme(order[(order.indexOf(this.themePref) + 1) % order.length]);
+},
+themeTooltip() {
+    const label = { light: 'Light', dark: 'Dark', system: 'Match system' };
+    const order = ['light', 'dark', 'system'];
+    const next = order[(order.indexOf(this.themePref) + 1) % order.length];
+    return `${label[this.themePref]} · switch to ${label[next]}`;
+},
+initTheme() {
+    this.applyTheme();
+    if (this.themeMqBound) return;
+    this.themeMqBound = true;
+    try {
+        window.matchMedia('(prefers-color-scheme: dark)').addEventListener('change', () => {
+            if (this.themePref === 'system') this.applyTheme();
+        });
+    } catch { /* older browsers: no addEventListener on MediaQueryList */ }
 },
 
 };

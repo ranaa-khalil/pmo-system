@@ -24,6 +24,17 @@ engagementHealth: {},        // project id → GET /api/projects/{id}/health
 // behind it. A client has few engagements, so the fan-out stays small.
 async loadClientEngagements() {
     if (!this.selectedClient) return;
+    // Details form (handoff 11): seed from the selected client + the AM select
+    this.clientDetailsForm = {
+        name: this.selectedClient.name || '',
+        contact_name: this.selectedClient.contact_name || '',
+        contact_email: this.selectedClient.contact_email || '',
+        description: this.selectedClient.description || '',
+        account_manager_id: this.selectedClient.account_manager_id ? String(this.selectedClient.account_manager_id) : '',
+    };
+    this.clientDetailsDirty = false;
+    // the AM select needs the tenant's users (lazy once per session)
+    if (!(this.users || []).length) this.loadUsers();
     this.engagementsLoading = true;
     try {
         const rows = (await this.api('GET', `/engagements?client_id=${this.selectedClient.id}&per_page=200`)).engagements || [];
@@ -60,23 +71,41 @@ async loadEngagementProjectHealth(projectId) {
     } catch { /* chips stay hidden for this project */ }
 },
 
+// Flat per-project cards for the proto 11 Engagements section: one compact
+// card per engagement-wrapped project (avatar + name + status + stat chips).
+get clientEngagementProjects() {
+    const rows = [];
+    let i = 0;
+    for (const e of (this.clientEngagements || [])) {
+        for (const p of (e.projects?.items || [])) {
+            rows.push({ ...p, engagement: e.name, idx: i++ });
+        }
+    }
+    return rows;
+},
+
+avatarTone(idx) {
+    const tones = ['bg-tone-purple-bg text-tone-purple', 'bg-tone-blue-bg text-tone-blue'];
+    return tones[idx % 2];
+},
+
 // Chip class maps — literal strings (the css-coverage guard requires literal
 // class strings; the house pattern is the mapping table). Lifecycle:
 // active = emerald, paused = amber, closed = ink.
 engagementStatusChipClass(status) {
     const map = {
-        active: 'bg-emerald-50 text-emerald-600',
-        paused: 'bg-amber-50 text-amber-600',
-        closed: 'bg-ink-100 text-ink-500',
+        active: 'bg-tone-green-bg text-tone-green',
+        paused: 'bg-tone-yellow-bg text-tone-yellow',
+        closed: 'bg-callout text-muted',
     };
     return map[status] || map.closed;
 },
 
 engagementStatusDotClass(status) {
     const map = {
-        active: 'bg-emerald-400',
-        paused: 'bg-amber-400',
-        closed: 'bg-ink-300',
+        active: 'bg-fill-green',
+        paused: 'bg-fill-orange',
+        closed: 'bg-tone-gray-bg',
     };
     return map[status] || map.closed;
 },
@@ -96,5 +125,49 @@ engagementDate(d) {
     if (isNaN(date.getTime())) return d;
     return date.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' });
 },
+async saveClientDetails() {
+        if (!this.clientDetailsDirty || this.clientDetailsSaving) return;
+        this.clientDetailsSaving = true;
+        try {
+            const f = this.clientDetailsForm;
+            const body = {
+                name: f.name,
+                contact_name: f.contact_name || null,
+                description: f.description || null,
+            };
+            if (f.contact_email) body.contact_email = f.contact_email;
+            await this.api('PUT', '/clients/' + this.selectedClient.id, body);
+            // Account manager changes go through the dedicated endpoint
+            const currentAm = this.selectedClient.account_manager_id ? String(this.selectedClient.account_manager_id) : '';
+            if ((f.account_manager_id || '') !== currentAm) {
+                await this.api('POST', `/clients/${this.selectedClient.id}/account-manager`, { account_manager_id: f.account_manager_id || null });
+            }
+            this.selectedClient = { ...this.selectedClient, ...body, account_manager_id: f.account_manager_id || null };
+            this.clientDetailsDirty = false;
+            this.toast = { show: true, message: 'Client details saved', type: 'success' };
+            setTimeout(() => { this.toast.show = false; }, 3000);
+        } catch (e) {
+            this.toast = { show: true, message: e.message || 'Could not save client details', type: 'error' };
+            setTimeout(() => { this.toast.show = false; }, 3000);
+        } finally {
+            this.clientDetailsSaving = false;
+        }
+    },
+    resetClientDetails() {
+        const c = this.selectedClient;
+        this.clientDetailsForm = {
+            name: c?.name || '', contact_name: c?.contact_name || '',
+            contact_email: c?.contact_email || '', description: c?.description || '',
+            account_manager_id: c?.account_manager_id ? String(c.account_manager_id) : '',
+        };
+        this.clientDetailsDirty = false;
+    },
+    openPortalPreview(c) {
+        // The portal preview opens the client-facing portal view (Phase 7's
+        // /portal route once live; for now the overview modal explains scope)
+        this.portalSetupFor = null;
+        this.toast = { show: true, message: 'Portal preview opens with the portal route (Phase 7)', type: 'info' };
+        setTimeout(() => { this.toast.show = false; }, 3000);
+    },
 
 };

@@ -23,6 +23,7 @@ export function captureBox(boxId = 'capture') {
         result: null,
         checked: {},
         parkProjectId: '',
+        previewType: 'Feature',
 
         store() {
             const root = document.querySelector(ROOT_SELECTOR);
@@ -31,6 +32,29 @@ export function captureBox(boxId = 'capture') {
 
         checkedCount() {
             return Object.values(this.checked).filter(Boolean).length;
+        },
+
+        get captureParsed() {
+            // Quick-capture parse preview (screen 03): strip priority
+            // keywords from the title, detect type/priority from keywords.
+            const raw = (this.notes || '').trim();
+            if (!raw) return null;
+            let text = raw;
+            let priority = null;
+            const prio = [['critical', 'Critical'], ['urgent', 'Critical'], ['asap', 'Critical'],
+                ['high', 'High'], ['medium', 'Medium'], ['med', 'Medium'], ['low', 'Low']];
+            for (const [kw, label] of prio) {
+                const re = new RegExp(',?\\s*' + kw + '\\b', 'i');
+                if (re.test(text)) { priority = label; text = text.replace(re, ''); break; }
+            }
+            let type = 'Feature';
+            const types = [['bug', 'Bug'], ['story', 'Story'], ['chore', 'Chore']];
+            for (const [kw, label] of types) {
+                if (new RegExp('\\b' + kw + '\\b', 'i').test(text)) { type = label; break; }
+            }
+            text = text.replace(/[,;\s]+$/, '').trim();
+            if (text) text = text.charAt(0).toUpperCase() + text.slice(1);
+            return { title: text, type, priority };
         },
 
         confirmDisabled() {

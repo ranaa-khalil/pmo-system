@@ -1,0 +1,170 @@
+            <!-- ============ ADMIN: USERS ============
+                 Everyone across tenants, and the platform admins with their roles. -->
+            <div x-show="route === 'admin-users' && !selectedTenantDetail" x-cloak class="view-enter mx-auto flex w-full max-w-[1200px] flex-col gap-6 pb-16">
+                <div>
+                    <h1 class="text-[28px] font-bold tracking-tight text-text">Users</h1>
+                    <p class="mt-1.5 max-w-2xl text-[15px] text-muted">Find anyone on the platform, reset access, and manage who can use this console.</p>
+                </div>
+
+                <div class="-mb-2 flex gap-1 border-b border-line" role="tablist" aria-label="Users">
+                    <template x-for="t in [['tenant','Tenant users'],['platform','Platform admins']]" :key="t[0]">
+                        <button @click="adminUsersTab = t[0]; loadAdminUsers()" role="tab" :aria-selected="adminUsersTab === t[0] ? 'true' : 'false'"
+                                :class="adminUsersTab === t[0] ? 'border-text font-medium text-text' : 'border-transparent text-muted hover:text-text'"
+                                class="-mb-px border-b-2 px-3 py-2 text-[13px] transition-colors" x-text="t[1]"></button>
+                    </template>
+                </div>
+
+                <!-- Platform admins: what each role can do -->
+                <template x-if="adminUsersTab === 'platform'">
+                    <div class="flex flex-col gap-4">
+                        <div class="grid grid-cols-1 gap-3 md:grid-cols-2 xl:grid-cols-4">
+                            <template x-for="r in pcRoles" :key="'rc-' + r.id">
+                                <div class="rounded-lg border border-line p-4">
+                                    <span :class="pcTag(r.tone)">
+                                        <svg class="h-[11px] w-[11px]" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.4" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>
+                                        <span x-text="r.name"></span>
+                                    </span>
+                                    <p class="mt-2 text-[13px] text-muted" x-text="r.summary"></p>
+                                    <p class="mt-2 text-xs text-faint" x-text="(adminUsers || []).filter(a => a.role === r.id).length + (((adminUsers || []).filter(a => a.role === r.id).length) === 1 ? ' admin' : ' admins') + ''"></p>
+                                </div>
+                            </template>
+                        </div>
+                        <div class="flex flex-wrap items-center gap-3">
+                            <p class="flex-1 text-[13px] text-muted">Everyone who can sign in to this console. There must always be at least one Super admin.</p>
+                            <button type="button" @click="openAddAdmin()" :disabled="pcMe && !pcCan('admins')" :title="pcMe && !pcCan('admins') ? 'Only a Super admin can manage platform admins.' : ''"
+                                    class="press inline-flex h-8 select-none items-center gap-1.5 whitespace-nowrap rounded-md bg-accent px-3 text-[13px] font-medium text-on-accent shadow-[inset_0_-1px_0_rgba(0,0,0,0.12)] hover:bg-accent-hover disabled:cursor-not-allowed disabled:opacity-50">
+                                <span aria-hidden="true">+</span> Add admin
+                            </button>
+                        </div>
+                    </div>
+                </template>
+
+                <!-- Tenant users: filters -->
+                <div x-show="adminUsersTab === 'tenant'" class="flex flex-wrap items-center gap-2">
+                    <div class="relative min-w-[220px] flex-1">
+                        <svg class="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-faint" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path stroke-linecap="round" d="m20 20-3.5-3.5"/></svg>
+                        <input x-model="adminUserSearch" type="search" placeholder="Search name or email" aria-label="Search users"
+                               class="h-8 w-full rounded-md border border-line bg-bg pl-8 pr-2.5 text-sm text-text placeholder:text-faint hover:border-faint focus:border-accent focus:outline-none">
+                    </div>
+                    <select x-model="adminUserTenant" aria-label="Tenant" class="h-8 w-52 cursor-pointer rounded-md border border-line bg-bg px-2.5 pr-7 text-sm text-text hover:border-faint focus:border-accent focus:outline-none">
+                        <option value="">All tenants</option>
+                        <template x-for="t in [...new Map(adminUsers.map(u => [u.tenant_id, u.tenant_name])).entries()]" :key="'ut-' + t[0]"><option :value="t[0]" x-text="t[1]"></option></template>
+                    </select>
+                    <select x-model="adminUserRole" aria-label="Role" class="h-8 w-44 cursor-pointer rounded-md border border-line bg-bg px-2.5 pr-7 text-sm text-text hover:border-faint focus:border-accent focus:outline-none">
+                        <template x-for="f in [['all','Any role'],['company_admin','Company Admin'],['account_manager','Account Manager'],['project_manager','Project Manager'],['team_member','Team Member']]" :key="'ur-' + f[0]">
+                            <option :value="f[0]" x-text="f[1]"></option>
+                        </template>
+                    </select>
+                    <span class="text-[13px] text-muted" x-text="filteredAdminUsers.length + (filteredAdminUsers.length === 1 ? ' user' : ' users')"></span>
+                </div>
+
+                <div class="overflow-x-auto rounded-lg border border-line">
+                    <table class="w-full min-w-[720px] text-[13px]">
+                        <thead>
+                            <tr class="border-b border-line bg-side text-left text-xs text-muted">
+                                <th class="px-4 py-2 font-medium" x-text="adminUsersTab === 'platform' ? 'Admin' : 'User'"></th>
+                                <th x-show="adminUsersTab === 'tenant'" class="px-3 py-2 font-medium">Tenant</th>
+                                <th class="px-3 py-2 font-medium">Role</th>
+                                <th class="px-3 py-2 font-medium">Status</th>
+                                <th class="px-3 py-2 text-right font-medium">Actions</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            <template x-for="u in filteredAdminUsers" :key="u.id + '-' + (u.tenant_id || 0)">
+                                <tr class="border-b border-line last:border-0">
+                                    <td class="px-4 py-2.5">
+                                        <div class="font-medium text-text"><span x-text="u.name"></span><span x-show="u.is_you" class="font-normal text-muted"> (you)</span></div>
+                                        <div class="text-xs text-muted" x-text="u.email"></div>
+                                    </td>
+                                    <td x-show="adminUsersTab === 'tenant'" class="px-3 py-2.5">
+                                        <button type="button" @click="openTenantDetail(u.tenant_id)" class="text-text hover:underline" x-text="u.tenant_name"></button>
+                                        <span x-show="u.tenant_status && u.tenant_status !== 'active'" :class="pcTag('orange')" class="ml-1" x-text="u.tenant_status"></span>
+                                    </td>
+                                    <td class="px-3 py-2.5">
+                                        <template x-if="adminUsersTab === 'platform' && pcCan('admins') && !u.is_you">
+                                            <select :value="u.role" @change="pcSetAdminRole(u, $event.target.value)" :aria-label="'Role of ' + u.name"
+                                                    class="h-7 cursor-pointer rounded-md border border-transparent bg-transparent px-1.5 pr-6 text-[13px] text-text hover:border-line focus:border-accent focus:outline-none">
+                                                <template x-for="r in pcRoles" :key="'ro-' + u.id + r.id"><option :value="r.id" :selected="r.id === u.role" x-text="r.name"></option></template>
+                                            </select>
+                                        </template>
+                                        <template x-if="adminUsersTab === 'platform' && !(pcCan('admins') && !u.is_you)">
+                                            <span :class="pcTag(PC_ROLE_TONE[u.role])" x-text="u.role || 'Super admin'"></span>
+                                        </template>
+                                        <template x-if="adminUsersTab === 'tenant'">
+                                            <span class="text-text" x-text="u.role_label"></span>
+                                        </template>
+                                    </td>
+                                    <td class="px-3 py-2.5"><span :class="pcTag(u.is_active ? 'green' : 'gray')" x-text="u.is_active ? 'Active' : 'Turned off'"></span></td>
+                                    <td class="whitespace-nowrap px-3 py-2.5 text-right">
+                                        <button type="button" @click="adminSetPassword(u)" :disabled="pcMe && !pcCan('users')" class="rounded-md px-2 py-1 text-xs font-medium text-muted hover:bg-hover hover:text-text disabled:opacity-40">Set password</button>
+                                        <button type="button" x-show="!u.is_you" @click="adminToggleUser(u)" :disabled="pcMe && !pcCan(adminUsersTab === 'platform' ? 'admins' : 'users')"
+                                                class="rounded-md px-2 py-1 text-xs font-medium disabled:opacity-40" :class="u.is_active ? 'text-tone-red hover:bg-tone-red-bg' : 'text-tone-green hover:bg-tone-green-bg'"
+                                                x-text="u.is_active ? 'Turn off' : 'Turn on'"></button>
+                                    </td>
+                                </tr>
+                            </template>
+                        </tbody>
+                    </table>
+                    <p x-show="!filteredAdminUsers.length" class="py-8 text-center text-[13px] text-muted">No users match.</p>
+                </div>
+                <p x-show="adminUsersTab === 'tenant'" class="text-xs text-faint">Each tenant's Company Admin sets roles and project access in their own Settings → Users.</p>
+            </div>
+
+            <!-- Add a platform admin -->
+            <div x-show="pcAdminModal.open" x-cloak class="fixed inset-0 z-50 flex items-center justify-center p-4" @keydown.escape.window="pcAdminModal.open = false" role="dialog" aria-modal="true" aria-label="Add a platform admin">
+                <div class="absolute inset-0 bg-black/30" @click="pcAdminModal.open = false"></div>
+                <div class="relative w-full max-w-md rounded-xl border border-line bg-bg shadow-pop">
+                    <div class="border-b border-line px-5 py-3"><h2 class="text-[15px] font-semibold text-text">Add a platform admin</h2></div>
+                    <div class="flex flex-col gap-4 px-5 py-4">
+                        <label class="flex flex-col gap-1.5">
+                            <span class="text-[13px] font-medium text-text">Name</span>
+                            <input type="text" x-model="pcAdminModal.f.name" class="h-8 w-full rounded-md border border-line bg-bg px-2.5 text-sm text-text hover:border-faint focus:border-accent focus:outline-none">
+                            <span x-show="pcAdminModal.tried && pcAdminErrs.name" class="text-xs text-tone-red" x-text="pcAdminErrs.name"></span>
+                        </label>
+                        <label class="flex flex-col gap-1.5">
+                            <span class="text-[13px] font-medium text-text">Email</span>
+                            <input type="email" x-model="pcAdminModal.f.email" class="h-8 w-full rounded-md border border-line bg-bg px-2.5 text-sm text-text hover:border-faint focus:border-accent focus:outline-none">
+                            <span x-show="pcAdminModal.tried && pcAdminErrs.email" class="text-xs text-tone-red" x-text="pcAdminErrs.email"></span>
+                        </label>
+                        <label class="flex flex-col gap-1.5">
+                            <span class="text-[13px] font-medium text-text">Password</span>
+                            <input type="text" autocomplete="new-password" x-model="pcAdminModal.f.password" class="h-8 w-full rounded-md border border-line bg-bg px-2.5 text-sm text-text hover:border-faint focus:border-accent focus:outline-none">
+                            <span class="text-xs text-muted">At least 8 characters. Share it with them securely.</span>
+                            <span x-show="pcAdminModal.tried && pcAdminErrs.password" class="text-xs text-tone-red" x-text="pcAdminErrs.password"></span>
+                        </label>
+                        <label class="flex flex-col gap-1.5">
+                            <span class="text-[13px] font-medium text-text">Role</span>
+                            <select x-model="pcAdminModal.f.role" class="h-8 w-full cursor-pointer rounded-md border border-line bg-bg px-2.5 pr-7 text-sm text-text hover:border-faint focus:border-accent focus:outline-none">
+                                <option value="Support">Support</option>
+                                <option value="Billing">Billing</option>
+                                <option value="Customer Success">Customer Success</option>
+                                <option value="Super admin">Super admin</option>
+                            </select>
+                            <span class="text-xs text-muted" x-text="pcRoleSummary(pcAdminModal.f.role)"></span>
+                        </label>
+                        <p class="text-xs text-muted">They sign in on the same page as everyone else and go straight to this console. <button type="button" @click="pcAdminModal.open = false; pcSettingsTab = 'roles'; navigate('admin-settings')" class="text-accent hover:underline">What each role can do</button></p>
+                        <p x-show="pcAdminModal.error" class="rounded-md bg-tone-red-bg px-3 py-2 text-[13px] text-tone-red" x-text="pcAdminModal.error"></p>
+                    </div>
+                    <div class="flex justify-end gap-2 border-t border-line px-5 py-3">
+                        <button type="button" @click="pcAdminModal.open = false" class="press inline-flex h-8 items-center rounded-md border border-line px-3 text-[13px] font-medium text-text hover:bg-hover">Cancel</button>
+                        <button type="button" @click="saveAdmin()" :disabled="pcAdminModal.busy" class="press inline-flex h-8 items-center rounded-md bg-accent px-3 text-[13px] font-medium text-on-accent hover:bg-accent-hover disabled:opacity-50">Add admin</button>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Set a new password -->
+            <div x-show="pcPasswordModal.open" x-cloak class="fixed inset-0 z-50 flex items-center justify-center p-4" @keydown.escape.window="pcPasswordModal.open = false" role="dialog" aria-modal="true" aria-label="Set a new password">
+                <div class="absolute inset-0 bg-black/30" @click="pcPasswordModal.open = false"></div>
+                <div class="relative w-full max-w-sm rounded-xl border border-line bg-bg shadow-pop">
+                    <div class="border-b border-line px-5 py-3"><h2 class="text-[15px] font-semibold text-text" x-text="'New password for ' + (pcPasswordModal.user?.name || '')"></h2></div>
+                    <div class="flex flex-col gap-2 px-5 py-4">
+                        <input type="text" autocomplete="new-password" x-model="pcPasswordModal.password" aria-label="New password" class="h-8 w-full rounded-md border border-line bg-bg px-2.5 text-sm text-text hover:border-faint focus:border-accent focus:outline-none">
+                        <span class="text-xs text-muted">At least 8 characters. They're signed out everywhere and use it next time.</span>
+                        <span x-show="pcPasswordModal.tried && pcPasswordModal.password.length < 8" class="text-xs text-tone-red">At least 8 characters</span>
+                    </div>
+                    <div class="flex justify-end gap-2 border-t border-line px-5 py-3">
+                        <button type="button" @click="pcPasswordModal.open = false" class="press inline-flex h-8 items-center rounded-md border border-line px-3 text-[13px] font-medium text-text hover:bg-hover">Cancel</button>
+                        <button type="button" @click="pcSavePassword()" class="press inline-flex h-8 items-center rounded-md bg-accent px-3 text-[13px] font-medium text-on-accent hover:bg-accent-hover">Set password</button>
+                    </div>
+                </div>
+            </div>

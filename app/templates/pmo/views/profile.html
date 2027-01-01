@@ -1,0 +1,170 @@
+<!-- ============ PROFILE VIEW — screen 14 ============ -->
+<div x-show="route === 'profile'" class="view-enter flex flex-col gap-8">
+
+    <!-- Header: avatar + name + role line + Owner tag -->
+    <div class="flex flex-wrap items-center gap-4">
+        <span aria-hidden="true"
+              class="inline-flex h-14 w-14 shrink-0 items-center justify-center rounded-full text-[18px] font-semibold"
+              :class="avatarColor(currentUser?.full_name || currentUser?.name || 'U')"
+              x-text="userInitials(currentUser?.full_name || currentUser?.name || 'U')"></span>
+        <div class="min-w-0 flex-1">
+            <div class="flex flex-wrap items-center gap-2">
+                <h1 class="text-[30px] font-bold leading-tight tracking-[-0.02em] text-text sm:text-[34px]" x-text="currentUser?.full_name || currentUser?.name || 'User'"></h1>
+                <span class="inline-flex h-[22px] items-center whitespace-nowrap rounded bg-tone-purple-bg px-2 text-xs font-medium text-tone-purple"
+                      x-text="teamRoleLabel(currentUser || {})"></span>
+            </div>
+            <p class="mt-1 truncate text-[15px] text-muted"><span x-text="[currentUser?.job_title, currentUser?.department, teamRoleLabel(currentUser || {})].filter(Boolean).join(' · ') || currentUser?.email || ''"></span></p>
+        </div>
+    </div>
+
+    <!-- At-a-glance stats (screen 14): Open items / Open tasks / Gate roles -->
+    <div class="grid grid-cols-1 gap-3 sm:grid-cols-3">
+        <div class="rounded-lg border border-line bg-bg p-4">
+            <div class="text-[13px] text-muted">Open items</div>
+            <div class="mt-1 text-[26px] font-bold tabular-nums text-text" x-text="profileStats.open_items ?? 0"></div>
+        </div>
+        <div class="rounded-lg border border-line bg-bg p-4">
+            <div class="text-[13px] text-muted">Open tasks</div>
+            <div class="mt-1 text-[26px] font-bold tabular-nums text-text" x-text="profileStats.open_tasks ?? 0"></div>
+        </div>
+        <div class="rounded-lg border border-line bg-bg p-4">
+            <div class="text-[13px] text-muted">Gate roles</div>
+            <div class="mt-1 text-[26px] font-bold tabular-nums text-text" x-text="profileStats.gate_roles ?? 0"></div>
+        </div>
+    </div>
+
+    <!-- Details: full name, email (read-only), job title, department, avatar colour (handoff 14) -->
+    <div class="max-w-xl rounded-lg border border-line bg-bg p-5" x-init="initProfileForm(); $watch('currentUser', () => initProfileForm())">
+        <h3 class="mb-4 text-[14px] font-semibold text-text">Details</h3>
+        <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
+            <div class="flex flex-col gap-1.5">
+                <label class="text-[13px] font-medium text-muted" for="profile-name">Full name</label>
+                <input id="profile-name" type="text" x-model="profileForm.name" class="h-8 w-full rounded-md border border-line bg-bg px-2.5 text-sm text-text placeholder:text-faint hover:border-faint focus:border-accent focus:outline-none">
+            </div>
+            <div class="flex flex-col gap-1.5">
+                <label class="text-[13px] font-medium text-muted" for="profile-email">Email</label>
+                <div class="flex h-10 items-center rounded-md border border-line bg-callout px-2.5 text-sm text-text">
+                    <span class="truncate" x-text="currentUser?.email || '—'"></span>
+                </div>
+                <p class="text-[11px] text-faint">Ask a workspace admin to change it</p>
+            </div>
+            <div class="flex flex-col gap-1.5">
+                <label class="text-[13px] font-medium text-muted" for="profile-title">Job title</label>
+                <input id="profile-title" type="text" x-model="profileForm.title" class="h-8 w-full rounded-md border border-line bg-bg px-2.5 text-sm text-text placeholder:text-faint hover:border-faint focus:border-accent focus:outline-none">
+            </div>
+            <div class="flex flex-col gap-1.5">
+                <label class="text-[13px] font-medium text-muted" for="profile-department">Department</label>
+                <input id="profile-department" type="text" x-model="profileForm.department" class="h-8 w-full rounded-md border border-line bg-bg px-2.5 text-sm text-text placeholder:text-faint hover:border-faint focus:border-accent focus:outline-none">
+            </div>
+        </div>
+        <div class="mt-4 flex items-center gap-2">
+            <span class="text-[13px] text-muted">Avatar colour</span>
+            <template x-for="t in [['blue','bg-tone-blue'],['red','bg-tone-red'],['orange','bg-tone-orange'],['yellow','bg-tone-yellow'],['green','bg-tone-green'],['purple','bg-tone-purple'],['pink','bg-tone-pink'],['gray','bg-tone-gray']]" :key="t[0]">
+                <button type="button" :aria-label="t[0]" :aria-pressed="profileForm.tone === t[0]" @click="profileForm.tone = t[0]"
+                        class="press size-6 rounded-full" :class="t[1] + (profileForm.tone === t[0] ? ' ring-2 ring-accent ring-offset-2 ring-offset-bg' : '')"></button>
+            </template>
+        </div>
+        <div class="mt-4 flex gap-2">
+            <button @click="saveProfile()" :disabled="!profileDirty() || !(profileForm.name || '').trim()"
+                    class="press inline-flex select-none items-center justify-center gap-1.5 whitespace-nowrap rounded-md font-medium disabled:cursor-not-allowed h-8 px-3 text-[13px] bg-accent text-on-accent shadow-[inset_0_-1px_0_rgba(0,0,0,0.12)] hover:bg-accent-hover disabled:bg-hover disabled:text-faint disabled:shadow-none">Save changes</button>
+            <button @click="initProfileForm()" :disabled="!profileDirty()"
+                    class="press inline-flex select-none items-center justify-center gap-1.5 whitespace-nowrap rounded-md font-medium disabled:cursor-not-allowed h-8 px-3 text-[13px] text-muted hover:bg-hover hover:text-text disabled:text-faint disabled:hover:bg-transparent">Discard</button>
+        </div>
+    </div>
+
+    <!-- My gate roles: my RACI assignments, from each project's People tab -->
+    <div class="rounded-lg border border-line bg-bg p-5">
+        <h3 class="text-[14px] font-semibold text-text">My gate roles</h3>
+        <p class="mb-4 mt-0.5 text-[13px] text-muted">From each project's People tab</p>
+        <div class="flex flex-wrap gap-2">
+            <template x-if="(profileStats.roles || []).length === 0">
+                <span class="text-[13px] text-faint">No gate roles yet.</span>
+            </template>
+            <template x-for="(r, ri) in (profileStats.roles || [])" :key="'my-role-' + ri">
+                <button :title="r.role + ' on ' + (r.project_name || 'this project')"
+                        @click="openProjectById(r.project_id)"
+                        class="press inline-flex select-none items-center gap-1.5 rounded-md border border-line px-2 py-1 text-[13px] text-text hover:bg-hover">
+                    <span aria-hidden="true" class="inline-flex h-5 w-5 shrink-0 items-center justify-center rounded text-[10px] font-semibold"
+                          :class="projectCardTone(ri).bg + ' ' + projectCardTone(ri).text"
+                          x-text="(r.project_name || '?').charAt(0).toUpperCase()"></span>
+                    <span class="truncate" x-text="(r.project_name || '') + ' · ' + (r.role || '')"></span>
+                </button>
+            </template>
+        </div>
+    </div>
+
+    <!-- Notifications: per-event channels (handoff 14) -->
+    <div class="rounded-lg border border-line bg-bg p-5">
+        <h3 class="mb-4 text-[14px] font-semibold text-text">Notifications</h3>
+        <ul class="max-w-2xl divide-y divide-line rounded-lg border border-line">
+            <li class="flex items-center gap-3 px-4 py-3">
+                <div class="flex-1">
+                    <div class="text-sm text-text">A gate waits for my approval</div>
+                    <div class="text-xs text-muted">Email and in-app</div>
+                </div>
+                <button type="button" role="switch" :aria-checked="prefs.notify_approvals !== false" aria-label="A gate waits for my approval"
+                        @click="toggleNotifyPref('notify_approvals')" class="press relative inline-flex h-5 w-9 shrink-0 items-center rounded-full transition-colors"
+                        :class="prefs.notify_approvals !== false ? 'bg-accent' : 'bg-tone-gray-bg'">
+                    <span class="inline-block size-3.5 rounded-full bg-bg shadow transition-transform" :style="'transform: translateX(' + (prefs.notify_approvals !== false ? '18px' : '3px') + ')'"></span>
+                </button>
+            </li>
+            <li class="flex items-center gap-3 px-4 py-3">
+                <div class="flex-1">
+                    <div class="text-sm text-text">Someone comments on my items</div>
+                    <div class="text-xs text-muted">In-app</div>
+                </div>
+                <button type="button" role="switch" :aria-checked="prefs.notify_mentions !== false" aria-label="Someone comments on my items"
+                        @click="toggleNotifyPref('notify_mentions')" class="press relative inline-flex h-5 w-9 shrink-0 items-center rounded-full transition-colors"
+                        :class="prefs.notify_mentions !== false ? 'bg-accent' : 'bg-tone-gray-bg'">
+                    <span class="inline-block size-3.5 rounded-full bg-bg shadow transition-transform" :style="'transform: translateX(' + (prefs.notify_mentions !== false ? '18px' : '3px') + ')'"></span>
+                </button>
+            </li>
+            <li class="flex items-center gap-3 px-4 py-3">
+                <div class="flex-1">
+                    <div class="text-sm text-text">My tasks or items go overdue</div>
+                    <div class="text-xs text-muted">Daily, 8:00</div>
+                </div>
+                <button type="button" role="switch" :aria-checked="prefs.notify_overdue !== false" aria-label="My tasks or items go overdue"
+                        @click="toggleNotifyPref('notify_overdue')" class="press relative inline-flex h-5 w-9 shrink-0 items-center rounded-full transition-colors"
+                        :class="prefs.notify_overdue !== false ? 'bg-accent' : 'bg-tone-gray-bg'">
+                    <span class="inline-block size-3.5 rounded-full bg-bg shadow transition-transform" :style="'transform: translateX(' + (prefs.notify_overdue !== false ? '18px' : '3px') + ')'"></span>
+                </button>
+            </li>
+            <li class="flex items-center gap-3 px-4 py-3">
+                <div class="flex-1">
+                    <div class="text-sm text-text">Daily PMO digest</div>
+                    <div class="text-xs text-muted">Email, 8:00</div>
+                </div>
+                <button type="button" role="switch" :aria-checked="prefs.notify_digest !== false" aria-label="Daily PMO digest"
+                        @click="toggleNotifyPref('notify_digest')" class="press relative inline-flex h-5 w-9 shrink-0 items-center rounded-full transition-colors"
+                        :class="prefs.notify_digest !== false ? 'bg-accent' : 'bg-tone-gray-bg'">
+                    <span class="inline-block size-3.5 rounded-full bg-bg shadow transition-transform" :style="'transform: translateX(' + (prefs.notify_digest !== false ? '18px' : '3px') + ')'"></span>
+                </button>
+            </li>
+        </ul>
+    </div>
+
+    <!-- Password: verify current, set new (handoff 14) -->
+    <div class="rounded-lg border border-line bg-bg p-5">
+        <h3 class="mb-4 text-[14px] font-semibold text-text">Password</h3>
+        <div class="grid grid-cols-1 gap-4 sm:grid-cols-3">
+            <div class="flex flex-col gap-1.5">
+                <label class="text-[13px] font-medium text-muted" for="pw-current">Current</label>
+                <input id="pw-current" type="password" autocomplete="current-password" x-model="pwForm.current" class="h-8 w-full rounded-md border border-line bg-bg px-2.5 text-sm text-text placeholder:text-faint hover:border-faint focus:border-accent focus:outline-none">
+            </div>
+            <div class="flex flex-col gap-1.5">
+                <label class="text-[13px] font-medium text-muted" for="pw-new">New</label>
+                <input id="pw-new" type="password" autocomplete="new-password" x-model="pwForm.next" class="h-8 w-full rounded-md border border-line bg-bg px-2.5 text-sm text-text placeholder:text-faint hover:border-faint focus:border-accent focus:outline-none">
+            </div>
+            <div class="flex flex-col gap-1.5">
+                <label class="text-[13px] font-medium text-muted" for="pw-confirm">Confirm new</label>
+                <input id="pw-confirm" type="password" autocomplete="new-password" x-model="pwForm.confirm" class="h-8 w-full rounded-md border border-line bg-bg px-2.5 text-sm text-text placeholder:text-faint hover:border-faint focus:border-accent focus:outline-none">
+            </div>
+        </div>
+        <div class="mt-4 flex items-center gap-3">
+            <button @click="changeProfilePassword()" :disabled="!pwForm.current || !pwForm.next || pwForm.next !== pwForm.confirm"
+                    class="press inline-flex select-none items-center justify-center gap-1.5 whitespace-nowrap rounded-md font-medium disabled:cursor-not-allowed h-8 px-3 text-[13px] bg-accent text-on-accent shadow-[inset_0_-1px_0_rgba(0,0,0,0.12)] hover:bg-accent-hover disabled:bg-hover disabled:text-faint disabled:shadow-none">Change password</button>
+            <span class="text-[12px] text-tone-red" x-show="pwForm.next && pwForm.confirm && pwForm.next !== pwForm.confirm">Passwords do not match</span>
+        </div>
+    </div>
+</div>

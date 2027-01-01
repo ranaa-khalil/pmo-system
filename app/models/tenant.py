@@ -80,6 +80,8 @@ class TenantMembership(Base):
     user_id = Column(Integer, ForeignKey("users.id", ondelete="CASCADE"), nullable=False)
     tenant_id = Column(Integer, ForeignKey("tenants.id", ondelete="CASCADE"), nullable=False)
     role = Column(String(50), nullable=False, default=MEMBER_ROLE_MEMBER)
+    # Optional custom role (custom_roles.id) that narrows the main role.
+    custom_role_id = Column(Integer, ForeignKey("custom_roles.id", ondelete="SET NULL"), nullable=True)
     joined_at = Column(DateTime(timezone=True), server_default=func.now(), nullable=False)
 
     # Relationships

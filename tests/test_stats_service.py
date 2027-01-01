@@ -300,11 +300,37 @@ def _old_style_stats(db, tid, uid) -> dict:
     kpi_progress = []
     for kpi in db.query(KPI).filter(KPI.project_id.in_(proj_ids)).all():
         p = db.query(Project).filter(Project.id == kpi.project_id, Project.tenant_id == tid).first()
+        try:
+            _t = float(kpi.target_value) if kpi.target_value else 0
+            _c = float(kpi.current_value) if kpi.current_value else 0
+        except (ValueError, TypeError):
+            _t, _c = 0, 0
+        _pct = int((_c / _t * 100) if _t else 0)
+        _lname = (kpi.name or "").lower()
+        _lower_better = any(w in _lname for w in ("uptime", "response", "latency", "cost", "churn", "error", "time"))
+        if _lower_better:
+            if _t and _c > _t:
+                _ratio = _c / _t
+                _badge = f"{_ratio:.1f}\u00d7 over target" if _ratio >= 1.5 else f"{_c - _t:g} {kpi.unit or ''} over".strip()
+                _sev = "red" if _ratio >= 1.5 else "orange"
+            elif _t and _c < _t:
+                _badge = f"{_t - _c:g} {kpi.unit or ''} below".strip()
+                _sev = "orange"
+            else:
+                _badge, _sev = "on target", "green"
+        else:
+            if _t and _c < _t:
+                _badge = f"{_pct}% of target"
+                _sev = "red" if _pct < 60 else "orange"
+            else:
+                _badge, _sev = "on target", "green"
         kpi_progress.append({
             "id": kpi.id, "name": kpi.name, "target_value": kpi.target_value,
             "current_value": kpi.current_value, "unit": kpi.unit,
             "project_id": kpi.project_id,
             "project_name": p.name if p else "—",
+            "current": _c, "target": _t, "progress": min(100, _pct),
+            "lower_better": _lower_better, "badge": _badge, "severity": _sev,
         })
 
     return {

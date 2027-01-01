@@ -15,7 +15,7 @@ detector; alembic is the single schema writer):
 
 [P3] Project status vocabulary + completion flow:
   - PROJECT_STATUSES = Active | On Hold | Completed | Cancelled — create/
-    update 422 on anything else; health = On track | At risk | Off track;
+    update 422 on anything else; health = On track | At risk | Breached;
   - setting status='Completed' 422s while any release is still in-flight
     (not Released/Cancelled), with the blockers listed in the detail.
 
@@ -42,8 +42,8 @@ from app.schemas.project import ProjectHealth, ProjectStatus
 REPO_ROOT = Path(__file__).resolve().parent.parent
 ALEMBIC_INI = REPO_ROOT / "alembic.ini"
 
-NEW_HEAD = "f7a3e9c1d5b8"          # tenant-RLS isolation revision (this wave)
-CHAIN_PARENT = "c1d5e9f3a7b2"      # migration-convergence wave (itself from b8d2f4a6c1e3)
+NEW_HEAD = "k7a9c1e3f5b8"          # Revision J (app_docs) — chained after Revision H
+CHAIN_PARENT = "j6f8a0c2e4b7"      # Revision I (platform console) — the head chains from it
 
 # The three self-ref FKs the live DB lacked (model declarations).
 SELF_REF_FKS = {
@@ -174,7 +174,7 @@ class TestProjectStatusVocabulary:
 
     def test_valid_health_transitions_ok(self, client):
         project = self._create_project(client)
-        for health in ("At risk", "Off track", "On track"):
+        for health in ("At risk", "Breached", "On track"):
             resp = client.put(f"/api/projects/{project['id']}", json={"health": health})
             assert resp.status_code == 200
             assert resp.json()["health"] == health
@@ -184,7 +184,13 @@ class TestProjectStatusVocabulary:
         assert get_args(ProjectStatus) == tuple(PROJECT_STATUSES)
         assert get_args(ProjectHealth) == tuple(PROJECT_HEALTHS)
         assert PROJECT_STATUSES == ["Active", "On Hold", "Completed", "Cancelled"]
-        assert PROJECT_HEALTHS == ["On track", "At risk", "Off track"]
+        assert PROJECT_HEALTHS == ["On track", "At risk", "Breached"]
+
+    def test_legacy_off_track_is_stored_as_breached(self, client):
+        project = self._create_project(client)
+        resp = client.put(f"/api/projects/{project['id']}", json={"health": "Off track"})
+        assert resp.status_code == 200
+        assert resp.json()["health"] == "Breached"
 
 
 # ══════════════ [P1/P2] migrate.py is frozen — alembic is the writer ══════════════
@@ -252,12 +258,14 @@ class TestMigrateFrozen:
 
 class TestMigrationConvergenceRevision:
     """c1d5e9f3a7b2 reconciles the recorded drift; f7a3e9c1d5b8 (tenant-RLS
-    isolation) is the current single head chained on top of it."""
+    isolation) chained on top of it; a1b3c5d7e9f1 (Phase 4 Revision A) is
+    the current single head chained on top of that."""
 
     def test_single_head_chained_from_the_governance_wave(self):
         cfg = _alembic_config("sqlite://")  # offline — script tree only
         script = ScriptDirectory.from_config(cfg)
         assert script.get_current_head() == NEW_HEAD
+        assert NEW_HEAD in {r.revision for r in script.walk_revisions()}
         revision = script.get_revision(NEW_HEAD)
         assert revision.down_revision == CHAIN_PARENT
 

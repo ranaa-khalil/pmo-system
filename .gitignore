@@ -10,3 +10,8 @@ uploads/
 .hermes/
 qa-bug-report.md
 node_modules/
+# UX redesign handoff (input artifact, not source)
+obelion-pmo-redesign/
+
+.env.local
+venv/.ready

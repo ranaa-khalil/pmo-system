@@ -82,7 +82,7 @@ def test_healthy_project_scores_100(health_world, db):
 
     data = compute_project_health(db, tenant.id, project.id)
     assert data["health_score"] == 100
-    assert data["status"] == "Healthy"
+    assert data["status"] == "On track"
     assert data["status_color"] == "emerald"
     assert data["approval_score"] == 100
 
@@ -192,14 +192,14 @@ def test_tenant_scoping_other_tenant_rows_do_not_count(health_world, db):
     assert data["gate_aging"] == 0
     assert data["approval_score"] == 100
     assert data["health_score"] == 100
-    assert data["status"] == "Healthy"
+    assert data["status"] == "On track"
 
 
 def test_empty_project_neutral_why_and_full_score(health_world, db):
     project, tenant = health_world["project"], health_world["tenant"]
     data = compute_project_health(db, tenant.id, project.id)
     assert data["health_score"] == 100
-    assert data["status"] == "Healthy"
+    assert data["status"] == "On track"
     assert data["total_items"] == 0
     assert data["gate_aging"] == 0
     assert data["why"] == {

@@ -50,18 +50,20 @@ HOT_FILES = [
 # that silently un-migrates a query drops the count with it).
 SEAM_SITES = {
     "app/routers/dashboard.py": 3,
-    "app/routers/projects.py": 6,
-    "app/routers/backlog.py": 27,
+    # card-metadata wave (screen 09): the release/item/stakeholder reads for
+    # the Projects page cards joined the seam (6 + 4)
+    "app/routers/projects.py": 11,
+    "app/routers/backlog.py": 30,
     # releases split (2026-11-29): the family's 29 seam sites distributed
     # across the sub-routers (13 + 3 + 10 + 3)
-    "app/routers/release_crud.py": 13,
+    "app/routers/release_crud.py": 16,
     "app/routers/release_gates.py": 3,
     "app/routers/release_docs.py": 10,
     "app/routers/release_signoff.py": 3,
-    "app/routers/approvals.py": 18,  # gate-evidence wave: the checklist endpoints joined the seam
+    "app/routers/approvals.py": 19,  # gate-evidence wave: the checklist endpoints joined the seam
     "app/routers/ai.py": 17,
     "app/routers/clients.py": 4,
-    "app/routers/stakeholders.py": 29,
+    "app/routers/stakeholders.py": 35,
     "app/routers/tags.py": 8,
     "app/routers/user_tasks.py": 11,
     "app/services/stats.py": 4,
@@ -119,7 +121,7 @@ COLD_FILES = [
 # time_entries.py are absent: every fragment they carried is an excluded shape.
 COLD_SEAM_SITES = {
     "app/routers/tenant.py": 34,
-    "app/routers/planning.py": 36,
+    "app/routers/planning.py": 37,
     "app/routers/infrastructure.py": 28,
     "app/routers/github_sync.py": 15,
     "app/routers/forms.py": 14,  # +1: the form_signoff link routes its gate-role read through the seam
@@ -130,13 +132,13 @@ COLD_SEAM_SITES = {
     "app/routers/comments.py": 7,
     "app/routers/share.py": 6,
     "app/routers/item_types.py": 5,
-    "app/routers/guest_links.py": 5,
+    "app/routers/guest_links.py": 6,
     "app/routers/engagements.py": 4,
-    "app/routers/reports.py": 5,  # +1: the Draft Desk draft endpoint routes its project read through the seam
+    "app/routers/reports.py": 7,  # +2: the Draft Desk + delivered endpoint route their project reads through the seam
     "app/routers/proofs.py": 4,
     "app/routers/lifecycle.py": 4,
     "app/routers/today.py": 3,
-    "app/routers/portal.py": 3,
+    "app/routers/portal.py": 5,
     "app/routers/analytics.py": 3,
     "app/routers/agents.py": 3,
     "app/routers/views.py": 1,
@@ -161,6 +163,7 @@ COLD_ALLOWED_INLINE = {
         "ok = item.tenant_id",  # Python authorization check, not a query filter
         "ok = proj is not None and proj.tenant_id",  # Python authorization check
         "ok = request.tenant_id",  # Python authorization check
+        "ok = release.tenant_id",  # Revision D: the linked release must resolve in-tenant
     ],
     "app/routers/engagements.py": [
         "TenantMembership.tenant_id == current_tenant.id",  # lead membership check
@@ -307,7 +310,7 @@ def test_s3c_cold_files_keep_only_the_documented_inline_exclusions():
     remaining fragment must carry a documented exclusion."""
     EXPECTED_INLINE = {
         "app/routers/tenant.py": 19,
-        "app/routers/decisions.py": 4,
+        "app/routers/decisions.py": 8,
         "app/routers/engagements.py": 1,
         "app/routers/views.py": 1,
         "app/routers/risks.py": 1,

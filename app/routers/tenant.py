@@ -3,7 +3,7 @@ import re
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
-from fastapi import APIRouter, Depends, File, HTTPException, UploadFile
+from fastapi import APIRouter, Body, Depends, File, HTTPException, UploadFile
 from pydantic import BaseModel, EmailStr, Field
 from sqlalchemy.orm import Session
 
@@ -64,6 +64,10 @@ class CreateTenantRequest(BaseModel):
     owner_email: EmailStr
     owner_password: str = Field(..., min_length=8, max_length=72)
     plan_id: int | None = None
+    slug: str | None = Field(None, max_length=24)
+    trial: bool = False
+    billing_cycle: str = "Monthly"
+    billing_ref: str | None = Field(None, max_length=200)
 
 
 @router.post("/admin/tenants", status_code=201)
@@ -93,6 +97,8 @@ def create_tenant(
         plan = db.query(Plan).filter(Plan.id == plan_id).first()
         if not plan:
             raise HTTPException(400, "Selected plan not found")
+        if not plan.is_active:
+            raise HTTPException(400, f"The {plan.name} plan is turned off. Turn it on in Plans first.")
         plan_name = plan.name.lower()
         # Canonical limit override keys (usage_service.LIMIT_KEYS) — the
         # resolver merges them over the PLAN_LIMITS tier defaults; legacy
@@ -105,8 +111,18 @@ def create_tenant(
             "portals": plan.max_portals,
         })
 
-    # Create tenant
-    slug = _unique_slug(db, req.tenant_name)
+    # Create tenant — the subdomain the admin chose, or one made from the name
+    if req.slug:
+        import re as _re
+        slug = req.slug.strip().lower()
+        if not _re.fullmatch(r"[a-z0-9-]{3,24}", slug):
+            raise HTTPException(422, "Subdomain: 3–24 characters, lowercase letters, numbers and dashes.")
+        if db.query(Tenant).filter(Tenant.slug == slug).first():
+            raise HTTPException(400, "That subdomain is taken.")
+    else:
+        slug = _unique_slug(db, req.tenant_name)
+    if req.billing_cycle not in ("Monthly", "Yearly"):
+        raise HTTPException(422, "Billing cycle is Monthly or Yearly.")
     tenant = Tenant(name=req.tenant_name, slug=slug, plan=plan_name, plan_id=plan_id, status="active", limits=limits_json)
     db.add(tenant)
     db.flush()
@@ -135,6 +151,18 @@ def create_tenant(
     # registry for everyone).
     from app.seed import seed_raci_roles_for_tenant
     seed_raci_roles_for_tenant(db, tenant.id)
+    from datetime import date as _date
+    from datetime import timedelta as _td
+
+    from app.services import platform as _P
+    trial_days = _P.get_settings(db)["trial_days"]
+    _P.set_billing(db, tenant.id, {
+        "billing_cycle": req.billing_cycle,
+        "billing_ref": (req.billing_ref or "").strip(),
+        "trial_ends_at": (_date.today() + _td(days=trial_days)).isoformat() if req.trial else None,
+    })
+    _P.audit(db, current_user, "Created tenant", tenant.name,
+             f"{slug} · plan {plan_name}{' · ' + str(trial_days) + '-day trial' if req.trial else ''} · admin {user.email}")
     db.commit()
 
     return {
@@ -924,6 +952,8 @@ def admin_create_plan(
         sort_order=int(req.get("sort_order", 0)),
     )
     db.add(plan)
+    from app.services import platform as _P
+    _P.audit(db, current_user, "Created plan", name, f"{plan.price_monthly} / month")
     db.commit()
     db.refresh(plan)
     return plan.to_dict()
@@ -956,6 +986,11 @@ def admin_update_plan(
         plan.max_storage_bytes = int(req["max_storage_bytes"]) if req["max_storage_bytes"] is not None else None
     if "is_active" in req:
         plan.is_active = req["is_active"]
+    from app.services import platform as _P
+    if set(req) == {"is_active"}:
+        _P.audit(db, current_user, "Activated plan" if req["is_active"] else "Deactivated plan", plan.name, "")
+    else:
+        _P.audit(db, current_user, "Edited plan", plan.name, ", ".join(sorted(k.replace("_", " ") for k in req)), req.get("reason"))
     db.commit()
 
     # Propagate limits to all tenants on this plan — canonical override keys
@@ -990,6 +1025,8 @@ def admin_delete_plan(
     tenants = db.query(Tenant).filter(Tenant.plan_id == plan_id).all()
     for t in tenants:
         t.plan_id = None
+    from app.services import platform as _P
+    _P.audit(db, current_user, "Deleted plan", plan.name, f"{len(tenants)} tenant{'' if len(tenants) == 1 else 's'} detached")
     db.delete(plan)
     db.commit()
     return {"ok": True, "detached_tenants": len(tenants)}
@@ -1015,6 +1052,8 @@ def admin_assign_tenant_plan(
         plan = db.query(Plan).filter(Plan.id == int(plan_id)).first()
         if not plan:
             raise HTTPException(404, "Plan not found")
+        if not plan.is_active and tenant.plan_id != plan.id:
+            raise HTTPException(400, f"The {plan.name} plan is turned off. Turn it on in Plans first.")
         tenant.plan_id = plan.id
         tenant.plan = plan.name.lower()
         # Canonical override keys (usage_service.LIMIT_KEYS) — the resolver
@@ -1029,6 +1068,8 @@ def admin_assign_tenant_plan(
         })
     else:
         tenant.plan_id = None
+    from app.services import platform as _P
+    _P.audit(db, current_user, "Changed plan", tenant.name, plan.name if plan_id else "No plan", req.get("reason"))
     db.commit()
     return {"ok": True, "plan_id": tenant.plan_id, "plan_name": plan.name if plan_id else None}
 
@@ -1100,6 +1141,7 @@ def update_tenant_plan(
 def update_tenant_status(
     tenant_id: int,
     status: str,
+    reason: str | None = None,
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_user),
 ):
@@ -1115,7 +1157,12 @@ def update_tenant_status(
     if not tenant:
         raise HTTPException(404, "Tenant not found.")
 
+    old = tenant.status
     tenant.status = status
+    from app.services import platform as _P
+    _P.set_billing(db, tenant.id, {"status_reason": (reason or None) if status != "active" else None})
+    _P.audit(db, current_user, {"active": "Reactivated tenant", "suspended": "Suspended tenant", "cancelled": "Cancelled tenant"}[status],
+             tenant.name, f"{old} → {status}", reason)
     db.commit()
     return {
         "ok": True,
@@ -1239,11 +1286,14 @@ def get_tenant_detail(
     for m in memberships:
         u = db.query(User).filter(User.id == m.user_id).first()
         if u:
+            from app.routers.users_admin import ROLE_LABEL, main_role
             members.append({
                 "id": u.id,
                 "name": u.name,
                 "email": u.email,
                 "role": m.role,
+                "main_role": main_role(u, m),
+                "role_label": ROLE_LABEL[main_role(u, m)],
                 "is_active": u.is_active,
                 "system_role": u.system_role,
                 "created_at": u.created_at.isoformat() if u.created_at else None,
@@ -1294,7 +1344,11 @@ def get_tenant_detail(
                 "max_clients": UNLIMITED,  # clients are not in the limit vocabulary
             },
             "created_at": tenant.created_at.isoformat() if tenant.created_at else None,
+            "plan_id": tenant.plan_id,
         },
+        "billing": __import__("app.services.platform", fromlist=["get_billing"]).get_billing(db, tenant.id),
+        "display_status": __import__("app.services.platform", fromlist=["display_status"]).display_status(
+            tenant.status, __import__("app.services.platform", fromlist=["get_billing"]).get_billing(db, tenant.id)),
         "members": members,
         "projects": project_list,
         "stats": {
@@ -1317,11 +1371,24 @@ def admin_add_member(
     email: str = "",
     password: str = "",
     role: str = "member",
+    body: dict | None = Body(None),
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_user),
 ):
-    """Add a user to a tenant (super_admin only)."""
+    """Add a user to a tenant (super_admin only).
+
+    Prefer a JSON body {name, email, password, role} so the password never
+    lands in a URL or access log; query parameters still work for old callers.
+    """
     _require_super_admin(current_user)
+    if body:
+        name = body.get("name", name) or ""
+        email = body.get("email", email) or ""
+        password = body.get("password", password) or ""
+        role = body.get("role", role) or "member"
+    email = email.strip().lower()
+    if role not in (MEMBER_ROLE_OWNER, MEMBER_ROLE_ADMIN, MEMBER_ROLE_MEMBER):
+        raise HTTPException(400, "Role must be owner, admin or member.")
 
     if not email or not password:
         raise HTTPException(400, "Email and password are required.")

@@ -30,6 +30,7 @@ class KPIBase(BaseModel):
     unit: str | None = None
     category: str | None = None
     vision_objective: str | None = None
+    direction: str = "higher"  # Phase 4 Revision A: 'higher' | 'lower'
 
 class KPICreate(KPIBase):
     project_id: int
@@ -41,6 +42,7 @@ class KPIUpdate(BaseModel):
     unit: str | None = None
     category: str | None = None
     vision_objective: str | None = None
+    direction: str | None = None
 
 class KPIResponse(KPIBase):
     id: int

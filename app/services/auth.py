@@ -66,7 +66,9 @@ def decode_access_token(token: str, current_token_version: int | None = None) ->
     return payload
 
 
-def create_portal_token(client_id: int, expires_delta: timedelta | None = None) -> str:
+def create_portal_token(client_id: int, expires_delta: timedelta | None = None,
+                        client_user_id: int | None = None, token_version: int = 0,
+                        auth_method: str | None = None) -> str:
     """Create a client-portal JWT.
 
     Scope claim `scope: "portal"` makes it unusable on user APIs: every
@@ -76,6 +78,9 @@ def create_portal_token(client_id: int, expires_delta: timedelta | None = None) 
     to_encode = {
         "sub": f"client:{client_id}",
         "scope": "portal",
+        # A named client account (portal actions need one); absent on legacy passcode sessions.
+        **({"cu": client_user_id, "cuv": token_version} if client_user_id else {}),
+        **({"am": auth_method} if auth_method else {}),
         "exp": datetime.now(UTC) + (expires_delta or timedelta(hours=12)),
         "jti": str(uuid.uuid4()),
     }

@@ -11,6 +11,7 @@ queue (services/brief.py) keep working unchanged; the caller's audit trail
 import json
 import logging
 import smtplib
+import urllib.error
 import urllib.request
 from email.header import Header
 from email.mime.multipart import MIMEMultipart
@@ -54,6 +55,45 @@ def _send_via_resend(to_email: str, subject: str, html_body: str, text_body: str
         return False
 
 
+def _send_via_brevo(to_email: str, subject: str, html_body: str, text_body: str = "") -> bool:
+    """Send email via the Brevo REST API (HTTPS, so it works on hosts that block SMTP ports)."""
+    if not settings.brevo_api_key:
+        return False
+    if not html_body and not text_body:
+        return False
+    from email.utils import parseaddr
+    name, addr = parseaddr(settings.email_from or "")
+    payload = {
+        "sender": {"email": addr or settings.email_from, **({"name": name} if name else {})},
+        "to": [{"email": to_email}],
+        "subject": subject,
+    }
+    if html_body:
+        payload["htmlContent"] = html_body
+    if text_body:
+        payload["textContent"] = text_body
+    try:
+        req = urllib.request.Request(
+            "https://api.brevo.com/v3/smtp/email",
+            data=json.dumps(payload).encode("utf-8"),
+            headers={
+                "api-key": settings.brevo_api_key,
+                "Content-Type": "application/json",
+                "Accept": "application/json",
+                "User-Agent": "PMO-System/1.0",
+            },
+            method="POST",
+        )
+        with urllib.request.urlopen(req, timeout=15) as resp:
+            return resp.status in (200, 201, 202)
+    except urllib.error.HTTPError as e:
+        logger.error(f"[email] Brevo failed: {e.code} {e.read()[:300]!r}")
+        return False
+    except Exception as e:
+        logger.exception(f"[email] Brevo failed: {e}")
+        return False
+
+
 def _send_via_smtp(to_email: str, subject: str, html_body: str, text_body: str = "") -> bool:
     """Send email via SMTP."""
     if not settings.smtp_host or not settings.smtp_user:
@@ -93,12 +133,14 @@ def send_email(db=None, tenant_id=None, to_email="", subject="", body="", html="
     """Queue + dispatch one email (R1: report send + digests).
 
     THE dispatch door: brief._queue_email and the report-send path call
-    this. Resend configured → sends via Resend; else SMTP configured →
+    this. Resend configured → sends via Resend; else Brevo; else SMTP configured →
     sends via SMTP; otherwise logs (dev mode). The caller's audit trail
     (artifact chain for reports, digest rows) is the outbox log — this
     function never bypasses it.
     """
     if _send_via_resend(to_email, subject, html, text_body=body):
+        return True
+    if _send_via_brevo(to_email, subject, html, text_body=body):
         return True
     if _send_via_smtp(to_email, subject, html, text_body=body):
         return True
@@ -108,7 +150,7 @@ def send_email(db=None, tenant_id=None, to_email="", subject="", body="", html="
 
 def send_password_reset_email(to_email: str, reset_token: str, user_name: str = "") -> bool:
     """Send a password reset email with a reset link."""
-    reset_url = f"{settings.app_url}/?reset_token={reset_token}"
+    reset_url = f"{settings.app_url}/login?reset_token={reset_token}"
 
     html = f"""
     <div style="font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; max-width: 560px; margin: 0 auto; padding: 32px;">

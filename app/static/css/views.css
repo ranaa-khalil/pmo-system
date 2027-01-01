@@ -31,3 +31,15 @@
     .md-content th { background: rgba(0,0,0,0.02); font-weight: 600; }
     .md-content img { max-width: 100%; border-radius: 6px; }
     .md-content input[type="checkbox"] { margin-right: 4px; }
+
+/* Reports: rendered markdown in the Reports panel and the client portal */
+.prose-report h1 { font-size: 20px; font-weight: 700; margin: 0 0 12px; color: #1f1e1c; }
+.prose-report h2 { font-size: 15px; font-weight: 700; margin: 18px 0 6px; color: #1f1e1c; }
+.prose-report h3 { font-size: 13px; font-weight: 600; margin: 14px 0 4px; }
+.prose-report p { margin: 6px 0; }
+.prose-report ul, .prose-report ol { margin: 6px 0; padding-left: 20px; }
+.prose-report ul { list-style: disc; }
+.prose-report ol { list-style: decimal; }
+.prose-report li { margin: 2px 0; }
+.prose-report table { width: 100%; border-collapse: collapse; margin: 8px 0; font-size: 12px; }
+.prose-report th, .prose-report td { border: 1px solid #e7e5e0; padding: 4px 8px; text-align: left; }

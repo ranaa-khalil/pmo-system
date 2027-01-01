@@ -40,7 +40,7 @@ from app.services.auth import create_access_token, hash_password
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
 ALEMBIC_INI = REPO_ROOT / "alembic.ini"
-NEW_HEAD = "f7a3e9c1d5b8"  # tenant-RLS isolation revision (chains from c1d5e9f3a7b2)
+NEW_HEAD = "k7a9c1e3f5b8"  # Revision J (app_docs: the design frontend's saved data) — chains after Revision H
 BACKFILL_FILE = "a3c7e9f1b5d2_gate_role_registry_backfill_ai_marketing_ops.py"
 PRE_WAVE_HEAD = "a9b3d5f7c1e8"
 GATE_ROLES = ("Data/ML Lead", "Content Lead", "Operations Lead")

@@ -75,6 +75,7 @@ class GitHubSyncStatus(BaseModel):
     total_items: int = 0
     synced_items: int = 0
     unsynced_items: int = 0
+    last_sync_at: str | None = None
     config: GitHubBoardConfigResponse | None = None
 
 

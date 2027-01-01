@@ -1,16 +1,34 @@
-# Render Blueprint — PMO System deployment
-# Docs: https://render.com/docs/blueprint-spec
+# Render Blueprint: web app on Render, PostgreSQL on Neon.
 services:
   - type: web
-    name: pmo-system
+    name: obelion-pmo
     runtime: python
-    buildCommand: pip install -r requirements.txt
-    startCommand: uvicorn app.main:app --host 0.0.0.0 --port $PORT
     plan: free
+    region: frankfurt
+    buildCommand: pip install -r requirements.txt
+    startCommand: bash start-render.sh
     healthCheckPath: /health
-    autoDeploy: true
     envVars:
-      - key: PMO_SECRET_KEY
-        generateValue: true
+      - key: PMO_ENV
+        value: production
       - key: PMO_DEBUG
         value: "false"
+      # Neon's direct (not "-pooler") connection string. Entered in Render, never in git.
+      - key: PMO_DATABASE_URL
+        sync: false
+      - key: PMO_SECRET_KEY
+        generateValue: true
+      # Keep this value: changing it makes stored infrastructure secrets unreadable.
+      - key: INFRA_ENCRYPTION_KEY
+        generateValue: true
+      # First-start passwords for the staff and client accounts.
+      - key: PMO_SEED_PASSWORD
+        generateValue: true
+      - key: PMO_SEED_CLIENT_PASSWORD
+        generateValue: true
+      # Optional: needed for password reset and portal code emails.
+      - key: PMO_RESEND_API_KEY
+        sync: false
+      # Or Brevo (HTTPS API; Render free plan blocks SMTP ports).
+      - key: PMO_BREVO_API_KEY
+        sync: false

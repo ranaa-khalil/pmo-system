@@ -21,4 +21,6 @@ dist/
 build/
 node_modules/
 tests/
+PMO-New/
+PMO-New-integration/
 .DS_Store

@@ -1,0 +1,128 @@
+<!-- ==================== ADD / EDIT USER (two steps) ==================== -->
+<div x-show="userModal" x-cloak class="fixed inset-0 z-50 overflow-y-auto" role="dialog" aria-modal="true" aria-labelledby="user-modal-title"
+     @keydown.escape.window="userModal && (userModal = null)">
+    <div class="fixed inset-0 bg-black/30 backdrop-blur-sm overlay-enter" @click="userModal = null"></div>
+    <div class="flex min-h-full items-center justify-center p-4 relative">
+        <div class="surface rounded-3xl shadow-modal w-full max-w-xl modal-enter overflow-hidden border border-black/[0.06]">
+            <template x-if="userModal">
+            <div>
+                <div class="px-5 py-4 border-b border-black/[0.06] flex items-center justify-between">
+                    <div>
+                        <h2 id="user-modal-title" class="text-[17px] font-bold text-text tracking-tight" x-text="userModal.mode === 'edit' ? 'Edit ' + userModal.form.name : 'Add user'"></h2>
+                        <!-- Steps -->
+                        <ol x-show="userModal.mode === 'create'" class="flex items-center gap-2 mt-1.5 text-[12px]" aria-label="Steps">
+                            <template x-for="(l, i) in ['Details', 'Access']" :key="l">
+                                <li class="flex items-center gap-2">
+                                    <span x-show="i > 0" class="w-5 h-px bg-callout"></span>
+                                    <span class="w-5 h-5 rounded-full text-[11px] font-semibold flex items-center justify-center"
+                                          :class="userModal.step === i + 1 ? 'bg-text text-on-accent' : userModal.step > i + 1 ? 'bg-accent text-on-accent' : 'bg-callout text-muted'"
+                                          x-text="i + 1"></span>
+                                    <span :class="userModal.step === i + 1 ? 'font-semibold text-text' : 'text-faint'" x-text="l"></span>
+                                </li>
+                            </template>
+                        </ol>
+                    </div>
+                    <button @click="userModal = null" aria-label="Close" class="p-2 text-faint hover:text-muted hover:bg-hover rounded-xl transition-colors">
+                        <svg class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/></svg>
+                    </button>
+                </div>
+
+                <div class="px-5 py-4 space-y-4 max-h-[65vh] overflow-y-auto">
+                    <!-- Step 1: details -->
+                    <div x-show="userModal.mode === 'edit' || userModal.step === 1" class="space-y-4">
+                        <div class="grid grid-cols-2 gap-3">
+                            <label class="block">
+                                <span class="block text-[11px] font-semibold text-muted uppercase tracking-wider mb-1.5">Full name</span>
+                                <input x-model="userModal.form.name" type="text" class="input-premium w-full text-[13px] px-3 py-2" placeholder="e.g. Omar Haddad" aria-label="Full name">
+                            </label>
+                            <label class="block">
+                                <span class="block text-[11px] font-semibold text-muted uppercase tracking-wider mb-1.5">Email</span>
+                                <input x-model="userModal.form.email" type="email" class="input-premium w-full text-[13px] px-3 py-2" placeholder="name@company.com" aria-label="Email">
+                            </label>
+                        </div>
+                        <label x-show="userModal.mode === 'create'" class="block">
+                            <span class="block text-[11px] font-semibold text-muted uppercase tracking-wider mb-1.5">Password</span>
+                            <input x-model="userModal.form.password" type="text" autocomplete="new-password" class="input-premium w-full text-[13px] px-3 py-2" placeholder="At least 8 characters" aria-label="Password">
+                            <span class="block text-[11px] text-faint mt-1">Share it with them securely. They can sign in straight away.</span>
+                        </label>
+                        <label class="block">
+                            <span class="block text-[11px] font-semibold text-muted uppercase tracking-wider mb-1.5">Role</span>
+                            <select x-model="userModal.form.pick" @change="userPickRole()" :disabled="userModal.form.user_id === currentUser.id || userModal.isOwner"
+                                    class="input-premium w-full text-[13px] bg-bg" aria-label="Role">
+                                <optgroup label="Main roles">
+                                    <template x-for="r in (userOptions?.roles || [])" :key="r.id">
+                                        <option :value="r.id" x-text="r.label" :selected="r.id === userModal.form.pick"></option>
+                                    </template>
+                                </optgroup>
+                                <optgroup x-show="(userOptions?.custom_roles || []).length" label="Custom roles">
+                                    <template x-for="r in (userOptions?.custom_roles || [])" :key="r.id">
+                                        <option :value="'custom:' + r.id" x-text="r.name + ' (' + r.base_role_label + ')'" :selected="'custom:' + r.id === userModal.form.pick"></option>
+                                    </template>
+                                </optgroup>
+                            </select>
+                            <span class="block text-[11px] text-faint mt-1" x-text="userPickHelp()"></span>
+                        </label>
+                    </div>
+
+                    <!-- Step 2: access -->
+                    <div x-show="userModal.mode === 'edit' || userModal.step === 2" class="space-y-3">
+                        <div x-show="userModal.mode === 'create'" class="text-[12px] text-muted">
+                            <span class="font-medium text-text" x-text="userModal.form.name"></span> ·
+                            <span x-text="(userOptions?.roles || []).find(r => r.id === userModal.form.role)?.label"></span>.
+                            Tick the projects they can open. Each project starts with a role that follows their main role; change it on any project.
+                        </div>
+                        <div x-show="userModal.form.role === 'company_admin'" class="text-[12px] text-muted bg-callout rounded-xl px-3 py-2.5">
+                            Company Admins see and manage the whole workspace. You can still give them a role on specific projects for approval gates.
+                        </div>
+                        <!-- Account managers: the clients they look after -->
+                        <div x-show="userModal.form.role === 'account_manager'">
+                            <div class="text-[11px] font-semibold text-muted uppercase tracking-wider mb-1.5">Clients they look after</div>
+                            <div class="flex flex-wrap gap-1.5">
+                                <template x-for="c in (userOptions?.clients || [])" :key="c.id">
+                                    <label class="inline-flex items-center gap-1.5 text-[12px] px-2.5 py-1 rounded-full border cursor-pointer"
+                                           :class="userModal.form.client_ids.includes(c.id) ? 'border-line bg-hover text-link' : 'border-line text-muted'">
+                                        <input type="checkbox" class="sr-only" :checked="userModal.form.client_ids.includes(c.id)"
+                                               @change="userModal.form.client_ids = $event.target.checked ? [...userModal.form.client_ids, c.id] : userModal.form.client_ids.filter(x => x !== c.id)"
+                                               :aria-label="'Looks after ' + c.name">
+                                        <span x-text="c.name"></span>
+                                    </label>
+                                </template>
+                            </div>
+                        </div>
+                        <div>
+                            <div class="text-[11px] font-semibold text-muted uppercase tracking-wider mb-1.5">Projects</div>
+                            <ul class="divide-y divide-line rounded-xl border border-line">
+                                <template x-for="p in (userOptions?.projects || [])" :key="p.id">
+                                    <li class="flex items-center gap-3 px-3 py-2">
+                                        <input type="checkbox" class="w-4 h-4 accent-brand-600" :checked="p.id in userModal.form.access"
+                                               @change="toggleUserProject(p.id, $event.target.checked)" :aria-label="'Access to ' + p.name">
+                                        <span class="flex-1 text-[13px]" :class="p.id in userModal.form.access ? 'text-text font-medium' : 'text-muted'" x-text="p.name"></span>
+                                        <select x-show="p.id in userModal.form.access" x-model="userModal.form.access[p.id]"
+                                                class="input-premium text-[12px] bg-bg py-1" :aria-label="'Role on ' + p.name">
+                                            <template x-for="r in (userOptions?.project_roles || [])" :key="r">
+                                                <option :value="r" x-text="r" :selected="userModal.form.access[p.id] === r"></option>
+                                            </template>
+                                        </select>
+                                    </li>
+                                </template>
+                            </ul>
+                            <p x-show="!(userOptions?.projects || []).length" class="text-[12px] text-faint mt-1">No projects yet.</p>
+                        </div>
+                    </div>
+
+                    <p x-show="userModal.error" class="text-[12px] text-tone-red" role="alert" x-text="userModal.error"></p>
+                </div>
+
+                <div class="px-5 py-3 border-t border-black/[0.06] flex items-center justify-end gap-2">
+                    <button @click="userModal = null" class="text-[13px] font-medium text-muted hover:bg-hover px-4 py-2 rounded-xl">Cancel</button>
+                    <button x-show="userModal.mode === 'create' && userModal.step === 2" @click="userModal.step = 1; userModal.error = ''" class="text-[13px] font-medium text-muted hover:bg-hover px-4 py-2 rounded-xl">Back</button>
+                    <button x-show="userModal.mode === 'create' && userModal.step === 1" @click="userModalNext()" class="text-[13px] font-medium text-on-accent btn-primary px-4 py-2 rounded-xl">Next: access</button>
+                    <button x-show="userModal.mode === 'edit' || userModal.step === 2" @click="saveUserAccount()" :disabled="userModal.saving"
+                            class="text-[13px] font-medium text-on-accent btn-primary px-4 py-2 rounded-xl disabled:opacity-60"
+                            x-text="userModal.mode === 'edit' ? 'Save' : 'Add user'"></button>
+                </div>
+            </div>
+            </template>
+        </div>
+    </div>
+</div>

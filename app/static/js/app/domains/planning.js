@@ -6,9 +6,6 @@ export const planning = {
 // ===== Today + Work (R1 spine) =====
 today: null,
 todayLoading: false,
-todayNarrative: '',         // Rethink MVP #3: 3-sentence AI brief over the deterministic card
-todayNarrativeLoading: false,
-todayNarrativeDegraded: false,
 workItems: [],
 workFilter: 'all',
 workTagFilter: null,  // cross-tagging filter (tag id or null)
@@ -22,6 +19,11 @@ workViewMode: 'board',  // 'board' | 'timeline' | 'list' — the ONE Work view c
 workGroupBy: 'phase',  // 'phase' | 'epic' | 'assignee' | 'type' — changes what a drag means
 workTagsOpen: false,  // Tags ▾ dropdown (filter row)
 workGroupByOpen: false,  // Group-by ▾ dropdown (filter row)
+workListFlat: false,  // proto 18: 'By epic' | 'Flat' list grouping
+workQuickType: 'Feature',  // quick-add row type dropdown
+workQuickText: '',  // quick-add row input
+workCursor: -1,  // keyboard cursor into workFlatList() (Enter opens, x selects)
+workSelected: new Set(),  // workspace list multi-select (x toggles; bulk stays project-scoped)
 
 get workFiltered() {
     let items = this.workItems;
@@ -39,27 +41,6 @@ async loadToday() {
         this.today = await this.api('GET', '/today');
     } catch { this.today = null; }
     this.todayLoading = false;
-    // ONE AI narrative call (Rethink MVP #3): 3 sentences over the
-    // deterministic needs-you aggregate, fired wherever the card renders.
-    this.loadTodayNarrative();
-},
-
-// The narrative is additive — the deterministic card (verdict + needs-you
-// rows) stands alone whenever the LLM is down, unconfigured or over quota
-// (degraded=true). The LLM never blocks the card: a failed call just leaves
-// it empty.
-async loadTodayNarrative() {
-    if (this.todayNarrativeLoading) return;
-    this.todayNarrativeLoading = true;
-    try {
-        const data = await this.api('POST', '/ai/today-brief/narrative');
-        this.todayNarrative = data.narrative || '';
-        this.todayNarrativeDegraded = !!data.degraded;
-    } catch {
-        this.todayNarrative = '';
-        this.todayNarrativeDegraded = true;
-    }
-    this.todayNarrativeLoading = false;
 },
 
 async loadWork() {
@@ -149,13 +130,13 @@ async loadItemTypes() {
 },
 itemTypeColor(key) {
     const classes = {
-        blue: 'bg-blue-50 text-blue-600', rose: 'bg-rose-50 text-rose-600',
-        amber: 'bg-amber-50 text-amber-600', violet: 'bg-violet-50 text-violet-600',
-        ink: 'bg-ink-100 text-ink-500', emerald: 'bg-emerald-50 text-emerald-600',
-        indigo: 'bg-indigo-50 text-indigo-600',
+        blue: 'bg-tone-blue-bg text-tone-blue', rose: 'bg-tone-red-bg text-tone-red',
+        amber: 'bg-tone-yellow-bg text-tone-yellow', violet: 'bg-tone-purple-bg text-tone-purple',
+        ink: 'bg-callout text-muted', emerald: 'bg-tone-green-bg text-tone-green',
+        indigo: 'bg-tone-blue-bg text-tone-blue',
     };
     const t = (this.itemTypes || []).find(x => x.key === key);
-    return (t && classes[t.color]) || 'bg-ink-100 text-ink-500';
+    return (t && classes[t.color]) || 'bg-callout text-muted';
 },
 async saveItemType() {
     if (!this.itemTypeForm.key.trim() || !this.itemTypeForm.label.trim()) {
@@ -345,13 +326,15 @@ async openWorkItem(item) {
     this.workAssigneeOpen = false;
     this.workItemCommentForm = '';
     try {
-        const [brief, itemRow, comments, proofs, subitems] = await Promise.all([
+        const [brief, itemRow, comments, proofs, subitems, clientThread] = await Promise.all([
             this.api('GET', `/projects/${item.project_id}/brief`).catch(() => null),
             this.api('GET', `/backlog/${item.id}`).catch(() => null),
             this.api('GET', `/backlog/${item.id}/comments`).catch(() => []),
             this.api('GET', `/backlog/${item.id}/proofs`).catch(() => []),
             this.api('GET', `/backlog/${item.id}/subitems`).catch(() => []),
+            this.api('GET', `/items/${item.id}/client-messages`).catch(() => null),
         ]);
+        this.workItemClientThread = clientThread;
         this.workDetail = { brief, item: itemRow };
         this.workItemComments = comments || [];
         this.workItemProofs = proofs || [];
@@ -362,7 +345,19 @@ async openWorkItem(item) {
     this.workDetailLoading = false;
 },
 
+async replyToClient() {
+    const body = (this.workItemClientReply || '').trim();
+    if (!body || !this.selectedWorkItem) return;
+    try {
+        this.workItemClientThread = await this.api('POST', `/items/${this.selectedWorkItem.id}/client-messages`, { body });
+        this.workItemClientReply = '';
+        this.showToast('Reply sent to the client', 'success');
+    } catch (e) { this.showToast(e.message, 'error'); }
+},
+
 closeWorkItem() {
+    this.workItemClientThread = null;
+    this.workItemClientReply = '';
     this.selectedWorkItem = null;
     this.workDetail = null;
     this.workItemNew = false;
@@ -383,6 +378,7 @@ workItemEdit: false,         // view ↔ edit swap
 workItemEditForm: {},
 workItemMoveOpen: false,     // the phase chip's move menu
 workTagPickerOpen: false,
+workDependencyPickerOpen: false,
 workTagName: '',
 workTagColor: 'indigo',
 workAssigneeOpen: false,
@@ -420,11 +416,12 @@ workCurrentPhase() {
     return (it && it.current_phase) || this.selectedWorkItem?.phase || 'Requirements';
 },
 workStepperFill(idx) {
+    // proto 21: done fill green, current solid accent, future slate (clickable bars)
     const phases = this.itemPhases || [];
     const cur = phases.indexOf(this.workCurrentPhase());
-    if (idx < cur) return 'bg-brand-500';
-    if (idx === cur) return 'bg-white border-2 border-accent-600 shadow-sm';
-    return 'bg-ink-200';
+    if (idx < cur) return 'bg-fill-green';
+    if (idx === cur) return 'bg-accent';
+    return 'bg-tone-gray-bg hover:bg-faint';
 },
 workAdvanceLabel() {
     const phases = this.itemPhases || [];
@@ -436,6 +433,25 @@ workAdvanceAllowed() {
     const phases = this.itemPhases || [];
     const idx = phases.indexOf(this.workCurrentPhase());
     return idx >= 0 && idx < phases.length - 1;
+},
+
+// proto 21: the stepper's back button label — the phase before the current one.
+workBackLabel() {
+    const phases = this.itemPhases || [];
+    const idx = phases.indexOf(this.workCurrentPhase());
+    return idx > 0 ? phases[idx - 1] : null;
+},
+
+// proto 21: footer Delete — confirm, DELETE /backlog/{id}, close the drawer.
+async deleteWorkItem() {
+    if (!this.selectedWorkItem) return;
+    if (!confirm('Delete "' + (this.selectedWorkItem.title || 'this item') + '"? This cannot be undone.')) return;
+    try {
+        await this.api('DELETE', `/backlog/${this.selectedWorkItem.id}`);
+        this.closeWorkItem();
+        await this.loadWorkItems();
+        this.showToast('Item deleted', 'success');
+    } catch (e) { this.showToast(e.message || 'Could not delete the item', 'error'); }
 },
 
 // Phase moves share the modal footer's endpoints (advance/send-back) — one
@@ -657,6 +673,71 @@ openWorkItemFromToday(row) {
 },
 
 // Open the legacy project detail by id (used from the Work drawer)
+    // ─── Profile (handoff 14): details form, avatar colour, notifications, password ───
+    initProfileForm() {
+        const u = this.currentUser || {};
+        this.profileForm = {
+            name: u.full_name || u.name || '',
+            title: u.job_title || '',
+            department: u.department || '',
+            tone: u.avatar_colour || 'blue',
+        };
+    },
+    profileDirty() {
+        const u = this.currentUser || {};
+        const f = this.profileForm;
+        return f.name !== (u.full_name || u.name || '') || (f.title || '') !== (u.job_title || '') ||
+               (f.department || '') !== (u.department || '') || (f.tone || 'blue') !== (u.avatar_colour || 'blue');
+    },
+    async saveProfile() {
+        if (!this.profileDirty() || !(this.profileForm.name || '').trim()) return;
+        try {
+            await this.api('PUT', '/users/me', {
+                name: this.profileForm.name.trim(),
+                job_title: this.profileForm.title || null,
+                department: this.profileForm.department || null,
+                avatar_colour: this.profileForm.tone || null,
+            });
+            this.showToast('Profile updated');
+            if (typeof this.refreshMe === 'function') await this.refreshMe();
+        } catch (e) {
+            this.showToast(e.message || 'Failed to save the profile', 'error');
+        }
+    },
+    async refreshMe() {
+        try {
+            const me = await fetch('/api/auth/me', { headers: { Authorization: 'Bearer ' + this.authToken } }).then(r => r.json());
+            if (me && me.id) this.currentUser = me;
+        } catch (e) { /* keep the stale user */ }
+    },
+    async changeProfilePassword() {
+        const pw = this.pwForm;
+        if (!pw.current || !pw.next || pw.next !== pw.confirm) return;
+        if (pw.next.length < 8) { this.showToast('New password must be at least 8 characters', 'error'); return; }
+        try {
+            await this.api('PUT', '/users/me/password', { current_password: pw.current, new_password: pw.next });
+            this.pwForm = { current: '', next: '', confirm: '' };
+            this.showToast('Password updated');
+        } catch (e) {
+            this.showToast(e.message || 'Failed to change the password', 'error');
+        }
+    },
+    async toggleNotifyPref(key) {
+        const next = this.prefs[key] === false;
+        this.prefs[key] = next;
+        try {
+            await this.api('PUT', '/me/preferences', { key, value: next });
+        } catch (e) {
+            this.prefs[key] = !next;
+            this.showToast(e.message || 'Failed to save the preference', 'error');
+        }
+    },
+    async loadPrefs() {
+        try {
+            this.prefs = await fetch('/api/me/preferences', { headers: { Authorization: 'Bearer ' + this.authToken } }).then(r => r.json());
+        } catch (e) { this.prefs = {}; }
+    },
+
 async openProjectById(projectId) {
     let project = (this.projects || []).find(p => String(p.id) === String(projectId));
     if (!project) {
@@ -683,19 +764,38 @@ projectTab: 'cockpit',
     // keeps only the cockpit's needs — the other tabs load lazily on first show.
     projectTabLoaders: {
         cockpit: ['coverage', 'today', 'activity'],
-        kpis: ['kpis', 'traceability'],
-        roadmap: ['roadmaps'],
+        kpis: ['kpis', 'traceability', 'personas'],
+        roadmap: ['roadmaps', 'traceability'],
         backlog: ['backlogRail'],
         docs: ['releases', 'vision'],
         risks: ['risks'],
+        decisions: ['decisions'],
+        people: ['gateRoles', 'workload'],
+        setup: ['githubConfig', 'githubSync', 'infrastructure'],
         releases: ['releases', 'driftRadar'],
         stakeholders: ['stakeholders'],
         infrastructure: ['infrastructure'],
         github: ['githubConfig', 'githubSync'],
         env: ['personas', 'testAccounts'],
+        client: [],  // Client tab: loaded by loadClientActivity() each time it opens
     },
     projectTabLoaded: {},      // one lazy-once flag per dataset (reversible per loader)
     projectLoadedFor: null,    // project id whose flags are valid (reset on switch)
+    // Group layer (handoff 15): the 11 fine-grained cockpit tabs map onto
+    // 6 group tabs (Overview | Plan | Work | Releases | Governance | Team &
+    // setup). The fine-grained values stay canonical (loaders, deep-links,
+    // last-visited, isValidProjectTab all key on them); the tab bar and the
+    // x-show wrappers translate through projectTabGroup().
+    projectTabGroups: {
+        cockpit: 'overview',
+        kpis: 'plan', roadmap: 'plan',
+        backlog: 'work',
+        releases: 'releases',
+        risks: 'governance', docs: 'governance', approvals: 'governance', decisions: 'governance',
+        stakeholders: 'team', people: 'team', setup: 'team', infrastructure: 'team', github: 'team', env: 'team',
+        client: 'client',
+    },
+    projectGroupDefaults: { overview: 'cockpit', plan: 'roadmap', work: 'backlog', releases: 'releases', governance: 'risks', team: 'stakeholders', client: 'client' },
     projectNarrative: null,    // per-project last-activity fallback (the cockpit's line)
     narrativeLoadedFor: null,  // project id already fetched for the narrative
     _projectTabWatchersBound: false,
@@ -742,6 +842,7 @@ traceability: null,
 
 
 // ===== Role helpers =====
+canArea(area) { const cr = this.currentUser?.custom_role; return !cr || cr.areas?.[area] !== false; },
 get isSuperAdmin() { return this.currentUser?.system_role === 'super_admin'; },
 get isAccountManager() { return this.currentUser?.system_role === 'account_manager' || this.isSuperAdmin; },
 get isProjectManager() { return this.currentUser?.system_role === 'project_manager' || this.isAccountManager; },
@@ -761,44 +862,242 @@ allowedRoles() {
 
 // ===== Timeline state =====
 timelineZoom: 1,
-monthWidth: 80,  // base px per month at zoom=1
+monthWidth: 96,  // base px per month at zoom=1 (screen 06: 96px columns)
+    timelineMode: 'months',  // 'months' | 'quarters' (screen 06 radiogroup)
 
 navItems: [
-    { id: 'admin-dashboard', label: 'Dashboard', group: 'admin', icon: '<svg fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M4 6a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2H6a2 2 0 01-2-2V6zM14 6a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2h-2a2 2 0 01-2-2V6zM4 16a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2H6a2 2 0 01-2-2v-2zM14 16a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2h-2a2 2 0 01-2-2v-2z"/></svg>' },
-    { id: 'admin-tenants', label: 'Tenants', group: 'admin', icon: '<svg fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M3 12l2-2m0 0l7-7 7 7M5 10v10a1 1 0 001 1h3m10-11l2 2m-2-2v10a1 1 0 01-1 1h-3m-6 0a1 1 0 001-1v-4a1 1 0 011-1h2a1 1 0 011 1v4a1 1 0 001 1m-6 0h6"/></svg>' },
-    { id: 'admin-plans', label: 'Plans', group: 'admin', icon: '<svg fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/></svg>' },
-    { id: 'today', label: 'Today', group: 'workspace', icon: '<svg fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M13 10V3L4 14h7v7l9-11h-7z"/></svg>' },
-    { id: 'work', label: 'Work', group: 'workspace', icon: '<svg fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2m-6 9l2 2 4-4"/></svg>' },
-    { id: 'decisions', label: 'Decisions', group: 'workspace', icon: '<svg fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M10.125 2.25h-4.5c-.621 0-1.125.504-1.125 1.125v17.25c0 .621.504 1.125 1.125 1.125h12.75c.621 0 1.125-.504 1.125-1.125v-9M10.125 2.25h.375a9 9 0 019 9v.375M10.125 2.25A3.375 3.375 0 0113.5 5.625v1.5c0 .621.504 1.125 1.125 1.125h1.5a3.375 3.375 0 013.375 3.375M9 15l2.25 2.25L15 12"/></svg>' },
-    { id: 'dashboard', label: 'Dashboard', group: 'consultant', icon: '<svg fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M4 6a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2H6a2 2 0 01-2-2V6zM14 6a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2h-2a2 2 0 01-2-2V6zM4 16a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2H6a2 2 0 01-2-2v-2zM14 16a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2h-2a2 2 0 01-2-2v-2z"/></svg>' },
-    { id: 'clients', label: 'Clients', group: 'consultant', icon: '<svg fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M17 20h5v-2a3 3 0 00-5.356-1.857M17 20H7m10 0v-2c0-.656-.126-1.283-.356-1.857M7 20H2v-2a3 3 0 015.356-1.857M7 20v-2c0-.656.126-1.283.356-1.857m0 0a5.002 5.002 0 019.288 0M15 7a3 3 0 11-6 0 3 3 0 016 0zm6 3a2 2 0 11-4 0 2 2 0 014 0zM7 10a2 2 0 11-4 0 2 2 0 014 0z"/></svg>' },
-    { id: 'projects', label: 'Projects', group: 'consultant', icon: '<svg fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M3 7v10a2 2 0 002 2h14a2 2 0 002-2V9a2 2 0 00-2-2H5a2 2 0 00-2-2z"/></svg>' },
-    { id: 'tasks', label: 'My Tasks', group: 'consultant', icon: '<svg fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2m-6 9l2 2 4-4"/></svg>' },
-    { id: 'roadmap', label: 'Roadmaps', group: 'planning', icon: '<svg fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M9 20l-5.447-2.724A1 1 0 013 16.382V5.618a1 1 0 011.447-.894L9 7m0 13l6-3m-6 3V7m6 10l4.553 2.276A1 1 0 0021 18.382V7.618a1 1 0 00-.553-.894L15 4m0 13V4m0 0L9 7"/></svg>' },
-    { id: 'docs', label: 'Documentation', group: 'planning', icon: '<svg fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M12 6.253v13m0-13C10.832 5.477 9.246 5 7.5 5S4.168 5.477 3 6.253v13C4.168 18.477 5.754 18 7.5 18s3.332.477 4.5 1.253m0-13C13.168 5.477 14.754 5 16.5 5c1.747 0 3.332.477 4.5 1.253v13C19.832 18.477 18.247 18 16.5 18c-1.746 0-3.332.477-4.5 1.253"/></svg>' },
-    { id: 'settings', label: 'Settings', group: 'planning', icon: '<svg fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z"/><path stroke-linecap="round" stroke-linejoin="round" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"/></svg>' },
+    { id: 'admin-dashboard', label: 'Overview', group: 'admin', icon: '<svg fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M12 14l3-3m-3 3a2 2 0 1 0 0-.01M5.6 18A9 9 0 1 1 18.4 18"/></svg>' },
+    { id: 'admin-tenants', label: 'Tenants', group: 'admin', icon: '<svg fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg>' },
+    { id: 'admin-plans', label: 'Plans', group: 'admin', icon: '<svg fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="m12 2 9 5-9 5-9-5 9-5zm-9 10 9 5 9-5M3 17l9 5 9-5"/></svg>' },
+    { id: 'admin-reporting', label: 'Reporting', group: 'admin', icon: '<svg fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M4 20V10m6 10V4m6 16v-7m4 7H2"/></svg>' },
+    { id: 'admin-users', label: 'Users', group: 'admin', icon: '<svg fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path stroke-linecap="round" stroke-linejoin="round" d="M22 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75"/></svg>' },
+    { id: 'admin-audit', label: 'Audit log', group: 'admin', icon: '<svg fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M12 8v4l3 2M3.05 11a9 9 0 1 1 .5 4M3 4v7h7"/></svg>' },
+    { id: 'admin-settings', label: 'Settings', group: 'admin', icon: '<svg fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6z"/><path stroke-linecap="round" stroke-linejoin="round" d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg>' },
+    // Redesign shell (MIGRATION-MAP "Global shell", screens 02/46): ONE sidebar
+    // for everyone — Work · Govern · Organisation groups + the collapsible
+    // Projects section + a footer (Settings, user menu). The two navigation
+    // modes (Work view / Consultant view) are gone. 'system' items stay
+    // reachable (palette, notifications, URL) but are not rendered in the
+    // sidebar: docs has no new screen ("Keep; restyle"), Dashboard merges
+    // into Home in the restyle phase, Settings lives in the footer.
+    { id: 'today', label: 'Home', group: 'work', icon: '<svg fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M15 21v-8a1 1 0 0 0-1-1h-4a1 1 0 0 0-1 1v8M3 10a2 2 0 0 1 .709-1.528l7-6a2 2 0 0 1 2.582 0l7 6A2 2 0 0 1 21 10v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg>' },
+    { id: 'tasks', label: 'Tasks', group: 'work', icon: '<svg fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M21 10.656V19a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h12.344M9 11l3 3L22 4"/></svg>' },
+    { id: 'work', label: 'Work board', group: 'work', icon: '<svg fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="18" height="18" rx="2"/><path stroke-linecap="round" stroke-linejoin="round" d="M8 7v7M12 7v4M16 7v9"/></svg>' },
+    { id: 'roadmap', label: 'Roadmap', group: 'work', icon: '<svg fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="m10.586 5.414-5.172 5.172M18.586 13.414l-5.172 5.172M6 12h12"/><circle cx="12" cy="20" r="2"/><circle cx="12" cy="4" r="2"/><circle cx="20" cy="12" r="2"/><circle cx="4" cy="12" r="2"/></svg>' },
+    { id: 'decisions', label: 'Decisions', group: 'govern', icon: '<svg fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="m14 13-8.381 8.38a1 1 0 0 1-3.001-3l8.384-8.381M16 16l6-6M21.5 10.5l-8-8M8 8l6-6M8.5 7.5l8 8"/></svg>' },
+    { id: 'reports', label: 'Reports', group: 'govern', icon: '<svg fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M6 22a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h8a2.4 2.4 0 0 1 1.704.706l3.588 3.588A2.4 2.4 0 0 1 20 8v12a2 2 0 0 1-2 2z"/><path stroke-linecap="round" stroke-linejoin="round" d="M14 2v5a1 1 0 0 0 1 1h5M10 9H8M16 13H8M16 17H8"/></svg>' },
+    { id: 'projects', label: 'All projects', group: 'organisation', icon: '<svg fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M4 20h16a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.93a2 2 0 0 1-1.66-.9l-.82-1.2A2 2 0 0 0 7.93 3H4a2 2 0 0 0-2 2v13c0 1.1.9 2 2 2M8 10v4M12 10v2M16 10v6"/></svg>' },
+    { id: 'clients', label: 'Clients', group: 'organisation', icon: '<svg fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M10 12h4M10 8h4M14 21v-3a2 2 0 0 0-4 0v3M6 10H4a2 2 0 0 0-2 2v7a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2h-2M6 21V5a2 2 0 0 1 2-2h8a2 2 0 0 1 2 2v16"/></svg>' },
+    { id: 'team', label: 'Users', group: 'organisation', icon: '<svg fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M18 21a8 8 0 0 0-16 0"/><circle cx="10" cy="8" r="5"/><path stroke-linecap="round" stroke-linejoin="round" d="M22 20c0-3.37-2-6.5-4-8a5 5 0 0 0-.45-8.3"/></svg>' },
+    { id: 'dashboard', label: 'Dashboard', group: 'system', icon: '<svg fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M4 6a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2H6a2 2 0 01-2-2V6zM14 6a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2h-2a2 2 0 01-2-2V6zM4 16a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2H6a2 2 0 01-2-2v-2zM14 16a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2h-2a2 2 0 01-2-2v-2z"/></svg>' },
+    { id: 'docs', label: 'Documentation', group: 'system', icon: '<svg fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M12 6.253v13m0-13C10.832 5.477 9.246 5 7.5 5S4.168 5.477 3 6.253v13C4.168 18.477 5.754 18 7.5 18s3.332.477 4.5 1.253m0-13C13.168 5.477 14.754 5 16.5 5c1.747 0 3.332.477 4.5 1.253v13C19.832 18.477 18.247 18 16.5 18c-1.746 0-3.332.477-4.5 1.253"/></svg>' },
+    { id: 'settings', label: 'Settings', group: 'system', icon: '<svg fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M9.671 4.136a2.34 2.34 0 0 1 4.659 0 2.34 2.34 0 0 0 3.319 1.915 2.34 2.34 0 0 1 2.33 4.033 2.34 2.34 0 0 0 0 3.831 2.34 2.34 0 0 1-2.33 4.033 2.34 2.34 0 0 0-3.319 1.915 2.34 2.34 0 0 1-4.659 0 2.34 2.34 0 0 0-3.32-1.915 2.34 2.34 0 0 1-2.33-4.033 2.34 2.34 0 0 0 0-3.831A2.34 2.34 0 0 1 6.35 6.051a2.34 2.34 0 0 0 3.319-1.915"/><circle cx="12" cy="12" r="3"/></svg>' },
+    { id: 'profile', label: 'Profile', group: 'system', icon: '<svg fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>' },
 ],
 
-consultantView: localStorage.getItem('consultantView') !== '0',
+// ===== Redesign shell state (screens 02/46) =====
+sidebarCollapsed: localStorage.getItem('sidebar-collapsed') === '1',
+sidebarProjectsOpen: true,
+userMenuOpen: false,
+mobileSidebarOpen: false,
+shortcutsOpen: false,
+// Home (screen 02): needs-you tab filter + briefing collapse state.
+homeTab: 'all',
+homeShowAll: false,
+homeBriefingOpen: true,
 
-toggleConsultantView() {
-    this.consultantView = !this.consultantView;
-    localStorage.setItem('consultantView', this.consultantView ? '1' : '0');
-    if (!this.consultantView && ['dashboard', 'clients', 'projects', 'tasks', 'project-detail', 'client-detail', 'roadmap'].includes(this.route)) {
-        this.route = 'today';
+// Collapsed desktop sidebar = 60px icon rail (prototype shell.tsx), never width 0.
+// Only Company Admins and Account Managers can add projects (can_create_project).
+get canCreateProject() { return ['company_admin', 'account_manager'].includes(this.currentUser?.main_role); },
+get sidebarRail() { return this.sidebarCollapsed && !this.mobileSidebarOpen; },
+
+toggleSidebarCollapsed() {
+    this.sidebarCollapsed = !this.sidebarCollapsed;
+    localStorage.setItem('sidebar-collapsed', this.sidebarCollapsed ? '1' : '0');
+},
+
+// Sidebar project chips cycle the tone pairs (screen 02: purple/blue/orange/
+// green/yellow/gray) by id so each project keeps a stable colour.
+PROJECT_TONES: ['purple', 'blue', 'orange', 'green', 'yellow', 'gray'],
+// Project name by id (decisions rows, KPI links) — falls back to ''.
+projectName(id) {
+    const p = (this.projects || []).find(x => String(x.id) === String(id));
+    return p ? p.name : '';
+},
+
+projectTone(p) {
+    if (!p) return 'gray';
+    return this.PROJECT_TONES[Number(p.id) % this.PROJECT_TONES.length] || 'gray';
+},
+
+userInitials() {
+    const n = (this.currentUser && (this.currentUser.full_name || this.currentUser.name)) || '';
+    return n.split(/\s+/).filter(Boolean).map(w => w[0]).slice(0, 2).join('').toUpperCase() || '?';
+},
+
+// Home (screen 02): date line, time-of-day greeting, needs-you counts,
+// milestone date helpers and activity-initial chips.
+homeDate() {
+    const d = new Date();
+    return `${d.toLocaleDateString('en-US', { weekday: 'long' })} ${d.getDate()} ${d.toLocaleDateString('en-US', { month: 'long' })}`;
+},
+homeGreeting() {
+    const h = new Date().getHours();
+    return h < 12 ? 'Good morning' : h < 18 ? 'Good afternoon' : 'Good evening';
+},
+
+// Home (screen 02): the Copilot burst card's 4 insight rows, deterministic
+// from live data — Gates/Blocked/Late/KPIs with real destinations.
+get homeInsights() {
+    const t = this.today || {};
+    const needs = t.needs_you || [];
+    const approvals = needs.filter(r => r.kind === 'approval');
+    const blocked = needs.filter(r => r.kind === 'blocked');
+    const drift = (t.drift_radar && t.drift_radar.records) || [];
+    const kpis = (this.dashStats && this.dashStats.kpi_progress) || [];
+    const offTarget = kpis.filter(k => (k.progress || 0) < 1);
+    const worst = offTarget.slice().sort((a, b) => (a.progress || 0) - (b.progress || 0))[0];
+    return [
+        {
+            label: 'Gates', tone: 'purple',
+            sub: approvals.length
+                ? `${approvals.length} wait on you · ${(approvals[0].why || '').toLowerCase().rstrip ? approvals[0].why.toLowerCase().replace(/\.$/, '') : (approvals[0].why || '')}`
+                : 'No gate approvals waiting on you',
+            go: () => this.navigate('today'),
+        },
+        {
+            label: 'Blocked', tone: 'red',
+            sub: blocked.length
+                ? `${blocked[0].title} · blocked ${blocked[0].blocked_days || 0} days`
+                : 'Nothing blocked across active projects',
+            go: () => (blocked[0] ? this.openWorkItem(blocked[0].ref_id) : this.navigate('work')),
+        },
+        {
+            label: 'Late', tone: 'orange',
+            sub: drift.length
+                ? (() => { const parts = [drift[0].name || drift[0].release].filter(Boolean); if (drift[0].drift_days) parts.push(`${drift[0].drift_days} days`); return `${drift.length} release${drift.length === 1 ? '' : 's'}${parts.length ? ' · worst: ' + parts.join(', ') : ''}`; })()
+                : 'All releases on or ahead of target',
+            go: () => (drift[0] ? this.openDriftRelease(drift[0]) : this.navigate('roadmap')),
+        },
+        {
+            label: 'KPIs', tone: 'gray',
+            sub: offTarget.length
+                ? (worst && worst.name ? `${offTarget.length} off target · ${worst.name} at ${Math.round((worst.progress || 0) * 100)}% of target` : `${offTarget.length} off target`)
+                : 'All KPIs on target',
+            go: () => (worst && worst.project_id ? this.openProjectRef(worst.project_id, worst.project || this.projectName(worst.project_id)) : this.navigate('projects')),
+        },
+    ];
+},
+
+
+// Home (screen 02): briefing stamp — "13 Dec 2026, 14:07" (today payload time
+// or now when the payload has none).
+get briefingStamp() {
+    const raw = (this.today && (this.today.generated_at || this.today.briefing_at)) || '';
+    let d = raw ? new Date(raw) : new Date();
+    if (isNaN(d)) d = new Date();
+    const day = d.getDate(), mon = d.toLocaleDateString('en-US', { month: 'short' });
+    const y = d.getFullYear();
+    const hh = String(d.getHours()).padStart(2, '0'), mm = String(d.getMinutes()).padStart(2, '0');
+    return `${day} ${mon} ${y}, ${hh}:${mm}`;
+},
+
+get firstName() {
+    const n = (this.currentUser && (this.currentUser.full_name || this.currentUser.name)) || '';
+    return n.split(/\s+/).filter(Boolean)[0] || '';
+},
+// Home list: the first rows, or every row after "Show all N".
+get homeNeedsRows() {
+    const t = this.today || {};
+    const all = t.needs_you_all || t.needs_you || [];
+    if (this.homeTab && this.homeTab !== 'all') return all.filter(r => r.kind === this.homeTab);
+    return this.homeShowAll ? all : (t.needs_you || []);
+},
+get homeNeedsCounts() {
+    // Server counts cover every row, not just the capped first page.
+    if (this.today && this.today.counts) {
+        const c = this.today.counts;
+        return { approval: c.approval || 0, blocked: c.blocked || 0, overdue: c.overdue || 0 };
     }
+    const rows = (this.today && this.today.needs_you) || [];
+    return {
+        approval: rows.filter(r => r.kind === 'approval').length,
+        blocked: rows.filter(r => r.kind === 'blocked').length,
+        overdue: rows.filter(r => r.kind === 'overdue').length,
+    };
+},
+get homeSubtitle() {
+    const total = (this.today && this.today.total_needs_you) || (this.today && this.today.needs_you && this.today.needs_you.length) || 0;
+    if (!total) return 'Nothing needs you right now.';
+    const c = this.homeNeedsCounts;
+    return `${total} ${total === 1 ? 'thing needs' : 'things need'} you: ${c.approval} approval${c.approval === 1 ? '' : 's'}, ${c.blocked} blocked, ${c.overdue} overdue.`;
+},
+milestoneDateParts(d) {
+    const date = d ? new Date(d) : null;
+    if (!date || isNaN(date)) return { mon: '—', day: '—' };
+    return { mon: date.toLocaleDateString('en-US', { month: 'short' }), day: String(date.getDate()) };
+},
+
+// Home (screen 02): milestone badge derives from timing — Missed (past),
+// Due soon (within 14 days, yellow), On track (green); Completed -> Done.
+milestoneBadge(targetDate, status) {
+    if (status === 'Completed') return { label: 'Done', tone: 'gray' };
+    const date = targetDate ? new Date(targetDate) : null;
+    if (!date || isNaN(date)) return { label: 'On track', tone: 'green' };
+    const diff = Math.round((date - new Date(new Date().toDateString())) / 86400000);
+    if (diff < 0) return { label: 'Missed', tone: 'red' };
+    if (diff <= 14) return { label: 'Due soon', tone: 'yellow' };
+    return { label: 'On track', tone: 'green' };
+},
+
+milestoneWhen(d) {
+    const date = d ? new Date(d) : null;
+    if (!date || isNaN(date)) return '';
+    const days = Math.round((date - new Date()) / 86400000);
+    if (days === 0) return 'today';
+    return days > 0 ? `in ${days} days` : `${Math.abs(days)} days ago`;
+},
+initials(name) {
+    const n = name || '';
+    return n.split(/\s+/).filter(Boolean).map(w => w[0]).slice(0, 2).join('').toUpperCase() || '?';
+},
+initialTone(name) {
+    const n = (name || '').length;
+    const tones = ['purple', 'blue', 'orange', 'green', 'yellow', 'gray'];
+    return `bg-tone-${tones[n % tones.length]}-bg text-tone-${tones[n % tones.length]}`;
+},
+
+// Home's red pill (screen 02): the count waiting on the user. Phase 2 wires
+// the closest existing signal — pending approvals from the dashboard burst;
+// the full "approvals + blockers + overdue" merge lands with the Home view.
+get homeNeedsCount() {
+    const rows = (this.today && this.today.needs_you) || [];
+    return (this.today && this.today.total_needs_you) ?? rows.length;
+},
+
+openProfileFromMenu() {
+    this.userMenuOpen = false;
+    this.mobileSidebarOpen = false;
+    this.navigate('profile');
+},
+
+get navActiveId() {
+    // The detail routes keep their section highlighted (proto 11: Clients stays active)
+    if (this.route === 'client-detail') return 'clients';
+    return this.route;
 },
 
 get pageTitle() {
-    return { today: 'Today', work: 'Work', decisions: 'Decisions', dashboard: 'Dashboard', clients: 'Clients', 'client-detail': 'Client Detail', projects: 'Projects', 'project-detail': 'Project Detail', tasks: 'My Tasks', roadmap: 'Roadmaps', docs: 'Documentation', settings: 'Settings' }[this.route] || '';
+    if (this.route === 'project-detail' && this.selectedProject) return this.selectedProject.name;
+    return { today: 'Home', work: 'Work board', decisions: 'Decisions', reports: 'Reports', dashboard: 'Dashboard', clients: 'Clients', 'client-detail': 'Client Detail', projects: 'All projects', 'project-detail': 'Project Detail', tasks: 'Tasks', roadmap: 'Roadmap', docs: 'Documentation', settings: 'Settings', team: 'Users', profile: 'Profile', 'admin-dashboard': 'Overview', 'admin-tenants': 'Tenants', 'admin-plans': 'Plans', 'admin-users': 'Users', 'admin-reporting': 'Reporting', 'admin-audit': 'Audit log', 'admin-settings': 'Settings' }[this.route] || '';
 },
 get stats() {
     const ds = this.dashStats || {};
     return [
-        { label: 'Total Clients', value: ds.clients ?? this.clients.length, route: 'clients', icon: '<svg fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M17 20h5v-2a3 3 0 00-5.356-1.857M17 20H7m10 0v-2c0-.656-.126-1.283-.356-1.857M7 20H2v-2a3 3 0 015.356-1.857M7 20v-2c0-.656.126-1.283.356-1.857m0 0a5.002 5.002 0 019.288 0M15 7a3 3 0 11-6 0 3 3 0 016 0z"/></svg>', bg: 'bg-brand-50', color: 'text-brand-600', glow: 'bg-brand-300', trend: 'New', trendColor: 'text-emerald-600' },
-        { label: 'Active Projects', value: ds.projects ?? this.projects.length, route: 'projects', icon: '<svg fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M3 7v10a2 2 0 002 2h14a2 2 0 002-2V9a2 2 0 00-2-2H5a2 2 0 00-2-2z"/></svg>', bg: 'bg-emerald-50', color: 'text-emerald-600', glow: 'bg-emerald-300' },
-        { label: 'Backlog Items', value: ds.backlog_items ?? 0, route: 'work', icon: '<svg fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2m-6 9l2 2 4-4"/></svg>', bg: 'bg-amber-50', color: 'text-amber-600', glow: 'bg-amber-300' },
-        { label: 'Pending Approvals', value: ds.pending_approvals ?? 0, route: 'today', icon: '<svg fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M9 12l2 2 4-4m5.618-4.016A11.955 11.955 0 0112 2.944a11.955 11.955 0 01-8.618 3.04A12.02 12.02 0 003 9c0 5.591 3.824 10.29 9 11.622 5.176-1.332 9-6.03 9-11.622 0-1.042-.133-2.052-.382-3.016z"/></svg>', bg: 'bg-rose-50', color: 'text-rose-600', glow: 'bg-rose-300' },
+        { label: 'Total Clients', value: ds.clients ?? this.clients.length, route: 'clients', icon: '<svg fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M17 20h5v-2a3 3 0 00-5.356-1.857M17 20H7m10 0v-2c0-.656-.126-1.283-.356-1.857M7 20H2v-2a3 3 0 015.356-1.857M7 20v-2c0-.656.126-1.283.356-1.857m0 0a5.002 5.002 0 019.288 0M15 7a3 3 0 11-6 0 3 3 0 016 0z"/></svg>', bg: 'bg-brand-50', color: 'text-brand-600', glow: 'bg-brand-300', trend: 'New', trendColor: 'text-tone-green' },
+        { label: 'Active Projects', value: ds.projects ?? this.projects.length, route: 'projects', icon: '<svg fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M3 7v10a2 2 0 002 2h14a2 2 0 002-2V9a2 2 0 00-2-2H5a2 2 0 00-2-2z"/></svg>', bg: 'bg-tone-green-bg', color: 'text-tone-green', glow: 'bg-fill-green' },
+        { label: 'Backlog Items', value: ds.backlog_items ?? 0, route: 'work', icon: '<svg fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2m-6 9l2 2 4-4"/></svg>', bg: 'bg-tone-yellow-bg', color: 'text-tone-yellow', glow: 'bg-fill-orange' },
+        { label: 'Pending Approvals', value: ds.pending_approvals ?? 0, route: 'today', icon: '<svg fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M9 12l2 2 4-4m5.618-4.016A11.955 11.955 0 0112 2.944a11.955 11.955 0 01-8.618 3.04A12.02 12.02 0 003 9c0 5.591 3.824 10.29 9 11.622 5.176-1.332 9-6.03 9-11.622 0-1.042-.133-2.052-.382-3.016z"/></svg>', bg: 'bg-tone-red-bg', color: 'text-tone-red', glow: 'bg-fill-red' },
     ];
 },
 
@@ -833,9 +1132,13 @@ get timelineMonths() {
     const monthNames = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
     while (cur <= max) {
         const q = Math.floor(cur.getMonth() / 3) + 1;
+        const m = cur.getMonth();
+        // Handoff 06: a year label at the window start and at January
+        // ('May ’26'), bare month names elsewhere.
+        const yearTag = (m === 0 || months.length === 0) ? ' \u2019' + String(cur.getFullYear()).slice(2) : '';
         months.push({
             key: cur.getFullYear() + '-' + cur.getMonth(),
-            label: monthNames[cur.getMonth()],
+            label: monthNames[m] + yearTag,
             year: cur.getFullYear().toString(),
             isQuarter: cur.getMonth() % 3 === 0,
             quarter: 'Q' + q,
@@ -851,9 +1154,10 @@ get timelineTotalWidth() {
 },
 
 get timelineDateRange() {
-    const { min, max } = this.timelineRange;
+    // Proto 06 subtitle: 'May 2026 onward.' — min month + 'onward'
+    const { min } = this.timelineRange;
     const fmt = (d) => d.toLocaleDateString('en-US', { month: 'short', year: 'numeric' });
-    return fmt(min) + ' → ' + fmt(max);
+    return fmt(min) + ' onward';
 },
 
 get todayOffset() {
@@ -875,6 +1179,11 @@ timelineDateToPx(dateStr) {
 
 roadmapLeftPx(rm) {
     return this.timelineDateToPx(rm.start_date);
+},
+
+// Release-target dots (screen 06): positioned by target_date.
+releaseLeftPx(r) {
+    return this.timelineDateToPx(r.target_date);
 },
 
 roadmapWidthPx(rm) {
@@ -969,7 +1278,7 @@ async api(method, url, body, contentType) {
     const res = await fetch('/api' + url, opts);
     if (res.status === 401) {
         // Session expired — clear token and redirect to login
-        localStorage.removeItem('pmo_token');
+        if (localStorage.getItem('pmo_token') === this.authToken) localStorage.removeItem('pmo_token');
         this.authToken = null;
         this.currentUser = null;
         this.isLoggedIn = false;
@@ -984,7 +1293,19 @@ async api(method, url, body, contentType) {
         if (!res.ok) throw new Error(text || `Server error (${res.status})`);
         throw new Error(`Unexpected response format: ${text.slice(0, 100)}`);
     }
-    if (!res.ok) throw new Error(data.detail || data.message || `API error (${res.status})`);
+    if (!res.ok) {
+        // FastAPI validation errors arrive as a list: show which field and why, not "[object Object]".
+        let msg = data.detail || data.message;
+        if (Array.isArray(msg)) {
+            msg = msg.map(e => {
+                const field = (e.loc || []).filter(x => x !== 'body').join(' ').replace(/_/g, ' ');
+                return field ? `${field}: ${e.msg}` : e.msg;
+            }).join('; ');
+        } else if (msg && typeof msg === 'object') {
+            msg = msg.message || JSON.stringify(msg);
+        }
+        throw new Error(msg || `API error (${res.status})`);
+    }
     return data;
 },
 
@@ -1177,6 +1498,9 @@ runProjectTabLoader(ds) {
         case 'releases': this.loadReleases(); break;
         case 'approvals': this.loadApprovals(); break;
         case 'risks': this.loadRisks(); break;
+        case 'decisions': this.loadDecisions(); break;
+        case 'gateRoles': this.loadGateRoles(); break;
+        case 'workload': if (!this.workload || this.workload.length === 0) this.loadWorkload(); break;
         case 'driftRadar': this.loadDriftRadar(); break;
         case 'backlog': this.loadBacklog(); break;
         case 'backlogRail': this.loadBacklogRail(this.selectedProject.id); break;
@@ -1227,8 +1551,182 @@ get projectNextRelease() {
     return upcoming[0] || rels[0] || null;
 },
 
+get projectReleaseTrack() {
+    // Handoff 15's next-release card: the rail's release stages as a
+    // 7-segment track with the release's status as the current segment.
+    const rel = this.projectNextRelease;
+    if (!rel) return null;
+    const rail = this.railForProject(this.selectedProject?.id);
+    const stages = rail ? rail.phases.filter(p => p.is_release_stage).map(p => p.name)
+                        : ['Planning', 'In Progress', 'Testing', 'UAT', 'Pre-Release', 'Released', 'Post-Release'];
+    const idx = stages.indexOf(rel.status);
+    return { stages, currentIdx: idx >= 0 ? idx : 0, status: rel.status };
+},
+
+releaseDateHuman(dateStr) {
+    // Handoff 15 header: '30 Sep 2026' human format (en-GB short gives 'Sept' — custom map)
+    if (!dateStr) return '';
+    const d = new Date(dateStr);
+    if (isNaN(d)) return dateStr;
+    const months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+    return d.getDate() + ' ' + months[d.getMonth()] + ' ' + d.getFullYear();
+},
+
+get projectNextReleaseLate() {
+    // Red late segment: the target date has passed and the release isn't out.
+    const rel = this.projectNextRelease;
+    if (!rel || !rel.target_date || rel.status === 'Released') return null;
+    const days = Math.floor((Date.now() - new Date(rel.target_date + 'T00:00:00')) / 86400000);
+    return days > 0 ? days : null;
+},
+
+get projectSod() {
+    // Handoff 15's separation-of-duties callout: the user would approve
+    // their own work on this project (the /today aggregate's self_approval).
+    const sa = this.today?.self_approval;
+    if (!sa || !this.selectedProject || sa.project_id !== this.selectedProject.id) return null;
+    return sa;
+},
+
 get projectOpenRaidCount() {
     return (this.projectRisks || []).filter(r => (r.status || '') !== 'Closed').length;
+},
+
+// Group helpers (handoff 15): tab -> group, group -> member sub-tabs, and the
+// group click handler (lands on the group's default or the current member).
+projectTabGroup(tab) {
+    return this.projectTabGroups[tab] || 'overview';
+},
+projectGroupMembers(group) {
+    const M = {
+        plan: [ { tab: 'kpis', label: 'Strategy' }, { tab: 'roadmap', label: 'Roadmap' } ],
+        governance: [ { tab: 'risks', label: 'RAID' }, { tab: 'decisions', label: 'Decisions' }, { tab: 'docs', label: 'Docs' }, { tab: 'approvals', label: 'Approvals' } ],
+        team: [ { tab: 'stakeholders', label: 'Stakeholders' }, { tab: 'people', label: 'People' }, { tab: 'setup', label: 'Setup' }, { tab: 'infrastructure', label: 'Infrastructure' }, { tab: 'github', label: 'GitHub Board' }, { tab: 'env', label: 'Env & Personas' } ],
+    };
+    return M[group] || [];
+},
+setProjectGroup(group) {
+    const members = this.projectGroupMembers(group).map(m => m.tab);
+    const tab = members.includes(this.projectTab) ? this.projectTab : (this.projectGroupDefaults[group] || 'cockpit');
+    this.setProjectTab(tab);
+},
+// Strategy tab (handoff 16): the chain, Vision chips, objectives and gaps —
+// all computed from the traceability payload (one fetch, no new endpoints).
+get strategyObjectives() {
+    const so = this.traceability?.vision?.strategic_objectives || '';
+    return so.split('\n').map(l => l.trim()).filter(Boolean);
+},
+strategyObjectiveMatches(kpi, objective) {
+    if (!kpi || !kpi.vision_objective || !objective) return false;
+    const vo = kpi.vision_objective.toLowerCase().trim();
+    const obj = objective.toLowerCase().trim();
+    return vo && (obj.startsWith(vo.slice(0, 30)) || vo.startsWith(obj.slice(0, 30)));
+},
+get strategyObjectiveRows() {
+    const kpis = this.traceability?.kpis || [];
+    const rows = [];
+    const used = new Set();
+    for (const obj of this.strategyObjectives) {
+        const mine = kpis.filter(k => !used.has(k.id) && this.strategyObjectiveMatches(k, obj));
+        mine.forEach(k => used.add(k.id));
+        rows.push({ objective: obj, kpis: mine, measured: mine.length > 0 });
+    }
+    for (const k of kpis) {
+        if (!used.has(k.id)) rows.push({ objective: k.vision_objective || 'Unassigned', kpis: [k], measured: true });
+    }
+    return rows;
+},
+get strategyMeasuredObjectives() {
+    // Only the real objective lines count — rows created for KPIs whose
+    // vision_objective matches no line are not objectives.
+    const objs = this.strategyObjectives;
+    return this.strategyObjectiveRows.filter(r => r.measured && objs.includes(r.objective)).length;
+},
+get strategyItemsTraced() {
+    const tr = this.traceability;
+    if (!tr) return { pct: 0, linked: 0, total: 0, toLink: 0 };
+    const total = (tr.backlog_items || []).length;
+    const toLink = (tr.unlinked_backlog || []).length;
+    const linked = Math.max(0, total - toLink);
+    return { pct: total ? Math.round((linked / total) * 100) : 0, linked, total, toLink };
+},
+get strategyKpisOnTarget() {
+    const kpis = this.traceability?.kpis || [];
+    let on = 0;
+    for (const k of kpis) {
+        const t = parseFloat(k.target_value), c = parseFloat(k.current_value);
+        if (isNaN(t) || isNaN(c)) continue;
+        if (k.direction === 'lower' ? c <= t : c >= t) on++;
+    }
+    return { on, total: kpis.length };
+},
+get strategyChain() {
+    const tr = this.traceability;
+    if (!tr) return [];
+    const objectives = this.strategyObjectives;
+    const measured = this.strategyMeasuredObjectives;
+    const milestones = (tr.roadmaps || []).flatMap(r => r.milestones || []);
+    const releases = tr.releases || [];
+    return [
+        { label: 'Vision', count: tr.vision ? 1 : 0, note: tr.vision ? 'All linked' : 'Not set', ok: !!tr.vision },
+        { label: 'Objectives', count: objectives.length, note: (objectives.length - measured) + ' without a KPI', ok: objectives.length === measured },
+        { label: 'KPIs', count: (tr.kpis || []).length, note: 'All linked', ok: true },
+        { label: 'Milestones', count: milestones.length, note: 'All linked', ok: true },
+        { label: 'Releases', count: releases.length, note: (tr.unlinked_releases || []).length + ' without a milestone', ok: !(tr.unlinked_releases || []).length },
+        { label: 'Items', count: (tr.backlog_items || []).length, note: (tr.unlinked_backlog || []).length + ' not traced', ok: !(tr.unlinked_backlog || []).length },
+    ];
+},
+get strategyGaps() {
+    const tr = this.traceability;
+    if (!tr) return [];
+    const gaps = [];
+    if ((tr.unlinked_backlog || []).length) {
+        gaps.push({ label: 'Items not linked to a KPI', count: tr.unlinked_backlog.length, items: tr.unlinked_backlog.map(i => i.title) });
+    }
+    const noCriteria = (tr.backlog_items || []).filter(i => !i.has_criteria);
+    if (noCriteria.length) {
+        gaps.push({ label: 'Items without acceptance criteria', count: noCriteria.length, items: noCriteria.map(i => i.title) });
+    }
+    if ((tr.unlinked_releases || []).length) {
+        gaps.push({ label: 'Releases without a milestone', count: tr.unlinked_releases.length, items: (tr.unlinked_releases || []).map(r => 'v' + r.version) });
+    }
+    return gaps;
+},
+// Roadmap tab (handoff 17): Done = Completed; past its date and not
+// Completed = Missed — the rule line's derivation, one place.
+milestoneDisplayStatus(ms) {
+    if (!ms) return 'On track';
+    if (ms.status === 'Completed') return 'Done';
+    if (ms.target_date && new Date(ms.target_date + 'T23:59:59') < new Date()) return 'Missed';
+    return 'On track';
+},
+milestoneRelative(ms) {
+    if (!ms || !ms.target_date) return '';
+    const days = Math.round((new Date(ms.target_date + 'T23:59:59') - new Date()) / 86400000);
+    if (days === 0) return 'today';
+    return days < 0 ? Math.abs(days) + ' days ago' : 'in ' + days + ' days';
+},
+milestoneDateLabel(ms) {
+    if (!ms || !ms.target_date) return 'TBD';
+    return new Date(ms.target_date + 'T00:00:00').toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' });
+},
+addKpiForObjective(objective) {
+    this.kpiForm.vision_objective = objective || '';
+    this.showKpiForm = true;
+    this.$nextTick(() => { try { this.$refs.kpiNameInput && this.$refs.kpiNameInput.focus(); } catch (e) {} });
+},
+get projectLead() {
+    const team = this.selectedProject?.team || [];
+    return team.find(t => t.role === 'Product Manager') || team[0] || null;
+},
+get projectBlockedCount() {
+    return (this.projectNeedsYou || []).filter(r => r.kind === 'blocked').length;
+},
+get projectKpisOnTarget() {
+    const total = this.projectCoverage?.kpi_total;
+    const below = this.projectHealth?.kpis_below_target;
+    if (total == null) return 0;
+    return Math.max(0, total - (below ?? 0));
 },
 
 // Risk & Decisions card: RAID from the loaded payload; decisions count only
@@ -1580,11 +2078,11 @@ async deleteKPI(id) {
 
 milestoneStatusColor(status) {
     return {
-        'On Track': 'bg-emerald-50 text-emerald-700',
-        'At Risk': 'bg-amber-50 text-amber-700',
-        'Delayed': 'bg-rose-50 text-rose-700',
-        'Completed': 'bg-ink-100 text-ink-600',
-    }[status] || 'bg-ink-100 text-ink-600';
+        'On Track': 'bg-tone-green-bg text-tone-green',
+        'At Risk': 'bg-tone-yellow-bg text-tone-yellow',
+        'Delayed': 'bg-tone-red-bg text-tone-red',
+        'Completed': 'bg-callout text-muted',
+    }[status] || 'bg-callout text-muted';
 },
 
 async loadTime() {

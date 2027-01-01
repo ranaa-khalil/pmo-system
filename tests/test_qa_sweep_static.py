@@ -27,7 +27,8 @@ Frontend (Alpine store + template):
 - F7  the copilot drawer's outer element is a plain x-show (no x-transition
       on the same element — the leave sequence can stick).
 - F8  one source of truth for the sidebar: the dead visibleNavItems getter is
-      gone; sidebar.html's !consultantView gate survives.
+      gone and the two nav modes are gone — ONE sidebar for everyone
+      (redesign, screens 02/46).
 - F9  the advance toast announces the completed move, not the next step.
 - F10 the house palette: no to-teal-600 (emerald→violet gradient instead).
 """
@@ -185,13 +186,14 @@ def test_f2_work_board_container_has_the_x_effect():
 
 
 def test_f3_modals_included_outside_the_route_scoped_views():
-    """index.html includes the modals next to the ONE item drawer."""
+    """index.html includes the modals next to the ONE item drawer; the
+    Quick-Add FAB is retired (the redesign has no floating chrome)."""
     src = _read(INDEX_HTML)
     assert "{% include 'components/approval_modals.html' %}" in src
     drawer_i = src.index("{% include 'components/item_drawer.html' %}")
     modals_i = src.index("{% include 'components/approval_modals.html' %}")
-    fab_i = src.index("{% include 'pmo/modals/fab.html' %}")
-    assert drawer_i < modals_i < fab_i, "modals must sit at index level, by the drawer"
+    assert drawer_i < modals_i, "modals must sit at index level, by the drawer"
+    assert "{% include 'pmo/modals/fab.html' %}" not in src, "the FAB is retired (screen 05)"
 
 
 def test_f3_both_modals_live_in_the_new_component():
@@ -257,10 +259,16 @@ def test_f7_copilot_outer_is_a_plain_x_show():
 
 
 def test_f8_dead_visibleNavItems_getter_is_gone():
-    """sidebar.html's !consultantView gate is the surviving truth."""
+    """The redesign's ONE sidebar (MIGRATION-MAP shell) is the surviving truth."""
     assert "get visibleNavItems" not in _read(PLANNING_JS)
+    planning = _read(PLANNING_JS)
+    # The two navigation modes (Work view / Consultant view) are gone —
+    # one sidebar for everyone (screens 02/46).
+    assert "consultantView" not in planning
     sidebar = _read(SIDEBAR)
-    assert 'x-show="!consultantView"' in sidebar
+    assert 'x-show="!consultantView"' not in sidebar
+    assert "sidebarRail" in sidebar and "w-[60px]" in sidebar, "the sidebar collapses to a 60px icon rail (⌘\\)"
+    assert "bg-side" in sidebar, "the sidebar must sit on the bg-side surface"
 
 
 # ── F9 — the advance toast confirms the move ─────────────────────────────
@@ -277,10 +285,11 @@ def test_f9_advance_toast_announces_the_completed_move():
 
 
 def test_f10_no_teal_in_the_house_palette():
-    """The stake-desk Approve gradient ends violet (emerald stays semantic)."""
+    """Redesign truth: no teal anywhere; the Approve button is the accent token."""
     src = _read(PROJECT_DETAIL)
     assert "to-teal-600" not in src
-    assert "from-emerald-500 to-violet-600" in src
+    assert "bg-gradient" not in src
+    assert "bg-accent" in src
 
 
 # ── cache-bust consistency ───────────────────────────────────────────────

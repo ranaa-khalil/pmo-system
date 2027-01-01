@@ -25,6 +25,11 @@ RUN groupadd --system pmo && useradd --system --gid pmo pmo \
 # Copy application code
 COPY app ./app
 
+# Design-built frontend (static Next.js export) — served by app/web_frontend.py
+# for every non-API path. Only the pre-built export travels with the image;
+# the web/ toolchain stays out of the runtime image.
+COPY web/out ./web/out
+
 # Alembic migrations (R0 baseline, ADR-04) — the k8s migration job runs
 # `alembic stamp`/`upgrade` from this image, so the config travels with it
 COPY alembic ./alembic

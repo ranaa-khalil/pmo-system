@@ -1,0 +1,90 @@
+            <!-- ============ ADMIN: REPORTING ============ -->
+            <div x-show="route === 'admin-reporting' && !selectedTenantDetail" x-cloak class="view-enter mx-auto flex w-full max-w-[1200px] flex-col gap-6 pb-16">
+                <div>
+                    <h1 class="text-[28px] font-bold tracking-tight text-text">Reporting</h1>
+                    <p class="mt-1.5 max-w-3xl text-[15px] text-muted">The reports every tenant can send, which plans include them, and how much they're used. Changes apply to the next report a tenant gets, never to ones already sent.</p>
+                </div>
+                <div class="-mb-2 flex gap-1 border-b border-line" role="tablist" aria-label="Reporting sections">
+                    <template x-for="t in [['reports','System reports'],['packaging','Plan packaging'],['usage','Usage']]" :key="'rt-' + t[0]">
+                        <button type="button" role="tab" @click="pcReportingTab = t[0]" :aria-selected="pcReportingTab === t[0] ? 'true' : 'false'"
+                                :class="pcReportingTab === t[0] ? 'border-text font-medium text-text' : 'border-transparent text-muted hover:text-text'"
+                                class="-mb-px whitespace-nowrap border-b-2 px-3 py-2 text-[13px] transition-colors">
+                            <span x-text="t[1]"></span><span x-show="t[0] === 'reports' && pcReporting" class="ml-1 text-faint" x-text="pcReporting?.reports?.length"></span>
+                        </button>
+                    </template>
+                </div>
+                <div x-show="!pcReporting" class="rounded-lg border border-line p-8 text-center text-[13px] text-faint">Loading…</div>
+
+                <!-- System reports -->
+                <div x-show="pcReporting && pcReportingTab === 'reports'" class="flex flex-col gap-2">
+                    <template x-for="r in (pcReporting?.reports || [])" :key="'sr-' + r.id">
+                        <article class="flex flex-wrap items-start gap-3 rounded-lg border border-line px-4 py-3">
+                            <div class="min-w-0 flex-1">
+                                <div class="flex flex-wrap items-center gap-1.5">
+                                    <span class="font-semibold text-text" x-text="r.label"></span>
+                                    <span x-show="r.id === 'client'" :class="pcTag('orange')">Client</span>
+                                    <span x-show="r.id !== 'client'" :class="pcTag('blue')">Internal</span>
+                                </div>
+                                <p class="text-[13px] text-muted" x-text="r.description"></p>
+                                <p class="mt-1 text-xs text-faint" x-text="'Default roles: ' + r.default_roles.map(x => pcBaseLabel(x)).join(', ') + ' · plans: ' + (r.plans.join(', ') || 'none')"></p>
+                            </div>
+                            <div class="text-right">
+                                <div class="text-lg font-semibold tabular-nums text-text" x-text="r.sent"></div>
+                                <div class="text-xs text-muted">sent so far</div>
+                            </div>
+                        </article>
+                    </template>
+                    <p class="text-xs text-faint">Each tenant's Company Admin picks which roles get each report in their own Reports › Settings.</p>
+                </div>
+
+                <!-- Plan packaging -->
+                <div x-show="pcReporting && pcReportingTab === 'packaging'" class="flex flex-col gap-3">
+                    <p class="text-[13px] text-muted">Which reports each plan includes. A report a plan doesn't include disappears from its tenants' Reports page.</p>
+                    <div class="overflow-x-auto rounded-lg border border-line">
+                        <table class="w-full min-w-[720px] text-[13px]">
+                            <thead><tr class="border-b border-line bg-side text-left text-xs text-muted">
+                                <th class="px-4 py-2 font-medium">Report</th>
+                                <template x-for="p in (pcReporting?.plans || [])" :key="'pkh-' + p.id"><th class="px-3 py-2 text-center font-medium"><span x-text="p.name"></span><span x-show="!p.active" class="text-faint"> · off</span></th></template>
+                            </tr></thead>
+                            <tbody>
+                                <template x-for="r in (pcReporting?.reports || [])" :key="'pk-' + r.id">
+                                    <tr class="border-b border-line last:border-0">
+                                        <td class="px-4 py-2.5 text-text" x-text="r.label"></td>
+                                        <template x-for="p in (pcReporting?.plans || [])" :key="'pkc-' + r.id + p.id">
+                                            <td class="px-3 py-2.5 text-center">
+                                                <input type="checkbox" class="size-4 cursor-pointer accent-[var(--accent)] disabled:cursor-not-allowed" :checked="(p.reports || []).includes(r.id)" :disabled="pcMe && !pcCan('plans')"
+                                                       @change="pcTogglePackaging(p, r.id, $event.target.checked)" :aria-label="r.label + ' in ' + p.name">
+                                            </td>
+                                        </template>
+                                    </tr>
+                                </template>
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+
+                <!-- Usage -->
+                <div x-show="pcReporting && pcReportingTab === 'usage'" class="grid grid-cols-1 gap-4 lg:grid-cols-[1fr_1.4fr]">
+                    <div class="grid grid-cols-2 gap-3 self-start">
+                        <div class="flex flex-col gap-1 rounded-lg border border-line p-4">
+                            <span class="text-[13px] text-muted">Reports sent</span>
+                            <span class="text-2xl font-bold tabular-nums tracking-tight text-text" x-text="pcReporting?.usage?.sent_total ?? 0"></span>
+                            <span class="text-xs text-faint">All time</span>
+                        </div>
+                        <div class="flex flex-col gap-1 rounded-lg border border-line p-4">
+                            <span class="text-[13px] text-muted">Last 30 days</span>
+                            <span class="text-2xl font-bold tabular-nums tracking-tight text-text" x-text="pcReporting?.usage?.sent_30d ?? 0"></span>
+                            <span class="text-xs text-faint">Across all tenants</span>
+                        </div>
+                    </div>
+                    <section class="rounded-lg border border-line">
+                        <div class="border-b border-line px-4 py-2.5"><h2 class="text-sm font-semibold text-text">Most active tenants</h2></div>
+                        <ul class="divide-y divide-line px-4 py-1">
+                            <template x-for="t in (pcReporting?.usage?.by_tenant || [])" :key="'ut-' + t.tenant">
+                                <li class="flex items-center gap-3 py-2.5 text-[13px]"><span class="flex-1 text-text" x-text="t.tenant"></span><span class="tabular-nums text-muted" x-text="t.sent + ' sent'"></span></li>
+                            </template>
+                            <li x-show="!(pcReporting?.usage?.by_tenant || []).length" class="py-3 text-[13px] text-muted">No reports sent yet.</li>
+                        </ul>
+                    </section>
+                </div>
+            </div>

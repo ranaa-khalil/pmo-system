@@ -10,7 +10,7 @@ R1 — the nightly AI rewrite lands in R3).
 
 from __future__ import annotations
 
-from datetime import date, datetime
+from datetime import UTC, date, datetime
 
 from sqlalchemy.orm import Session
 
@@ -29,6 +29,30 @@ def _current_month() -> str:
 def _project_names(db: Session, tenant_id: int) -> dict[int, str]:
     rows = db.query(Project).filter(Project.tenant_id == tenant_id).all()
     return {p.id: p.name for p in rows}
+
+
+def _days_since(value) -> int:
+    """Days since a datetime-ish string (ISO or str(now)); 0 when unparsable."""
+    if not value:
+        return 0
+    if isinstance(value, datetime):
+        delta = datetime.now(UTC) - value if value.tzinfo else datetime.now() - value
+    else:
+        try:
+            txt = str(value).replace("Z", "+00:00")
+            dt = datetime.fromisoformat(txt)
+        except ValueError:
+            try:
+                dt = datetime.strptime(str(value)[:10], "%Y-%m-%d")
+            except ValueError:
+                return 0
+        delta = (datetime.now(UTC) - dt) if dt.tzinfo else (datetime.now() - dt)
+    return max(0, delta.days)
+
+
+def _project_abbr(name: str) -> str:
+    """Project abbreviation from the first word (PNU Cloud -> PNU)."""
+    return (name or "").split()[0].upper() if (name or "").split() else "PRJ"
 
 
 def build_today(db: Session, tenant, user) -> dict:
@@ -51,6 +75,7 @@ def build_today(db: Session, tenant, user) -> dict:
         )
         .all()
     )
+    self_approval = None
     for _step, req in pending_steps:
         rows.append({
             "kind": "approval",
@@ -60,7 +85,12 @@ def build_today(db: Session, tenant, user) -> dict:
             "project": names.get(req.project_id, ""),
             "ref_id": req.id,
             "approval_id": req.id,
+            "waiting_days": _days_since(req.created_at),
+            "role": _step.role_name or "",
         })
+        # Separation of duties: the requester approves their own work (screen 02 hint)
+        if self_approval is None and req.requested_by == user.id:
+            self_approval = {"project_id": req.project_id, "project": names.get(req.project_id, "")}
 
     if project_ids:
         items = db.query(BacklogItem).filter(BacklogItem.project_id.in_(project_ids)).all()
@@ -74,8 +104,18 @@ def build_today(db: Session, tenant, user) -> dict:
                     "project_id": it.project_id,
                     "project": names.get(it.project_id, ""),
                     "ref_id": it.id,
+                    "blocked_days": _days_since(it.updated_at),
+                    "key": f"{_project_abbr(names.get(it.project_id, ''))}-{it.id}",
+                    "lane": it.current_phase or "",
                 })
             elif it.status in ("In Progress", "Review") and it.target_release and it.target_release < month:
+                # days past the end of the target month (e.g. "2026-11" -> Dec 1)
+                try:
+                    y, m = (int(x) for x in str(it.target_release).split("-")[:2])
+                    nm_year, nm_month = (y + 1, 1) if m == 12 else (y, m + 1)
+                    days_past = _days_since(f"{nm_year:04d}-{nm_month:02d}-01")
+                except (ValueError, TypeError):
+                    days_past = 0
                 rows.append({
                     "kind": "overdue",
                     "title": it.title,
@@ -83,6 +123,9 @@ def build_today(db: Session, tenant, user) -> dict:
                     "project_id": it.project_id,
                     "project": names.get(it.project_id, ""),
                     "ref_id": it.id,
+                    "days_past": days_past,
+                    "key": f"{_project_abbr(names.get(it.project_id, ''))}-{it.id}",
+                    "lane": it.current_phase or "",
                 })
 
     # Deterministic order: approval > blocked > overdue, then by ref id
@@ -93,9 +136,11 @@ def build_today(db: Session, tenant, user) -> dict:
     briefing = _briefing(rows, counts)
     return {
         "needs_you": rows[:MAX_ROWS],
+        "needs_you_all": rows,  # "Show all N" on Home
         "total_needs_you": len(rows),
         "counts": counts,
         "briefing": briefing,
+        "self_approval": self_approval,
     }
 
 

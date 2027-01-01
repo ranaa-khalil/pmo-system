@@ -1,201 +1,316 @@
-            <!-- ============ CLIENT DETAIL VIEW ============ -->
-            <!-- Rethink v2 Phase B3: the ACCOUNT REVIEW — an engagements
-                 section at the top over the shipped engagements API (one card
-                 per engagement: name, status chip, dates, contract_value
-                 verbatim, pmo lead, projects rollup chips → the project,
-                 per-project health with why). Lazy: the view-root x-effect
-                 fetches when the client-detail first shows — never part of
-                 any burst. JS: static/js/app/domains/engagements.js. -->
-<template x-if="route === 'client-detail' && selectedClient">            <div class="view-enter space-y-6 max-w-5xl"
-                 x-effect="route === 'client-detail' && selectedClient && loadClientEngagements()">
-                <!-- Back button -->
-                <button @click="backToClients()" class="flex items-center gap-2 text-[13px] text-ink-500 hover:text-ink-800 transition-colors">
-                    <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M10 19l-7-7m0 0l7-7m-7 7h18"/></svg>
-                    Back to Clients
-                </button>
+<!-- ============ CLIENT DETAIL VIEW — screen 11 (breadcrumb + portal + Details form) ============ -->
+<!-- Rethink v2 Phase B3: the ACCOUNT REVIEW — an engagements section at the
+     top over the shipped engagements API (proto 11: compact 2-col grid, one
+     card per wrapped project — avatar + name + status chip · Health/Oldest
+     gate/overdue stat chips). Lazy: the view-root
+     x-effect fetches when the client-detail first shows — never part of any
+     burst. JS: static/js/app/domains/engagements.js. -->
+<template x-if="route === 'client-detail' && selectedClient">
+<div class="view-enter space-y-6 max-w-[1200px]"
+     x-effect="route === 'client-detail' && selectedClient && loadClientEngagements()">
 
-                <!-- ============ ENGAGEMENTS — the account review (Rethink v2 Phase B3) ============ -->
-                <!-- One card per engagement over the shipped engagements API.
-                     Zero search fields: the review renders on open. -->
-                <div>
-                    <div class="flex items-center justify-between mb-4">
-                        <h2 class="text-[17px] font-bold text-ink-900">Engagements</h2>
-                        <span class="text-[11px] text-ink-400" x-text="(clientEngagements || []).length + ((clientEngagements || []).length === 1 ? ' engagement' : ' engagements')"></span>
+    <!-- Header: name + sector/description · N engagements + New project (screen 11) -->
+    <div class="flex flex-wrap items-end justify-between gap-4">
+        <div class="min-w-0 flex-1">
+            <h1 class="text-[30px] font-bold leading-tight tracking-[-0.02em] text-text" x-text="selectedClient?.name"></h1>
+            <p class="mt-1.5 text-[15px] text-muted">
+                <span x-show="selectedClient?.description" x-text="(selectedClient?.description || '').split('\n')[0]"></span><span x-show="selectedClient?.description"> · </span><span x-text="(selectedClient?.industry ? selectedClient.industry + ' · ' : '') + (clientEngagements || []).length + ((clientEngagements || []).length === 1 ? ' engagement' : ' engagements')"></span>
+            </p>
+        </div>
+        <button @click="openNewProjectWizard({ clientId: selectedClient?.id })"
+                class="press inline-flex h-9 select-none items-center gap-1.5 whitespace-nowrap rounded-md border border-line bg-bg px-3 text-[13px] font-medium text-text hover:bg-hover">
+            <svg class="h-3.5 w-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14"/><path d="M12 5v14"/></svg>
+            New project
+        </button>
+    </div>
+
+    <!-- ============ ENGAGEMENTS — the account review ============ -->
+    <div>
+        <div class="mb-4 flex flex-wrap items-center gap-x-3 gap-y-1 border-b border-line pb-2.5">
+            <h2 class="text-lg font-semibold">Engagements</h2>
+            <span class="flex-1"></span>
+            <span class="text-[13px] text-muted" x-text="(clientEngagements || []).length + ((clientEngagements || []).length === 1 ? ' engagement' : ' engagements')"></span>
+        </div>
+
+        <!-- Loading -->
+        <div x-show="engagementsLoading" class="space-y-1.5">
+            <div class="h-20 animate-pulse rounded-lg border border-line bg-side"></div>
+            <div class="h-20 animate-pulse rounded-lg border border-line bg-side"></div>
+        </div>
+
+        <!-- Empty state: the next action is the API (the create form is a later slice) -->
+        <div x-show="!engagementsLoading && (clientEngagements || []).length === 0" class="rounded-lg border border-dashed border-line p-8 text-center">
+            <p class="text-[13px] font-semibold text-text">No engagements yet for this client.</p>
+            <p class="mt-0.5 text-[11.5px] text-faint">Engagements are opened via the API for now — the create form ships in a later slice.</p>
+        </div>
+
+        <!-- Engagement account review (proto 11): the engagement facts stay in a
+             compact group header (name · status · dates · contract_value verbatim ·
+             lead · Projects · N), the wrapped projects render as the proto's compact
+             2-col cards — avatar + name + status chip · Health / Oldest gate /
+             overdue / gates stat chips. -->
+        <div x-show="!engagementsLoading" class="space-y-5">
+            <template x-for="e in (clientEngagements || [])" :key="'eng-' + e.id">
+                <div class="space-y-3">
+                    <div class="flex flex-wrap items-center gap-x-3 gap-y-1 border-b border-line pb-2">
+                        <span class="flex items-center gap-2">
+                            <span class="text-[13px] font-semibold text-text" x-text="e.name"></span>
+                            <span class="inline-flex items-center gap-1.5 rounded px-2 py-0.5 text-[11px] font-semibold"
+                                  :class="engagementStatusChipClass(e.status)">
+                                <span class="h-1.5 w-1.5 rounded-full" :class="engagementStatusDotClass(e.status)"></span>
+                                <span x-text="e.status"></span>
+                            </span>
+                        </span>
+                        <span class="text-[11px] text-faint" x-text="(engagementDate(e.start_date) || '—') + (e.end_date ? ' → ' + engagementDate(e.end_date) : '')"></span>
+                        <span x-show="e.contract_value" class="text-[11px] font-medium text-muted" x-text="e.contract_value"></span>
+                        <span class="text-[11px] text-faint" x-show="e.pmo_lead_id" x-text="'PMO lead ' + engagementLead(e.pmo_lead_id)"></span>
+                        <span class="flex-1"></span>
+                        <span class="text-[11px] text-faint">Projects · <span x-text="e.projects?.count ?? 0"></span></span>
                     </div>
-
-                    <!-- Loading -->
-                    <div x-show="engagementsLoading" class="space-y-1.5">
-                        <div class="h-20 surface rounded-2xl border border-ink-200/60 animate-pulse"></div>
-                        <div class="h-20 surface rounded-2xl border border-ink-200/60 animate-pulse"></div>
-                    </div>
-
-                    <!-- Empty state: the next action is the API (the create form is a later slice) -->
-                    <div x-show="!engagementsLoading && (clientEngagements || []).length === 0" class="surface rounded-2xl border border-ink-200/60 p-8 text-center">
-                        <p class="text-[13px] font-semibold text-ink-700">No engagements yet for this client.</p>
-                        <p class="text-[11.5px] text-ink-400 mt-0.5">Engagements are opened via the API for now — the create form ships in a later slice.</p>
-                    </div>
-
-                    <!-- Engagement cards: name · status chip · dates · contract_value verbatim · pmo lead · rollup -->
-                    <div x-show="!engagementsLoading" class="space-y-4">
-                        <template x-for="e in (clientEngagements || [])" :key="'eng-' + e.id">
-                            <div class="surface rounded-2xl border border-ink-200/60 p-5">
-                                <div class="flex items-start justify-between gap-3 mb-3">
-                                    <div class="min-w-0">
-                                        <h3 class="text-[15px] font-bold text-ink-900 tracking-tight" x-text="e.name"></h3>
-                                        <div class="flex items-center gap-3 mt-1 text-[11px] text-ink-400 flex-wrap">
-                                            <span x-text="(engagementDate(e.start_date) || '—') + (e.end_date ? ' → ' + engagementDate(e.end_date) : '')"></span>
-                                            <span x-show="e.contract_value" class="inline-flex items-center gap-1">
-                                                <svg class="w-3 h-3" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M9 12h6m-6 4h6M9 8h.01M5 21h14a2 2 0 002-2V5a2 2 0 00-2-2H5a2 2 0 00-2 2v14a2 2 0 002 2z"/></svg>
-                                                <span class="font-medium text-ink-600" x-text="e.contract_value"></span>
-                                            </span>
-                                            <span class="inline-flex items-center gap-1">
-                                                <svg class="w-3 h-3" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z"/></svg>
-                                                <span x-text="'PMO lead ' + engagementLead(e.pmo_lead_id)"></span>
-                                            </span>
-                                        </div>
-                                    </div>
-                                    <span class="flex items-center gap-1.5 text-[11px] font-semibold px-2.5 py-1 rounded-lg flex-shrink-0"
-                                          :class="engagementStatusChipClass(e.status)">
-                                        <span class="w-1.5 h-1.5 rounded-full" :class="engagementStatusDotClass(e.status)"></span>
-                                        <span x-text="e.status"></span>
+                    <div class="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                        <template x-for="proj in (e.projects?.items || [])" :key="'eng-proj-' + proj.id">
+                            <button @click="openProjectById(proj.id)"
+                                    class="cursor-pointer flex flex-col gap-2.5 rounded-lg border border-line p-4 text-left transition-colors hover:border-faint">
+                                <span class="flex items-center gap-2.5">
+                                    <span aria-hidden="true" class="inline-flex shrink-0 items-center justify-center font-semibold"
+                                          :class="avatarTone(proj.id % 2)" style="width: 24px; height: 24px; font-size: 13px; border-radius: 5.28px;"
+                                          x-text="(proj.name || '?').charAt(0).toUpperCase()"></span>
+                                    <span class="min-w-0 flex-1 truncate font-medium" x-text="proj.name"></span>
+                                    <span class="inline-flex h-[22px] shrink-0 items-center gap-1 whitespace-nowrap rounded px-2 text-xs font-medium"
+                                          :class="proj.status === 'Active' ? 'bg-tone-green-bg text-tone-green' : proj.status === 'On Hold' ? 'bg-tone-yellow-bg text-tone-yellow' : 'bg-callout text-muted'"
+                                          x-text="proj.status"></span>
+                                </span>
+                                <template x-if="engagementHealth[proj.id]">
+                                    <span class="flex flex-wrap gap-1.5">
+                                        <span class="inline-flex h-[22px] items-center gap-1 whitespace-nowrap rounded px-2 text-xs font-medium bg-tone-yellow-bg text-tone-yellow"
+                                              x-text="'Health ' + engagementHealth[proj.id].health_score + '%'"></span>
+                                        <span x-show="engagementHealth[proj.id].gate_aging > 0"
+                                              class="inline-flex h-[22px] items-center gap-1 whitespace-nowrap rounded px-2 text-xs font-medium bg-tone-purple-bg text-tone-purple"
+                                              x-text="'Oldest gate ' + engagementHealth[proj.id].gate_aging + 'd'"></span>
+                                        <span x-show="engagementHealth[proj.id].overdue_tasks > 0"
+                                              class="inline-flex h-[22px] items-center gap-1 whitespace-nowrap rounded px-2 text-xs font-medium bg-tone-orange-bg text-tone-orange"
+                                              x-text="engagementHealth[proj.id].overdue_tasks + ' overdue'"></span>
+                                        <span x-show="engagementHealth[proj.id].pending_approvals > 0"
+                                              class="inline-flex h-[22px] items-center gap-1 whitespace-nowrap rounded px-2 text-xs font-medium bg-tone-red-bg text-tone-red"
+                                              x-text="engagementHealth[proj.id].pending_approvals + ' gates pending'"></span>
                                     </span>
-                                </div>
-                                <p x-show="e.notes" class="text-[12px] text-ink-500 whitespace-pre-wrap mb-3" x-text="e.notes"></p>
+                                </template>
+                            </button>
+                        </template>
+                    </div>
+                </div>
+            </template>
+        </div>
+    </div>
 
-                                <!-- Projects rollup (from GET /api/engagements/{id}): count + chips → the project,
-                                     each with its computed health (why strings, non-empty only; amber for warnings) -->
-                                <div x-show="(e.projects?.items || []).length > 0" class="pt-3 border-t border-ink-100">
-                                    <div class="text-[10px] font-bold text-ink-400 uppercase tracking-wider mb-2">
-                                        Projects · <span x-text="e.projects?.count ?? 0"></span>
-                                    </div>
-                                    <div class="space-y-2">
-                                        <template x-for="proj in (e.projects?.items || [])" :key="'eng-proj-' + e.id + '-' + proj.id">
-                                            <div class="flex flex-wrap items-center gap-1.5">
-                                                <button @click="openProjectById(proj.id)" title="Open this project"
-                                                        class="inline-flex items-center gap-1.5 text-[11px] font-medium px-2.5 py-1 rounded-full bg-white border border-ink-200 text-ink-700 hover:bg-brand-50 hover:text-brand-700 transition-colors cursor-pointer">
-                                                    <span class="w-1.5 h-1.5 rounded-full flex-shrink-0" :class="proj.status === 'Active' ? 'bg-emerald-400' : proj.status === 'On Hold' ? 'bg-amber-400' : 'bg-ink-300'"></span>
-                                                    <span class="max-w-[220px] truncate" x-text="proj.name"></span>
-                                                    <span class="text-ink-400" x-text="proj.status"></span>
-                                                </button>
-                                                <template x-if="engagementHealth[proj.id]">
-                                                    <div class="flex flex-wrap items-center gap-1">
-                                                        <span class="text-[11px] font-bold" :class="healthColor(engagementHealth[proj.id].health_score).split(' ')[0]"
-                                                              x-text="engagementHealth[proj.id].health_score + '%'"></span>
-                                                        <span class="text-[10px] font-semibold px-2 py-0.5 rounded-full" :class="healthColor(engagementHealth[proj.id].health_score)"
-                                                              x-text="engagementHealth[proj.id].status"></span>
-                                                        <template x-for="(chip, ci) in (engagementHealth[proj.id].why?.schedule || []).filter(c => c)" :key="'eng-why-s-' + proj.id + '-' + ci">
-                                                            <span class="text-[11px] font-medium px-2 py-0.5 rounded-full bg-ink-100 text-ink-500" x-text="chip"></span>
-                                                        </template>
-                                                        <template x-for="(chip, ci) in (engagementHealth[proj.id].why?.approvals || []).filter(c => c)" :key="'eng-why-a-' + proj.id + '-' + ci">
-                                                            <span class="text-[11px] font-medium px-2 py-0.5 rounded-full"
-                                                                  :class="engagementHealth[proj.id].pending_approvals > 0 ? 'bg-amber-50 text-amber-700 border border-amber-200/60' : 'bg-ink-100 text-ink-500'"
-                                                                  x-text="chip"></span>
-                                                        </template>
-                                                        <span x-show="engagementHealth[proj.id].gate_aging > 0"
-                                                              class="text-[11px] font-medium px-2 py-0.5 rounded-full bg-amber-50 text-amber-700 border border-amber-200/60"
-                                                              x-text="'oldest gate ' + engagementHealth[proj.id].gate_aging + 'd'"></span>
-                                                        <template x-for="(chip, ci) in (engagementHealth[proj.id].why?.tasks || []).filter(c => c)" :key="'eng-why-t-' + proj.id + '-' + ci">
-                                                            <span class="text-[11px] font-medium px-2 py-0.5 rounded-full"
-                                                                  :class="engagementHealth[proj.id].overdue_tasks > 0 ? 'bg-amber-50 text-amber-700 border border-amber-200/60' : 'bg-ink-100 text-ink-500'"
-                                                                  x-text="chip"></span>
-                                                        </template>
-                                                        <template x-for="(chip, ci) in (engagementHealth[proj.id].why?.kpis || []).filter(c => c)" :key="'eng-why-k-' + proj.id + '-' + ci">
-                                                            <span class="text-[11px] font-medium px-2 py-0.5 rounded-full"
-                                                                  :class="engagementHealth[proj.id].kpis_below_target > 0 ? 'bg-amber-50 text-amber-700 border border-amber-200/60' : 'bg-ink-100 text-ink-500'"
-                                                                  x-text="chip"></span>
-                                                        </template>
-                                                    </div>
-                                                </template>
-                                            </div>
-                                        </template>
-                                    </div>
+    <!-- ============ CLIENT PORTAL (handoff 11): toggle + 3-step setup +
+         shield note + "What your client sees" preview ============ -->
+    <section class="flex flex-col gap-4">
+        <div class="flex flex-wrap items-center gap-x-3 gap-y-1 border-b border-line pb-2.5">
+            <h2 class="text-lg font-semibold">Client portal</h2>
+            <span class="text-[13px] text-muted">A private view for the client, with their own sign-in</span>
+            <span class="flex-1"></span>
+            <button type="button" role="switch" :aria-checked="String(!!portalStatus(selectedClient?.id)?.portal_enabled)"
+                    aria-label="Client portal" :disabled="portalSetupBusy"
+                    @click="portalStatus(selectedClient?.id)?.portal_enabled ? disablePortal(selectedClient) : enablePortal(selectedClient)"
+                    class="relative inline-flex h-5 w-9 shrink-0 items-center rounded-full transition-colors duration-200 disabled:opacity-50"
+                    :class="portalStatus(selectedClient?.id)?.portal_enabled ? 'bg-accent' : 'bg-tone-gray-bg'">
+                <span class="inline-block size-4 rounded-full bg-bg shadow transition-transform duration-200 ease-out"
+                      :class="portalStatus(selectedClient?.id)?.portal_enabled ? 'translate-x-[18px]' : 'translate-x-0.5'"></span>
+            </button>
+        </div>
+        <div class="grid gap-5 lg:grid-cols-[1fr_1.05fr]">
+            <div class="flex flex-col gap-4">
+                <ol class="flex flex-col gap-3">
+                    <li class="flex gap-3">
+                        <span class="flex size-7 shrink-0 items-center justify-center rounded-full text-[13px] font-semibold"
+                              :class="portalStatus(selectedClient?.id)?.portal_enabled ? 'bg-fill-green text-on-accent' : 'bg-tone-gray-bg text-muted'">
+                            <svg x-show="portalStatus(selectedClient?.id)?.portal_enabled" xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"></path></svg>
+                            <span x-show="!portalStatus(selectedClient?.id)?.portal_enabled" class="text-[12px]">1</span>
+                        </span>
+                        <div class="min-w-0 flex-1">
+                            <div class="text-sm font-medium">Turn on the portal</div>
+                            <p class="text-[13px] text-muted" x-show="!portalStatus(selectedClient?.id)?.portal_enabled" x-text="((selectedClient?.contact_name || selectedClient?.name || 'Your client') + ' signs in with ' + (selectedClient?.contact_email || 'their work email') + '.')"></p>
+                            <p class="text-[13px] text-muted" x-show="portalStatus(selectedClient?.id)?.portal_enabled" x-text="((selectedClient?.contact_name || selectedClient?.name || 'Your client') + ' signs in with ' + (selectedClient?.contact_email || 'their work email') + '.')"></p>
+                            <p class="text-[13px] text-muted" x-text="portalStatus(selectedClient?.id)?.portal_enabled ? ((selectedClient?.contact_name || selectedClient?.name || 'The client') + ' signs in with a one-time passcode.') : (selectedClient?.contact_email ? (selectedClient?.contact_name || 'The client') + ' signs in with ' + selectedClient.contact_email + '.' : 'Add a contact email first.')"></p>
+                        </div>
+                    </li>
+                    <li class="flex gap-3">
+                        <span class="flex size-7 shrink-0 items-center justify-center rounded-full text-[13px] font-semibold"
+                              :class="portalStatus(selectedClient?.id)?.portal_enabled ? 'bg-fill-green text-on-accent' : 'bg-tone-gray-bg text-muted'">
+                            <svg x-show="portalStatus(selectedClient?.id)?.portal_enabled" xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"></path></svg>
+                            <span x-show="!portalStatus(selectedClient?.id)?.portal_enabled" class="text-[12px]">2</span>
+                        </span>
+                        <div class="min-w-0 flex-1">
+                            <div class="text-sm font-medium">Choose what to share</div>
+                            <p class="text-[13px] text-muted">Only what you tick is visible. You can change it any time.</p>
+                            <div class="mt-2 flex flex-col gap-2" x-show="portalStatus(selectedClient?.id)?.portal_enabled">
+                                <template x-for="s in (portalShareItems || [])" :key="s.key">
+                                    <label class="flex cursor-pointer items-start gap-2.5">
+                                        <input type="checkbox" :checked="portalStatus(selectedClient?.id)?.share?.[s.key] !== false"
+                                               @change="savePortalShare(selectedClient, s.key, $event.target.checked)"
+                                               class="mt-0.5 size-4 shrink-0 cursor-pointer rounded border-line accent-[var(--accent)]">
+                                        <span class="min-w-0">
+                                            <span class="block text-[13px] text-text" x-text="s.label"></span>
+                                            <span class="block text-xs text-muted" x-text="s.hint"></span>
+                                        </span>
+                                    </label>
+                                </template>
+                            </div>
+                        </div>
+                    </li>
+                    <li class="flex gap-3">
+                        <span class="flex size-7 shrink-0 items-center justify-center rounded-full text-[13px] font-semibold bg-fill-green text-on-accent">
+                            <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"></path></svg>
+                        </span>
+                        <div class="min-w-0 flex-1">
+                            <div class="text-sm font-medium">Send the invite</div>
+                            <p class="text-[13px] text-muted" x-show="portalStatus(selectedClient?.id)?.portal_enabled" x-text="((portalStatus(selectedClient?.id)?.invite_sent_at ? ('Sent ' + portalDate(portalStatus(selectedClient?.id)?.invite_sent_at) + ' · ') : '') + (portalStatus(selectedClient?.id)?.last_signed_in_at ? ('last signed in ' + portalDate(portalStatus(selectedClient?.id)?.last_signed_in_at) + '.') : 'not signed in yet'))"></p>
+                            <p class="text-[13px] text-muted" x-show="!portalStatus(selectedClient?.id)?.portal_enabled">Share the passcode with <span class="font-medium" x-text="selectedClient?.contact_name || selectedClient?.name || 'the client'"></span>, then see exactly what they see.</p>
+                            <div class="mt-2 flex flex-wrap gap-2">
+                                <button type="button" x-show="portalStatus(selectedClient?.id)?.portal_enabled" @click="resendPortalInvite(selectedClient)"
+                                        class="press inline-flex h-7 items-center gap-1.5 rounded-md border border-line bg-bg px-2 text-[13px] text-text hover:bg-hover">
+                                    Resend invite
+                                </button>
+                                <button type="button" @click="openPortalPreview(selectedClient)"
+                                        class="press inline-flex h-7 items-center gap-1.5 rounded-md border border-line bg-bg px-2.5 text-xs font-medium text-text hover:bg-hover">
+                                    <svg xmlns="http://www.w3.org/2000/svg" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2.062 12.348a1 1 0 0 1 0-.696 10.75 10.75 0 0 1 19.876 0 1 1 0 0 1 0 .696 10.75 10.75 0 0 1-19.876 0"></path><circle cx="12" cy="12" r="3"></circle></svg>
+                                    Open as <span x-text="selectedClient?.contact_name || selectedClient?.name || 'client'"></span>
+                                </button>
+                            </div>
+                        </div>
+                    </li>
+                </ol>
+                <p class="flex items-start gap-1.5 text-xs text-muted">
+                    <svg xmlns="http://www.w3.org/2000/svg" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="mt-0.5 shrink-0 text-tone-green" aria-hidden="true"><path d="M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z"></path><path d="m9 12 2 2 4-4"></path></svg>
+                    <span>Clients never see internal comments, risks, other clients or staff-only fields. What they do is logged in the activity feed with their name.</span>
+                </p>
+            </div>
+            <figure class="flex flex-col gap-2" aria-hidden="true">
+                <figcaption class="flex items-center gap-1.5 text-[13px] font-medium text-muted">
+                    <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2.062 12.348a1 1 0 0 1 0-.696 10.75 10.75 0 0 1 19.876 0 1 1 0 0 1 0 .696 10.75 10.75 0 0 1-19.876 0"></path><circle cx="12" cy="12" r="3"></circle></svg>
+                    What your client sees
+                </figcaption>
+                <div class="overflow-hidden rounded-xl border border-line bg-bg shadow-sm">
+                    <div class="flex items-center gap-2 border-b border-line bg-side px-3 py-2">
+                        <span class="size-2.5 rounded-full bg-tone-gray-bg"></span>
+                        <span class="size-2.5 rounded-full bg-tone-gray-bg"></span>
+                        <span class="size-2.5 rounded-full bg-tone-gray-bg"></span>
+                        <span class="ml-2 flex-1 truncate rounded bg-bg px-2 py-0.5 text-center text-[11px] text-faint">pmo.obelion.com/portal</span>
+                    </div>
+                    <div class="flex flex-col gap-3 p-4">
+                        <div class="flex items-center justify-between">
+                            <span class="text-[11px] font-medium text-tone-orange">Client portal</span>
+                            <span class="text-[11px] text-muted" x-text="selectedClient?.contact_name || selectedClient?.name"></span>
+                        </div>
+                        <div class="text-base font-bold" x-text="'Hello, ' + ((selectedClient?.contact_name || selectedClient?.name || 'client').split(' ')[0])"></div>
+                        <div class="flex flex-wrap gap-1">
+                            <span class="rounded px-2 py-0.5 text-[11px] bg-hover font-medium">Progress</span>
+                            <span class="rounded px-2 py-0.5 text-[11px] text-muted">Sign-offs</span>
+                            <span class="rounded px-2 py-0.5 text-[11px] text-muted">To validate</span>
+                            <span class="rounded px-2 py-0.5 text-[11px] text-muted">Reports</span>
+                            <span class="rounded px-2 py-0.5 text-[11px] text-muted">Decisions</span>
+                            <span class="rounded px-2 py-0.5 text-[11px] text-muted">Requests</span>
+                        </div>
+                        <template x-for="proj in (clientEngagements || []).flatMap(e => e.projects?.items || []).slice(0, 2)" :key="'prev-' + proj.id">
+                            <div class="rounded-lg border border-line p-2.5">
+                                <div class="flex items-center gap-2 text-[12px] font-medium">
+                                    <span aria-hidden="true" class="inline-flex size-4 shrink-0 items-center justify-center rounded font-semibold bg-tone-purple-bg text-tone-purple text-[9px]" x-text="proj.name?.charAt(0)"></span>
+                                    <span class="truncate" x-text="proj.name"></span>
+                                    <span class="ml-auto inline-flex h-[22px] items-center whitespace-nowrap rounded px-2 text-xs font-medium bg-tone-blue-bg text-tone-blue" x-text="proj.status"></span>
                                 </div>
                             </div>
                         </template>
                     </div>
                 </div>
+            </figure>
+        </div>
 
-                <!-- Client Info -->
-                <div class="surface rounded-2xl border border-ink-200/60 p-6">
-                    <div class="flex items-start gap-4 mb-5">
-                        <div class="w-14 h-14 rounded-2xl flex items-center justify-center text-white text-xl font-bold shadow-sm flex-shrink-0"
-                             :class="avatarColor(selectedClient?.name || 'C')"
-                             x-text="selectedClient?.name?.charAt(0)"></div>
-                        <div class="flex-1 min-w-0">
-                            <h1 class="text-[24px] font-bold text-ink-900 tracking-tight" x-text="selectedClient?.name"></h1>
-                            <div class="text-[13px] text-ink-400 mt-0.5" x-show="selectedClient?.description" x-html="renderMarkdown(selectedClient?.description)"></div>
-                            <p class="text-[13px] text-ink-300 mt-0.5 italic" x-show="!selectedClient?.description">No description</p>
+        <!-- Client logins: each person at the client signs in with their own email and password.
+             Only a named login can approve a UAT release, reply to the team or ask for a demo.
+             Adding the first one turns the portal on. -->
+        <div class="flex flex-col gap-3 rounded-lg border border-line bg-bg p-4" x-effect="selectedClient && loadClientPortalUsers(selectedClient.id)">
+            <div class="flex flex-wrap items-center gap-2">
+                <h3 class="text-[14px] font-semibold text-text">Client logins</h3>
+                <span class="text-[12px] text-faint tabular-nums" x-text="clientPortalUsers.length"></span>
+                <span class="flex-1"></span>
+                <button type="button" @click="clientUserForm.open = !clientUserForm.open" class="press inline-flex h-7 select-none items-center whitespace-nowrap rounded-md px-2 text-[12px] font-medium text-muted hover:bg-hover hover:text-text" x-text="clientUserForm.open ? 'Close' : 'Add a login'"></button>
+            </div>
+            <p class="text-[13px] text-muted">People at the client sign in with their own email and password. They can approve releases in UAT, raise requests, talk to the team and ask for demos.</p>
+            <form x-show="clientUserForm.open" x-cloak @submit.prevent="addClientPortalUser()" class="grid grid-cols-1 gap-2 sm:grid-cols-4">
+                <input x-model="clientUserForm.name" class="h-8 w-full rounded-md border border-line bg-bg px-2.5 text-sm text-text placeholder:text-faint hover:border-faint focus:border-accent focus:outline-none" placeholder="Full name" aria-label="Client login name">
+                <input x-model="clientUserForm.email" type="email" class="h-8 w-full rounded-md border border-line bg-bg px-2.5 text-sm text-text placeholder:text-faint hover:border-faint focus:border-accent focus:outline-none" placeholder="Email" aria-label="Client login email">
+                <input x-model="clientUserForm.password" type="text" autocomplete="new-password" class="h-8 w-full rounded-md border border-line bg-bg px-2.5 text-sm text-text placeholder:text-faint hover:border-faint focus:border-accent focus:outline-none" placeholder="Password (at least 8)" aria-label="Client login password">
+                <button type="submit" class="press inline-flex h-8 select-none items-center justify-center whitespace-nowrap rounded-md px-3 text-[13px] font-medium bg-accent text-on-accent shadow-[inset_0_-1px_0_rgba(0,0,0,0.12)] hover:bg-accent-hover">Add login</button>
+            </form>
+            <ul x-show="clientPortalUsers.length" class="flex flex-col divide-y divide-line rounded-lg border border-line">
+                <template x-for="cu in clientPortalUsers" :key="'cl-' + cu.id">
+                    <li class="flex flex-wrap items-center gap-3 px-3 py-2.5">
+                        <div class="min-w-0 flex-1">
+                            <div class="text-sm font-medium text-text" x-text="cu.name"></div>
+                            <div class="truncate text-xs text-muted" x-text="cu.email + (cu.last_login_at ? ' · last signed in ' + cu.last_login_at.slice(0, 10) : ' · never signed in')"></div>
                         </div>
-                        <button @click="openClientModal(selectedClient)" class="inline-flex items-center gap-1.5 text-[12px] font-medium text-brand-600 hover:text-brand-700 px-3 py-2 rounded-xl bg-brand-50 hover:bg-brand-100 transition-colors">
-                            <svg class="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z"/></svg>
-                            Edit
-                        </button>
-                    </div>
+                        <span class="inline-flex h-[22px] items-center whitespace-nowrap rounded px-2 text-xs font-medium" :class="cu.is_active ? 'bg-tone-green-bg text-tone-green' : 'bg-callout text-muted'" x-text="cu.is_active ? 'Active' : 'Deactivated'"></span>
+                        <button type="button" @click="setClientPortalUserPassword(cu)" class="press inline-flex h-7 select-none items-center whitespace-nowrap rounded-md px-2 text-[12px] font-medium text-muted hover:bg-hover hover:text-text">Set password</button>
+                        <button type="button" @click="toggleClientPortalUser(cu)" class="press inline-flex h-7 select-none items-center whitespace-nowrap rounded-md px-2 text-[12px] font-medium" :class="cu.is_active ? 'text-tone-red hover:bg-tone-red-bg' : 'text-tone-green hover:bg-tone-green-bg'" x-text="cu.is_active ? 'Deactivate' : 'Activate'"></button>
+                        <button type="button" @click="removeClientPortalUser(cu)" class="press inline-flex h-7 select-none items-center whitespace-nowrap rounded-md px-2 text-[12px] font-medium text-tone-red hover:bg-tone-red-bg" :aria-label="'Remove ' + cu.name">Remove</button>
+                    </li>
+                </template>
+            </ul>
+            <p x-show="!clientPortalUsers.length" class="text-[13px] text-faint">No client logins yet.</p>
+        </div>
+    </section>
 
-                    <div class="grid grid-cols-3 gap-4 pt-5 border-t border-black/[0.06]">
-                        <div>
-                            <div class="text-[10px] font-bold text-ink-400 uppercase tracking-wider mb-1">Contact</div>
-                            <div class="text-[13px] font-medium text-ink-700" x-text="selectedClient?.contact_name || '—'"></div>
-                        </div>
-                        <div>
-                            <div class="text-[10px] font-bold text-ink-400 uppercase tracking-wider mb-1">Email</div>
-                            <div class="text-[13px] font-medium text-ink-700" x-text="selectedClient?.contact_email || '—'"></div>
-                        </div>
-                        <div>
-                            <div class="text-[10px] font-bold text-ink-400 uppercase tracking-wider mb-1">Projects</div>
-                            <div class="text-[13px] font-bold text-brand-600" x-text="projects.filter(p => p.client_id === selectedClient?.id).length"></div>
-                        </div>
-                    </div>
-                </div>
-
-                <!-- Related Projects -->
-                <div>
-                    <div class="flex items-center justify-between mb-4">
-                        <h2 class="text-[17px] font-bold text-ink-900">Projects</h2>
-                        <button @click="openProjectModal({ client_id: selectedClient?.id })" class="inline-flex items-center gap-1.5 text-[12px] font-medium text-white btn-primary px-3 py-2 rounded-xl transition-colors">
-                            <svg class="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.5"><path stroke-linecap="round" stroke-linejoin="round" d="M12 4v16m8-8H4"/></svg>
-                            Add Project
-                        </button>
-                    </div>
-
-                    <template x-if="projects.filter(p => p.client_id === selectedClient?.id).length === 0">
-                        <div class="surface rounded-2xl border border-ink-200/60 p-8 text-center text-[13px] text-ink-400">No projects yet for this client.</div>
+    <!-- ============ DETAILS (handoff 11): the Details form with the
+         Account manager select + Save changes / Discard ============ -->
+    <section class="flex max-w-2xl flex-col gap-4">
+        <div class="flex flex-wrap items-center gap-x-3 gap-y-1 border-b border-line pb-2.5">
+            <h2 class="text-lg font-semibold">Details</h2>
+            <span class="flex-1"></span>
+        </div>
+        <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
+            <div class="flex flex-col gap-1.5">
+                <label for="cd-name" class="text-[13px] font-medium">Name</label>
+                <input id="cd-name" class="h-8 rounded-md border border-line bg-bg px-2.5 text-sm text-text transition-[border-color,box-shadow] duration-150 hover:border-faint focus:border-accent focus:outline-none w-full"
+                       x-model="clientDetailsForm.name" @input="clientDetailsDirty = true">
+            </div>
+            <div class="flex flex-col gap-1.5">
+                <label for="cd-contact" class="text-[13px] font-medium">Contact name</label>
+                <input id="cd-contact" placeholder="Full name" class="h-8 rounded-md border border-line bg-bg px-2.5 text-sm text-text placeholder:text-faint transition-[border-color,box-shadow] duration-150 hover:border-faint focus:border-accent focus:outline-none w-full"
+                       x-model="clientDetailsForm.contact_name" @input="clientDetailsDirty = true">
+            </div>
+            <div class="flex flex-col gap-1.5">
+                <label for="cd-email" class="text-[13px] font-medium">Contact email</label>
+                <input id="cd-email" type="email" placeholder="name@company.com" class="h-8 rounded-md border border-line bg-bg px-2.5 text-sm text-text placeholder:text-faint transition-[border-color,box-shadow] duration-150 hover:border-faint focus:border-accent focus:outline-none w-full"
+                       x-model="clientDetailsForm.contact_email" @input="clientDetailsDirty = true">
+            </div>
+            <div class="flex flex-col gap-1.5">
+                <label for="cd-am" class="text-[13px] font-medium">Account manager</label>
+                <select id="cd-am" class="h-8 cursor-pointer rounded-md border border-line bg-bg px-2.5 pr-7 text-sm text-text transition-[border-color,box-shadow] duration-150 hover:border-faint focus:border-accent focus:outline-none w-full"
+                        x-model="clientDetailsForm.account_manager_id" @change="clientDetailsDirty = true">
+                    <option value="">Unassigned</option>
+                    <template x-for="u in (users || [])" :key="'am-' + u.id">
+                        <option :value="String(u.id)" x-text="u.name" :selected="String(u.id) === String(clientDetailsForm.account_manager_id ?? '')"></option>
                     </template>
+                </select>
+            </div>
+            <div class="flex flex-col gap-1.5 sm:col-span-2">
+                <label for="cd-desc" class="text-[13px] font-medium">Description</label>
+                <textarea id="cd-desc" rows="3" placeholder="Sector, scope, notes" class="rounded-md border border-line bg-bg px-2.5 py-2 text-sm text-text placeholder:text-faint transition-[border-color,box-shadow] duration-150 hover:border-faint focus:border-accent focus:outline-none w-full"
+                          x-model="clientDetailsForm.description" @input="clientDetailsDirty = true"></textarea>
+            </div>
+        </div>
+        <div class="flex gap-2">
+            <button type="button" @click="saveClientDetails()" :disabled="!clientDetailsDirty || clientDetailsSaving"
+                    class="press inline-flex h-8 select-none items-center justify-center whitespace-nowrap rounded-md px-3 text-[13px] font-medium bg-accent text-on-accent transition-colors hover:bg-accent-hover disabled:cursor-not-allowed disabled:bg-hover disabled:text-faint">
+                <span x-text="clientDetailsSaving ? 'Saving…' : 'Save changes'"></span>
+            </button>
+            <button type="button" @click="resetClientDetails()" :disabled="!clientDetailsDirty || clientDetailsSaving"
+                    class="press inline-flex h-8 select-none items-center justify-center whitespace-nowrap rounded-md px-3 text-[13px] font-medium text-text transition-colors hover:bg-hover disabled:cursor-not-allowed disabled:opacity-50">
+                Discard
+            </button>
+        </div>
+    </section>
 
-                    <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-                        <template x-for="p in projects.filter(p => p.client_id === selectedClient?.id)" :key="p.id">
-                            <div @click="openProject(p)" class="relative surface rounded-2xl border border-ink-200/60 p-5 card-lift overflow-hidden group cursor-pointer">
-                                <div class="absolute top-0 right-0 w-20 h-20 rounded-full blur-2xl opacity-10 bg-gradient-to-br from-brand-400 to-violet-500 group-hover:opacity-20 transition-opacity"></div>
-                                <div class="relative flex items-start justify-between mb-4">
-                                    <div class="w-11 h-11 rounded-2xl bg-brand-600 flex items-center justify-center shadow-sm">
-                                        <svg class="w-5 h-5 text-white" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.5"><path stroke-linecap="round" stroke-linejoin="round" d="M3 7v10a2 2 0 002 2h14a2 2 0 002-2V9a2 2 0 00-2-2H5a2 2 0 00-2-2z"/></svg>
-                                    </div>
-                                    <span class="flex items-center gap-1.5 text-[11px] font-semibold px-2.5 py-1 rounded-lg"
-                                          :class="p.status === 'Active' ? 'bg-emerald-50 text-emerald-600' : p.status === 'On Hold' ? 'bg-amber-50 text-amber-600' : 'bg-ink-100 text-ink-500'">
-                                        <span class="w-1.5 h-1.5 rounded-full" :class="p.status === 'Active' ? 'bg-emerald-400' : p.status === 'On Hold' ? 'bg-amber-400' : 'bg-ink-300'"></span>
-                                        <span x-text="p.status"></span>
-                                    </span>
-                                </div>
-                                <h3 class="relative text-[15px] font-bold text-ink-900 tracking-tight mb-1" x-text="p.name"></h3>
-                                <p class="relative text-[12px] text-ink-500 line-clamp-2 mb-4 min-h-[2rem]" x-text="p.description || ''"></p>
-                                <div class="relative flex items-center gap-2 pt-3 border-t border-ink-100">
-                                    <template x-if="p.github_repo">
-                                        <a :href="'https://github.com/' + p.github_repo" target="_blank" @click.stop class="inline-flex items-center gap-1.5 text-[11px] font-medium text-ink-500 hover:text-ink-700 bg-ink-100 hover:bg-ink-100 px-2 py-1 rounded-lg transition-colors">
-                                            <svg class="w-3.5 h-3.5" fill="currentColor" viewBox="0 0 24 24"><path d="M12 0C5.37 0 0 5.37 0 12c0 5.31 3.435 9.795 8.205 11.385.6.105.825-.255.825-.57 0-.285-.015-1.23-.015-2.235-3.015.555-3.795-.735-4.035-1.41-.135-.345-.72-1.41-1.23-1.695-.42-.225-1.02-.78-.015-.795.945-.015 1.62.87 1.845 1.23 1.08 1.815 2.805 1.305 3.495.99.105-.78.42-1.305.765-1.605-2.67-.3-5.46-1.335-5.46-5.925 0-1.305.465-2.385 1.23-3.225-.12-.3-.54-1.53.12-3.18 0 0 1.005-.315 3.3 1.23.96-.27 1.98-.405 3-.405s2.04.135 3 .405c2.295-1.56 3.3-1.23 3.3-1.23.66 1.65.24 2.88.12 3.18.765.84 1.23 1.905 1.23 3.225 0 4.605-2.805 5.625-5.475 5.925.435.375.81 1.095.81 2.22 0 1.605-.015 2.895-.015 3.3 0 .315.225.69.825.57A12.02 12.02 0 0024 12c0-6.63-5.37-12-12-12z"/></svg>
-                                            <span x-text="p.github_repo"></span>
-                                        </a>
-                                    </template>
-                                    <div class="ml-auto flex items-center gap-1 opacity-0 group-hover:opacity-100 transition-opacity" @click.stop>
-                                        <button @click="openProjectModal(p)" class="p-2 text-ink-400 hover:text-brand-600 hover:bg-brand-50 rounded-lg transition-colors">
-                                            <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z"/></svg>
-                                        </button>
-                                    </div>
-                                </div>
-                            </div>
-                        </template>
-                    </div>
-                </div>
-
-                <!-- Client Portal (P4) -->
-                {% include 'pmo/modals/portal_setup.html' %}
-            </div></template>
+    <!-- Client Portal (P4) — replaced by the three-step setup + live preview in Phase 7 -->
+</div></template>

@@ -66,6 +66,7 @@ def _risk_row(risk: Risk) -> dict:
         "score": risk.score,
         "source": risk.source,
         "owner_id": risk.owner_id,
+        "owner_name": risk.owner.name if risk.owner else None,
         "kind": risk.kind,
         "validation_plan": risk.validation_plan,
         "resolution": risk.resolution,

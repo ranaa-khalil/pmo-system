@@ -13,7 +13,9 @@ from app.database import Base
 PROJECT_STATUSES = ["Active", "On Hold", "Completed", "Cancelled"]
 
 # Quick-scan health vocabulary (GitHub Boards status updates parity).
-PROJECT_HEALTHS = ["On track", "At risk", "Off track"]
+PROJECT_HEALTHS = ["On track", "At risk", "Breached"]
+# Earlier name for "Breached"; still accepted on input and converted.
+LEGACY_HEALTHS = {"Off track": "Breached"}
 
 
 class Project(Base):
@@ -27,7 +29,7 @@ class Project(Base):
     client_id = Column(Integer, ForeignKey("clients.id"), nullable=False)
     description = Column(Text, nullable=True)
     status = Column(String(50), nullable=False, default="Active", index=True)
-    # Quick-scan health (GitHub Boards status updates parity): On track | At risk | Off track
+    # Quick-scan health (GitHub Boards status updates parity): On track | At risk | Breached
     health = Column(String(20), nullable=True)
     # Budget fields (Q1): planned hours + planned cost; spent = rollup from time_entries
     budget_hours = Column(Numeric(8, 1), nullable=True)

@@ -10,7 +10,6 @@ from starlette.responses import Response
 import app.models  # noqa: F401 — register all models
 from app.config import settings
 from app.database import SessionLocal
-from app.frontend import router as frontend_router
 from app.middleware import QuotaHeaderMiddleware, RateLimitMiddleware, SecurityHeadersMiddleware, SubdomainMiddleware
 from app.migrate import run_migrations
 from app.routers import (
@@ -24,6 +23,7 @@ from app.routers import (
     backlog,
     clients,
     comments,
+    custom_roles,
     dashboard,
     decisions,
     engagements,
@@ -38,12 +38,16 @@ from app.routers import (
     officer,
     personas,
     planning,
+    platform_admin,
+    platform_console,
     portal,
+    portal_actions,
     preferences,
     projects,
     proofs,
     releases,
     reports,
+    reports_catalog,
     risks,
     share,
     slack,
@@ -53,6 +57,7 @@ from app.routers import (
     time_entries,
     today,
     user_tasks,
+    users_admin,
     views,
 )
 
@@ -64,6 +69,12 @@ logger = logging.getLogger("app.main")
 # equivalent to run_migrations) is the single controlled migration path.
 if not settings.skip_startup_migration:
     run_migrations()
+
+import logging as _logging  # noqa: E402
+
+# App logs (emails sent, refused changes, errors) reach the console / Render logs.
+if not _logging.getLogger().handlers:
+    _logging.basicConfig(level=_logging.INFO, format="%(levelname)s %(name)s: %(message)s")
 
 app = FastAPI(
     title=settings.app_name,
@@ -147,6 +158,7 @@ app.add_middleware(RateLimitMiddleware)
 # Register API routers
 app.include_router(auth.router)
 app.include_router(tenant.router)
+app.include_router(users_admin.router)
 app.include_router(clients.router)
 app.include_router(projects.router)
 app.include_router(planning.router)
@@ -167,6 +179,11 @@ app.include_router(tags.router)
 app.include_router(preferences.router)
 app.include_router(agents.router)
 app.include_router(reports.router)
+app.include_router(reports_catalog.router)
+app.include_router(platform_admin.router)
+app.include_router(platform_console.router)
+app.include_router(platform_console.announce_router)
+app.include_router(custom_roles.router)
 app.include_router(item_types.router)
 app.include_router(proofs.router)
 app.include_router(mcp.router)
@@ -187,17 +204,27 @@ app.include_router(engagements.router)
 app.include_router(infrastructure.router)
 app.include_router(portal.router)
 app.include_router(portal.mgmt_router)
+app.include_router(portal_actions.portal_router)
+app.include_router(portal_actions.team_router)
 
 # Officer beat (R1: the rules run; ADR-02)
 app.include_router(officer.router)
 
-# Register frontend UI
-app.include_router(frontend_router)
+# The design-built frontend's API (sign-in + saved data)
+from app.routers import app_v2  # noqa: E402
+
+app.include_router(app_v2.router)
 
 
 @app.on_event("startup")
 def start_officer_beat():
     """Start the officer beat scheduler (ADR-02). Idempotent; PMO_SCHEDULER_ENABLED=0 disables."""
+    # The old screens' background jobs (rules sweep, morning brief, digests) read the
+    # old tables, which the design-built frontend no longer writes. Off unless asked for.
+    import os
+
+    if os.getenv("PMO_LEGACY_JOBS") != "1":
+        return
     from app.worker import start_scheduler
 
     start_scheduler()
@@ -288,3 +315,9 @@ async def start_rate_limiter_cleanup():
 def health_check():
     """Health check endpoint."""
     return {"status": "healthy", "app": settings.app_name}
+
+
+# The design-built frontend (web/out). Registered last: it answers every non-API path.
+from app.web_frontend import router as web_router  # noqa: E402
+
+app.include_router(web_router)

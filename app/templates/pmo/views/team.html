@@ -1,0 +1,160 @@
+<!-- ============ TEAM VIEW — screen 12 ============ -->
+<div x-show="route === 'team'" class="view-enter space-y-6 max-w-[1200px]">
+
+    <!-- ============ USERS (Company Admin) ============
+         Name, email, password, one role, and the projects each person can open.
+         No invitation emails: the Company Admin sets the first password. -->
+    <template x-if="canManageUsers">
+    <div class="space-y-6">
+        <div class="flex flex-wrap items-end justify-between gap-4">
+            <div class="min-w-0 flex-1">
+                <h1 class="text-[30px] font-bold leading-tight tracking-[-0.02em] text-text">Users</h1>
+                <p class="mt-1.5 text-[15px] text-muted" x-text="userAccounts.length + (userAccounts.length === 1 ? ' user' : ' users') + ' · who can sign in and what they can open'"></p>
+            </div>
+            <button type="button" @click="openAddUser()" class="press inline-flex h-9 select-none items-center gap-1.5 whitespace-nowrap rounded-md px-3 text-[13px] font-medium bg-accent text-on-accent shadow-[inset_0_-1px_0_rgba(0,0,0,0.12)] hover:bg-accent-hover">
+                <svg class="h-3.5 w-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14"/><path d="M12 5v14"/></svg>
+                Add user
+            </button>
+        </div>
+
+        <div class="flex flex-wrap items-center gap-1.5" role="tablist" aria-label="Filter by role">
+            <template x-for="f in [['all','All'],['company_admin','Company Admin'],['account_manager','Account Manager'],['project_manager','Project Manager'],['team_member','Team Member']]" :key="'uf-' + f[0]">
+                <button type="button" role="tab" :aria-selected="userRoleFilter === f[0]" @click="userRoleFilter = f[0]"
+                        class="inline-flex h-7 items-center gap-1.5 whitespace-nowrap rounded-md border px-2.5 text-[13px] font-medium transition-colors"
+                        :class="userRoleFilter === f[0] ? 'border-text bg-text text-bg' : 'border-line bg-bg text-muted hover:border-faint hover:text-text'">
+                    <span x-text="f[1]"></span>
+                    <span class="text-[11px] tabular-nums" :class="userRoleFilter === f[0] ? 'opacity-70' : 'text-faint'"
+                          x-text="f[0] === 'all' ? userAccounts.length : userAccounts.filter(u => u.role === f[0]).length"></span>
+                </button>
+            </template>
+        </div>
+
+        <ul class="flex flex-col gap-2">
+            <template x-for="u in userAccounts.filter(x => userRoleFilter === 'all' || x.role === userRoleFilter)" :key="'ua-' + u.user_id">
+                <li class="flex flex-wrap items-center gap-x-5 gap-y-3 rounded-lg border border-line bg-bg px-4 py-3.5">
+                    <div class="flex min-w-[220px] flex-1 items-center gap-3">
+                        <span aria-hidden="true" class="inline-flex shrink-0 items-center justify-center rounded-full text-[14px] font-semibold"
+                              :class="avatarColor(u.name)" x-text="userInitials(u.name)"></span>
+                        <div class="min-w-0">
+                            <div class="text-sm font-medium text-text"><span x-text="u.name"></span><span x-show="u.user_id === currentUser?.id" class="text-muted"> (you)</span></div>
+                            <div class="truncate text-xs text-muted" x-text="u.email"></div>
+                        </div>
+                    </div>
+                    <div class="w-44">
+                        <span class="inline-flex h-[22px] items-center whitespace-nowrap rounded px-2 text-xs font-medium" :class="userRoleClass(u.role)" x-text="u.role_label"></span>
+                        <div x-show="u.custom_role_id" class="mt-0.5 text-[11px] text-faint" x-text="'Custom role · based on ' + u.base_role_label"></div>
+                        <div x-show="u.is_owner" class="mt-0.5 text-[11px] text-faint">Workspace owner</div>
+                    </div>
+                    <div class="flex w-64 flex-wrap gap-1 text-[11px] text-muted">
+                        <span x-show="u.role === 'company_admin'">Every project</span>
+                        <template x-for="a in (u.role === 'company_admin' ? [] : u.access)" :key="'ac-' + u.user_id + '-' + a.project_id">
+                            <button type="button" @click="openProjectById(a.project_id)" class="inline-flex items-center gap-1 rounded border border-line px-1.5 py-0.5 hover:bg-hover"
+                                    :title="a.project_role + ' on ' + a.project_name" x-text="a.project_name + ' · ' + a.project_role"></button>
+                        </template>
+                        <span x-show="u.role !== 'company_admin' && !u.access.length" class="text-faint">No projects yet</span>
+                    </div>
+                    <span class="inline-flex h-[22px] items-center whitespace-nowrap rounded px-2 text-xs font-medium"
+                          :class="u.is_active ? 'bg-tone-green-bg text-tone-green' : 'bg-callout text-muted'" x-text="u.is_active ? 'Active' : 'Deactivated'"></span>
+                    <div class="ml-auto flex items-center gap-1">
+                        <button type="button" @click="openEditUser(u)" class="press inline-flex h-7 select-none items-center whitespace-nowrap rounded-md px-2 text-[12px] font-medium text-muted hover:bg-hover hover:text-text" :aria-label="'Edit ' + u.name">Edit</button>
+                        <button type="button" @click="resetUserPassword(u)" class="press inline-flex h-7 select-none items-center whitespace-nowrap rounded-md px-2 text-[12px] font-medium text-muted hover:bg-hover hover:text-text" :aria-label="'Set password for ' + u.name">Set password</button>
+                        <button type="button" x-show="!u.is_owner && u.user_id !== currentUser?.id"
+                                @click="tenantToggleActive(u.user_id, u.is_active).then(() => loadUserAccounts())"
+                                class="press inline-flex h-7 select-none items-center whitespace-nowrap rounded-md px-2 text-[12px] font-medium"
+                                :class="u.is_active ? 'text-tone-red hover:bg-tone-red-bg' : 'text-tone-green hover:bg-tone-green-bg'"
+                                x-text="u.is_active ? 'Deactivate' : 'Activate'"></button>
+                    </div>
+                </li>
+            </template>
+        </ul>
+        <p x-show="!userAccounts.length" class="rounded-lg border border-dashed border-line p-10 text-center text-[13px] text-muted">No users yet. Select Add user to give someone a login.</p>
+        <p class="text-[13px] text-muted">The role decides what someone can do across the workspace. The role on each project (Project Manager, Engineering Team, Product Owner…) decides what they run or sign off there.</p>
+    </div>
+    </template>
+
+    <!-- ============ Everyone else: who is on the team (read-only) ============ -->
+    <template x-if="!canManageUsers">
+    <div class="space-y-6">
+
+    <!-- Header: Team + N people · who is doing what + Invite -->
+    <div class="flex flex-wrap items-end justify-between gap-4">
+        <div class="min-w-0 flex-1">
+            <h1 class="text-[30px] font-bold leading-tight tracking-[-0.02em] text-text">Users</h1>
+            <p class="mt-1.5 text-[15px] text-muted" x-text="(users || []).length + ' users · who is doing what, across every project'"></p>
+        </div>
+
+    </div>
+
+    <!-- Filter chips (handoff 12): Everyone + one per system role -->
+    <div class="flex flex-wrap items-center gap-1.5" x-show="(users || []).length > 0">
+        <template x-for="f in teamRoleFilters" :key="'role-filter-' + f.label">
+            <button type="button" @click="teamRoleFilter = f.label"
+                    class="inline-flex h-7 items-center gap-1.5 whitespace-nowrap rounded-md border px-2.5 text-[13px] font-medium transition-colors"
+                    :class="teamRoleFilter === f.label ? 'border-text bg-text text-bg' : 'border-line bg-bg text-muted hover:border-faint hover:text-text'">
+                <span x-text="f.label"></span>
+                <span class="text-[11px] tabular-nums" :class="teamRoleFilter === f.label ? 'opacity-70' : 'text-faint'" x-text="f.n"></span>
+            </button>
+        </template>
+    </div>
+
+    <!-- People rows -->
+    <ul class="stagger flex flex-col gap-2">
+        <template x-if="(users || []).length === 0 && !usersLoading">
+            <li class="rounded-lg border border-dashed border-line p-10 text-center text-[13px] text-muted">No users yet.</li>
+        </template>
+        <template x-for="u in teamFilteredUsers" :key="'team-' + u.id">
+            <li class="flex flex-wrap items-center gap-x-5 gap-y-3 rounded-lg border border-line bg-bg px-4 py-3.5">
+                <!-- Identity -->
+                <div class="flex min-w-[220px] flex-1 items-center gap-3">
+                    <span aria-hidden="true" :title="u.name"
+                          class="inline-flex shrink-0 items-center justify-center rounded-full text-[14px] font-semibold"
+                          :class="avatarColor(u.name)"
+                          x-text="userInitials(u.name)"></span>
+                    <div class="min-w-0">
+                        <div class="text-sm font-medium text-text"><span x-text="u.name"></span><span x-show="u.id === currentUser?.id" class="text-muted"> (you)</span></div>
+                        <div class="truncate text-xs text-muted"><span x-text="teamRoleLabel(u)"></span> · <span x-text="u.email"></span></div>
+                    </div>
+                </div>
+                <!-- Workload -->
+                <div class="w-48">
+                    <div class="mb-1 flex justify-between text-xs text-muted">
+                        <span class="tabular-nums" x-text="(u.items_total ?? 0) + ' items · ' + (u.tasks_total ?? 0) + ' tasks'"></span>
+                        <span x-show="u.load" x-text="u.load"></span>
+                    </div>
+                    <div class="h-1.5 overflow-hidden rounded-full bg-tone-gray-bg">
+                        <div class="anim-grow h-full rounded-full bg-fill-green transition-[width] duration-500 ease-out"
+                             :style="'width:' + Math.min(100, ((u.items_total ?? 0) + (u.tasks_total ?? 0)) * 5) + '%'"></div>
+                    </div>
+                    <div class="mt-1 text-[11px]">
+                        <span x-show="u.overdue > 0" class="font-medium text-tone-orange" x-text="u.overdue + ' overdue'"></span>
+                    </div>
+                </div>
+                <!-- Project role chips -->
+                <div class="flex w-56 flex-wrap gap-1" @click.stop>
+                    <template x-for="(r, ri) in (u.roles || []).filter(r => r.project_id)" :key="'team-chip-' + u.id + '-' + ri">
+                        <button :title="r.role + ' on ' + getClientName(r.project_id)"
+                                @click="openProjectById(r.project_id)"
+                                class="inline-flex items-center gap-1 rounded border border-line px-1.5 py-0.5 text-[11px] text-muted hover:bg-hover">
+                            <span aria-hidden="true" class="inline-flex h-3 w-3 shrink-0 items-center justify-center text-[7px] font-semibold"
+                                  :class="projectCardTone(ri).bg + ' ' + projectCardTone(ri).text"
+                                  x-text="(getClientName(r.project_id) || '?').charAt(0).toUpperCase()"></span>
+                            <span x-text="r.role"></span>
+                        </button>
+                    </template>
+                </div>
+                <!-- Role + active state (read-only; role changes are an admin action on the server) -->
+                <div class="flex items-center gap-2">
+                    <span class="inline-flex h-[22px] items-center whitespace-nowrap rounded px-2 text-xs font-medium"
+                          :class="u.is_active ? 'bg-tone-green-bg text-tone-green' : 'bg-callout text-muted'"
+                          x-text="u.is_active ? 'Active' : 'Inactive'"></span>
+                </div>
+            </li>
+        </template>
+    </ul>
+
+    <!-- Two kinds of role (handoff 12 verbatim) -->
+    <p class="text-[13px] text-muted">Two kinds of role. A system role (above) decides what someone can do anywhere in the workspace. A gate role (Product Owner, Tech Lead…) decides what they sign off on one project, and is set in that project's People tab.</p>
+
+    </div>
+    </template>
+</div>

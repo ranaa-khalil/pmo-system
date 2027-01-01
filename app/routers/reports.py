@@ -130,11 +130,23 @@ def draft_status_report(
         raise HTTPException(status_code=404, detail="Project not found")
 
     audience = req.audience or "exec_weekly"
+    from app.routers.reports_catalog import require_report
+    if audience == "status":
+        require_report(db, current_user, current_tenant, audience)
+        return {
+            "audience": audience,
+            "markdown": brief_service.render_snapshot_markdown(_build_report(db, project, current_user)),
+            "sections": {},
+            "data_hash": None,
+            "report_id": None,
+            "degraded": False,
+        }
     if audience not in brief_service.AUDIENCE_PROFILES:
         raise HTTPException(
             status_code=400,
             detail=f"Unknown audience: {audience}. Known: {sorted(brief_service.AUDIENCE_PROFILES)}",
         )
+    require_report(db, current_user, current_tenant, audience)
 
     tenant_config = get_ai_config(db, current_tenant.id)
     fallback_markdown = brief_service.render_snapshot_markdown(
@@ -180,6 +192,8 @@ def send_status_report(
     payload = req or ReportSendRequest()
     draft_audience = payload.audience if payload.audience in brief_service.AUDIENCE_PROFILES else None
     draft_markdown = (payload.markdown or "").strip() or None
+    from app.routers.reports_catalog import require_report
+    require_report(db, current_user, current_tenant, draft_audience if draft_markdown and draft_audience else "status")
 
     report = _build_report(db, project, current_user)
     entry = append_artifact(
@@ -247,6 +261,43 @@ def send_status_report(
             "created_at": str(entry.created_at),
         },
     }
+
+
+@router.get("/reports")
+def list_all_reports(
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+    current_tenant: Tenant = Depends(get_current_tenant),
+):
+    """Every delivered report in the workspace — newest first (screen 08).
+
+    The global Reports page drafts per audience from live data and lists the
+    locked records across every project, newest first, from the immutable
+    chain. Audience comes from the draft payload (client / exec_weekly /
+    team_daily); a snapshot send carries no draft and surfaces as Leadership.
+    """
+    entries = tenant_scoped(db, ArtifactChain, current_tenant.id).filter(
+        ArtifactChain.entity_type == "report",
+    ).order_by(ArtifactChain.seq.desc()).limit(50).all()
+    project_names = {
+        p.id: p.name
+        for p in tenant_scoped(db, Project, current_tenant.id).with_entities(Project.id, Project.name).all()
+    }
+    return [
+        {
+            "id": e.id,
+            "seq": e.seq,
+            "hash": e.hash,
+            "project_id": e.entity_id,
+            "project_name": project_names.get(e.entity_id, "—"),
+            "audience": (e.payload or {}).get("draft", {}).get("audience") or "exec_weekly",
+            "actor_name": e.actor_name,
+            "created_at": str(e.created_at),
+            "report": (e.payload or {}).get("report"),
+            "draft": (e.payload or {}).get("draft"),
+        }
+        for e in entries
+    ]
 
 
 @router.get("/projects/{project_id}/reports")

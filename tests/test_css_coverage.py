@@ -221,7 +221,7 @@ def test_compiled_artifact_covers_every_used_tailwind_class():
             missing[token] = sorted(where[token])
 
     # sanity: the classifier actually knows Tailwind classes
-    probe = {"bg-emerald-500", "text-[13px]", "hover:bg-ink-50", "rounded-full"}
+    probe = {"bg-fill-green", "text-[13px]", "hover:bg-hover", "rounded-full"}
     assert probe <= tokens, "sanity probe unexpectedly missing from extraction"
 
     assert not missing, (

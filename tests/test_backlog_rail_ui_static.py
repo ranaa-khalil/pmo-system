@@ -220,13 +220,18 @@ def test_phase_chips_are_back_on_the_project_page():
 
 
 def test_filters_and_with_the_other_axes():
-    # search + group-by AND with the phase axis downstream (existing getters)
+    # search + group-by AND with the phase axis downstream. Phase 4 Batch 1
+    # moved the shared filter chain into backlogFlatItems (phase axis first,
+    # then type/status/owner/quality/search) — backlogGrouped and
+    # backlogByEpic both read that pool, so the ordering pin follows it.
     js = _read(BACKLOG_JS)
+    pool = _fn_body(js, "get backlogFlatItems")
     grouped = _fn_body(js, "get backlogGrouped")
     epic = _fn_body(js, "get backlogByEpic")
+    assert "filteredBacklogItems" in pool  # phase axis applied first
     for body in (grouped, epic):
-        assert "filteredBacklogItems" in body  # phase axis applied first
-        assert "backlogSearch" in body  # search ANDs after
+        assert "backlogFlatItems" in body  # both read the shared pool
+    assert "backlogSearch" in pool  # search ANDs after
 
 
 def test_saved_views_roundtrip_the_multi_select():

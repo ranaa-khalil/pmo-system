@@ -221,7 +221,7 @@ def _release_readiness_signals(db: Session, tenant_id: int, release: Release) ->
             shown = ", ".join(f"'{item.title}'" for item in outstanding[:3])
             more = f" (+{len(outstanding) - 3} more)" if len(outstanding) > 3 else ""
             signals.append(
-                f"{len(outstanding)} bundled release item(s) not complete: {shown}{more}"
+                f"{len(outstanding)} bundled release item{'' if len(outstanding) == 1 else 's'} not complete: {shown}{more}"
             )
 
     # 3. Plan-vs-target drift — the release_drift section (schedule.py CPM).
@@ -229,7 +229,7 @@ def _release_readiness_signals(db: Session, tenant_id: int, release: Release) ->
     gantt = project_schedule(db, release.project_id, tenant_id, getattr(project, "project_type", None))
     for row in gantt.get("releases", []):
         if row.get("id") == release.id and row.get("drift_days"):
-            signals.append(f"Release is drifting {row['drift_days']} day(s) past plan")
+            signals.append(f"Release is drifting {row['drift_days']} day{'' if row['drift_days'] == 1 else 's'} past plan")
 
     return signals
 
@@ -338,5 +338,10 @@ def _create_phase_approval(db: Session, release: Release, current_user: User, te
     # Gate-evidence P1: seed the verifiable checklist — lifecycle items
     # (advisory) + computed readiness signals (blocking).
     _seed_gate_checklist(db, tenant_id or release.tenant_id, approval, release, gate_checklist)
+
+    # Client acceptance: while in UAT, a client with portal users decides first.
+    from app.services.client_gate import ensure_client_step
+    if ensure_client_step(db, release):
+        db.commit()
 
     return {"id": approval.id, "role": gate_role, "approver_id": approver_id}

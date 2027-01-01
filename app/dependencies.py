@@ -1,5 +1,5 @@
 """Shared dependencies — current user extraction, permission checking."""
-from fastapi import Depends, HTTPException, status
+from fastapi import Depends, HTTPException, Request, status
 from fastapi.security import OAuth2PasswordBearer
 from sqlalchemy.orm import Session
 
@@ -13,6 +13,7 @@ oauth2_scheme = OAuth2PasswordBearer(tokenUrl="/api/auth/login")
 def get_current_user(
     token: str = Depends(oauth2_scheme),
     db: Session = Depends(get_db),
+    request: Request = None,  # injected by FastAPI; None for the few direct calls
 ) -> User:
     """Extract and validate the current user from a JWT token."""
     credentials_exception = HTTPException(
@@ -40,6 +41,13 @@ def get_current_user(
     # token was not minted here (forgeable by anyone who has seen the source).
     if payload.get("tv") is None or payload["tv"] != (user.token_version or 0):
         raise credentials_exception
+    # Custom roles: one place that refuses changes a user's role has switched off.
+    if request is not None:
+        from app.services.custom_roles import enforce
+        enforce(request, user, db)
+        # Platform roles: what each platform admin may change in the console.
+        from app.services.platform import enforce as enforce_platform
+        enforce_platform(request, user, db)
     return user
 
 

@@ -1,4 +1,6 @@
 """Application configuration."""
+import os
+
 from pydantic_settings import BaseSettings
 
 
@@ -21,15 +23,15 @@ class Settings(BaseSettings):
     app_name: str = "PMO System"
     debug: bool = True
 
-    # Disable the startup schema migration (run_migrations at import time).
-    # Set PMO_SKIP_STARTUP_MIGRATION=true in deployments that run the
-    # migration through a dedicated job (k8s PreSync hook) — keeps pod
-    # startup free of uncontrolled schema writes.
+    # Startup migration is compatibility-only and skipped when the deployment
+    # runs migrations through the dedicated k8s PreSync job
+    # (PMO_SKIP_STARTUP_MIGRATION=true from Vault). The job (`python -m
+    # app.migrate`, equivalent to run_migrations) is the single controlled
+    # migration path.
     skip_startup_migration: bool = False
 
-    # Disable the auto-seed on startup (demo data on an empty database).
-    # Set PMO_AUTO_SEED=false in production deployments: production must
-    # never boot on demo/seed data, including when the database is empty.
+    # Seed guard: production deployments must never auto-seed demo data,
+    # even on an empty database (PMO_AUTO_SEED=false from Vault).
     auto_seed: bool = True
 
     # GitHub integration (optional — set PMO_GITHUB_TOKEN to enable sync)
@@ -47,6 +49,7 @@ class Settings(BaseSettings):
     smtp_password: str = ""
     email_from: str = "noreply@pmosystem.app"
     resend_api_key: str = ""  # Resend.com API key (preferred over SMTP)
+    brevo_api_key: str = ""  # Brevo API key: HTTPS sending, works where SMTP ports are blocked
     app_url: str = "http://localhost:8000"  # Base URL for reset links etc.
 
     # Sentry (optional — set to enable error tracking)
@@ -82,3 +85,7 @@ class Settings(BaseSettings):
 
 
 settings = Settings()
+
+# On Render, use the service's public address unless PMO_APP_URL is set.
+if "app_url" not in settings.model_fields_set and os.getenv("RENDER_EXTERNAL_URL"):
+    settings.app_url = os.environ["RENDER_EXTERNAL_URL"]

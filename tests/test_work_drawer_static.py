@@ -19,7 +19,7 @@ PLANNING = REPO / "app/static/js/app/domains/planning.js"
 CAPTURE_BOX = REPO / "app/static/js/app/capture_box.js"
 PMO_APP = REPO / "app/static/js/app/pmo-app.js"
 WORK = REPO / "app/templates/pmo/views/work.html"
-TODAY = REPO / "app/templates/pmo/views/today.html"
+TODAY = REPO / "app/templates/pmo/views/home.html"
 DRAWER = REPO / "app/templates/components/item_drawer.html"
 CAPTURE_PARTIAL = REPO / "app/templates/components/capture_box.html"
 FAB = REPO / "app/templates/pmo/modals/fab.html"
@@ -108,17 +108,21 @@ def test_capture_box_calls_the_one_call_intake():
 
 
 def test_capture_box_partial_is_included_everywhere():
-    """Work header, Today, the drawer's + New item, and the FAB launcher."""
-    assert "components/capture_box.html" in _read(WORK)
+    """Today, the drawer's + New item, and the FAB launcher. The work board
+    does NOT host the capture box (handoff 05: no capture row — the capture
+    lives on Home per handoff 03)."""
+    assert "components/capture_box.html" not in _read(WORK)
     assert "components/capture_box.html" in _read(TODAY)
     assert "components/capture_box.html" in _read(DRAWER)
     assert "components/capture_box.html" in _read(FAB)
 
 
 def test_capture_box_has_the_visible_form_fallback():
-    """§2 Stage 3: the manual path is always visible beside the AI path."""
+    """§2 Stage 3: the manual path stays reachable — the full form opens from
+    the project Work tab's + New item and the FAB (the redesign's capture box
+    is the one-line AI capture; no Skip-AI chrome, screen 02)."""
     partial = _read(CAPTURE_PARTIAL)
-    assert "Skip AI — add with the form" in partial
+    assert "Skip AI" not in partial, "the capture box has no Skip-AI chrome (screen 02)"
     js = _read(CAPTURE_BOX)
     assert "openWorkItemNew" in js  # opens the drawer's + New item in edit mode
 
@@ -131,8 +135,9 @@ def test_work_view_hosts_the_drawer():
     assert "components/item_drawer.html" in index, "the drawer include lives at index level"
     work = _read(WORK)
     assert "components/item_drawer.html" not in work, "the drawer must not be route-scoped inside work.html"
-    # The + New item button opens the drawer's new-item mode
-    assert "@click=\"newWorkItem()\"" in work
+    # The board's + New item button is gone (handoff 05: no header button —
+    # item-create lives in the project Work tab and the FAB)
+    assert "@click=\"newWorkItem()\"" not in work
 
 
 def test_capture_box_component_is_registered():

@@ -1,95 +1,190 @@
             <!-- ============ ADMIN: TENANTS ============ -->
-            <div x-show="route === 'admin-tenants' && !selectedTenantDetail" x-cloak class="view-enter space-y-6 max-w-7xl">
-                <!-- Header -->
-                <div class="flex items-center justify-between">
-                    <div>
-                        <h1 class="text-[28px] font-bold text-ink-900 tracking-tight">Tenants</h1>
-                        <p class="text-[14px] text-ink-500 mt-1.5">Manage all tenant organizations.</p>
+            <div x-show="route === 'admin-tenants' && !selectedTenantDetail" x-cloak class="view-enter mx-auto flex w-full max-w-[1200px] flex-col gap-6 pb-16">
+                <div class="flex flex-wrap items-start gap-4">
+                    <div class="min-w-0 flex-1">
+                        <h1 class="text-[28px] font-bold tracking-tight text-text">Tenants</h1>
+                        <p class="mt-1.5 max-w-2xl text-[15px] text-muted">Every organisation using Obelion. Open one to manage its members, plan, billing and branding.</p>
                     </div>
-                    <button @click="loadAdminInsights(); loadAdminPlans()" class="text-[13px] font-medium text-ink-600 hover:text-ink-800 bg-ink-100 hover:bg-ink-200 px-4 py-2 rounded-xl transition-all">Refresh</button>
+                    <button type="button" @click="openNewTenant()" :disabled="pcMe && !pcCan('tenants')" :title="pcMe && !pcCan('tenants') ? 'Only a Super admin or Customer Success can create tenants.' : ''"
+                            class="press inline-flex h-8 select-none items-center gap-1.5 whitespace-nowrap rounded-md bg-accent px-3 text-[13px] font-medium text-on-accent shadow-[inset_0_-1px_0_rgba(0,0,0,0.12)] hover:bg-accent-hover disabled:cursor-not-allowed disabled:opacity-50">
+                        <span aria-hidden="true">+</span> New tenant
+                    </button>
                 </div>
 
-                <!-- Create new tenant -->
-                <div class="flex justify-end mb-3">
-                    <button @click="showCreateTenantForm = !showCreateTenantForm" class="inline-flex items-center gap-1.5 text-[13px] font-medium text-white btn-primary px-4 py-2.5 rounded-xl transition-all"
-                            x-text="showCreateTenantForm ? 'Close' : '+ Add Tenant'"></button>
-                </div>
-                <div x-show="showCreateTenantForm" x-cloak class="surface rounded-2xl border border-ink-200/60 p-6">
-                    <h3 class="text-[14px] font-semibold text-ink-800 mb-4">Create New Tenant</h3>
-                    <div class="grid grid-cols-3 gap-3">
-                        <input x-model="newTenantForm.tenant_name" class="input-premium text-[13px] rounded-[10px] px-3 py-2" placeholder="Company name">
-                        <input x-model="newTenantForm.owner_name" class="input-premium text-[13px] rounded-[10px] px-3 py-2" placeholder="Owner name">
-                        <input x-model="newTenantForm.owner_email" type="email" class="input-premium text-[13px] rounded-[10px] px-3 py-2" placeholder="Owner email">
-                        <input x-model="newTenantForm.owner_password" type="password" class="input-premium text-[13px] rounded-[10px] px-3 py-2" placeholder="Password (min 8 chars)">
-                        <select x-model="newTenantForm.plan_id" class="input-premium text-[13px] rounded-[10px] px-3 py-2 bg-white">
-                            <option value="" selected disabled>Select Plan</option>
-                            <template x-for="p in (adminPlans || [])" :key="p.id">
-                                <option :value="p.id" x-text="p.name + ' (' + p.max_users + 'u / ' + p.max_projects + 'p / ' + p.max_clients + 'c)'"></option>
-                            </template>
+                <!-- Filters -->
+                <div class="flex flex-col gap-3">
+                    <div class="flex flex-wrap items-center gap-1.5" role="group" aria-label="Status">
+                        <template x-for="s in ['All', 'Active', 'Trial', 'Suspended', 'Cancelled']" :key="'ts-' + s">
+                            <button type="button" @click="pcTenantStatus = s" :aria-pressed="pcTenantStatus === s ? 'true' : 'false'"
+                                    class="press inline-flex h-7 items-center gap-1.5 rounded-full border px-2.5 text-[13px]"
+                                    :class="pcTenantStatus === s ? 'border-transparent bg-active font-medium text-text' : 'border-line text-muted hover:bg-hover hover:text-text'">
+                                <span x-text="s"></span><span class="tabular-nums text-faint" x-text="pcTenantCount(s)"></span>
+                            </button>
+                        </template>
+                        <span class="mx-1 h-5 w-px bg-line" aria-hidden="true"></span>
+                        <button type="button" @click="pcTenantNear = !pcTenantNear" :aria-pressed="pcTenantNear ? 'true' : 'false'"
+                                class="press inline-flex h-7 items-center gap-1.5 rounded-full border px-2.5 text-[13px]"
+                                :class="pcTenantNear ? 'border-transparent bg-active font-medium text-text' : 'border-line text-muted hover:bg-hover hover:text-text'">Near a limit</button>
+                    </div>
+                    <div class="flex flex-wrap items-center gap-2">
+                        <div class="relative min-w-[220px] flex-1">
+                            <svg class="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-faint" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path stroke-linecap="round" d="m20 20-3.5-3.5"/></svg>
+                            <input type="search" x-model="pcTenantQ" placeholder="Search name, subdomain or member email" aria-label="Search tenants"
+                                   class="h-8 w-full rounded-md border border-line bg-bg pl-8 pr-2.5 text-sm text-text placeholder:text-faint hover:border-faint focus:border-accent focus:outline-none">
+                        </div>
+                        <select x-model="pcTenantPlan" aria-label="Plan" class="h-8 w-44 cursor-pointer rounded-md border border-line bg-bg px-2.5 pr-7 text-sm text-text hover:border-faint focus:border-accent focus:outline-none">
+                            <option value="all">All plans</option>
+                            <template x-for="p in (adminPlans || [])" :key="'tp-' + p.id"><option :value="String(p.id)" x-text="p.name"></option></template>
                         </select>
-                        <button @click="createTenant()" class="text-[13px] font-medium text-white btn-primary px-4 py-2 rounded-xl transition-all">Create Tenant</button>
+                        <span class="text-[13px] text-muted" x-text="pcTenantsShown.length + ' of ' + pcTenants.length"></span>
                     </div>
                 </div>
 
-                <!-- All tenants table -->
-                <div class="surface rounded-2xl border border-ink-200/60 p-6">
-                    <h3 class="text-[14px] font-semibold text-ink-800 mb-4">All Tenants</h3>
-                    <div class="overflow-x-auto">
-                        <table class="w-full text-[13px]">
-                            <thead>
-                                <tr class="text-left text-[11px] font-semibold text-ink-400 uppercase tracking-wider border-b border-ink-100">
-                                    <th class="pb-3 pr-4">Tenant</th>
-                                    <th class="pb-3 pr-4">Plan</th>
-                                    <th class="pb-3 pr-4">Status</th>
-                                    <th class="pb-3 pr-4 text-center">Members</th>
-                                    <th class="pb-3 pr-4 text-center">Projects</th>
-                                    <th class="pb-3 pr-4 text-center">Releases</th>
-                                    <th class="pb-3 pr-4 text-center">Backlog</th>
-                                    <th class="pb-3 pr-4">Created</th>
-                                    <th class="pb-3">Actions</th>
-                                </tr>
-                            </thead>
-                            <tbody>
-                                <template x-for="t in (adminInsights?.tenants || [])" :key="t.id">
-                                    <tr class="border-b border-ink-100/60 hover:bg-ink-50/50 transition-colors cursor-pointer" @click="loadTenantDetail(t.id)">
-                                        <td class="py-3 pr-4">
-                                            <div class="font-semibold text-ink-900" x-text="t.name"></div>
-                                            <div class="text-[11px] text-ink-400" x-text="t.slug"></div>
-                                        </td>
-                                        <td class="py-3 pr-4">
-                                            <span class="text-[9px] font-bold px-2 py-1 rounded uppercase tracking-wider bg-ink-100 text-ink-600" x-text="t.plan"></span>
-                                        </td>
-                                        <td class="py-3 pr-4">
-                                            <span class="text-[9px] font-bold px-2 py-1 rounded uppercase tracking-wider"
-                                                  :class="{'bg-emerald-100 text-emerald-700': t.status === 'active', 'bg-rose-100 text-rose-700': t.status === 'suspended', 'bg-ink-200 text-ink-500': t.status === 'cancelled'}"
-                                                  x-text="t.status"></span>
-                                        </td>
-                                        <td class="py-3 pr-4 text-center font-medium text-ink-700" x-text="t.members"></td>
-                                        <td class="py-3 pr-4 text-center font-medium text-ink-700" x-text="t.projects"></td>
-                                        <td class="py-3 pr-4 text-center font-medium text-ink-700" x-text="t.releases"></td>
-                                        <td class="py-3 pr-4 text-center font-medium text-ink-700" x-text="t.backlog_items"></td>
-                                        <td class="py-3 pr-4 text-[11px] text-ink-400" x-text="t.created_at ? new Date(t.created_at).toLocaleDateString() : ''"></td>
-                                        <td class="py-3" @click.stop>
-                                            <div class="flex items-center gap-1">
-                                                <select @change="assignTenantPlan(t.id, $event.target.value); $event.target.value=''" class="input-premium text-[10px] rounded-lg px-2 py-1 bg-white" x-cloak>
-                                                    <option value="" selected disabled>Plan</option>
-                                                    <template x-for="p in (adminPlans || [])" :key="p.id">
-                                                        <option :value="p.id" x-text="p.name"></option>
-                                                    </template>
-                                                </select>
-                                                <select @change="updateTenantStatus(t.id, $event.target.value); $event.target.value=''" class="input-premium text-[10px] rounded-lg px-2 py-1 bg-white" x-cloak>
-                                                    <option value="" selected disabled>Status</option>
-                                                    <option value="active">Activate</option>
-                                                    <option value="suspended">Suspend</option>
-                                                    <option value="cancelled">Cancel</option>
-                                                </select>
-                                            </div>
-                                        </td>
-                                    </tr>
-                                </template>
-                            </tbody>
-                        </table>
-                    </div>
-                    <div class="text-[11px] text-ink-400 mt-3 text-center">Click a tenant row to view full details</div>
+                <div x-show="pcTenantsLoading && !pcTenants.length" class="rounded-lg border border-line p-8 text-center text-[13px] text-faint">Loading tenants…</div>
+                <div x-show="!pcTenantsLoading && pcTenants.length && !pcTenantsShown.length" class="flex flex-col items-center gap-1 rounded-lg border border-dashed border-line px-6 py-12 text-center">
+                    <p class="font-medium text-text">No tenants match</p>
+                    <p class="text-[13px] text-muted">Try another status or plan, or clear the search.</p>
                 </div>
+
+                <div x-show="pcTenantsShown.length" class="overflow-x-auto rounded-lg border border-line">
+                    <table class="w-full min-w-[880px] text-[13px]">
+                        <thead>
+                            <tr class="border-b border-line bg-side text-left text-xs text-muted">
+                                <th class="px-4 py-2 font-medium">Tenant</th>
+                                <th class="px-3 py-2 font-medium">Plan</th>
+                                <th class="px-3 py-2 font-medium">Status</th>
+                                <th class="px-3 py-2 text-right font-medium">Members</th>
+                                <th class="px-3 py-2 text-right font-medium">Projects</th>
+                                <th class="w-48 px-3 py-2 font-medium">Closest limit</th>
+                                <th class="px-3 py-2 font-medium">Renewal / trial</th>
+                                <th class="px-3 py-2 font-medium">Last active</th>
+                                <th class="w-8"></th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            <template x-for="t in pcTenantsShown" :key="'tr-' + t.id">
+                                <tr @click="loadTenantDetail(t.id)" class="cursor-pointer border-b border-line last:border-0 hover:bg-hover">
+                                    <td class="px-4 py-2.5">
+                                        <a href="#" @click.prevent.stop="loadTenantDetail(t.id)" class="block font-medium text-text hover:underline" x-text="t.name"></a>
+                                        <span class="text-xs text-muted" x-text="t.slug + '.pmo.obelion.ai'"></span>
+                                    </td>
+                                    <td class="px-3 py-2.5"><span class="inline-flex h-[22px] items-center rounded border border-line px-2 text-xs font-medium text-muted" x-text="t.plan_name"></span></td>
+                                    <td class="px-3 py-2.5"><span :class="pcTag(PC_STATUS_TONE[t.display_status])" x-text="t.display_status"></span></td>
+                                    <td class="px-3 py-2.5 text-right tabular-nums text-text"><span x-text="t.members"></span><span class="text-faint" x-text="' / ' + (t.limit_users ?? '∞')"></span></td>
+                                    <td class="px-3 py-2.5 text-right tabular-nums text-text"><span x-text="t.projects"></span><span class="text-faint" x-text="' / ' + (t.limit_projects ?? '∞')"></span></td>
+                                    <td class="px-3 py-2.5">
+                                        <template x-if="t.display_status === 'Cancelled'"><span class="text-xs text-faint">—</span></template>
+                                        <template x-if="t.display_status !== 'Cancelled' && t.tightest">
+                                            <div class="flex items-center gap-2" :title="t.tightest.label + ': ' + Math.round(t.tightest.pct * 100) + '%'">
+                                                <div class="h-1.5 flex-1 overflow-hidden rounded-full bg-tone-gray-bg">
+                                                    <div class="h-full rounded-full" :class="pcBarTone(t.tightest.pct)" :style="'width:' + Math.min(100, Math.max(3, t.tightest.pct * 100)) + '%'"></div>
+                                                </div>
+                                                <span class="w-24 truncate text-xs" :class="t.tightest.pct >= 0.8 ? 'text-tone-orange' : 'text-muted'" x-text="t.tightest.label + ' ' + Math.round(t.tightest.pct * 100) + '%'"></span>
+                                            </div>
+                                        </template>
+                                        <template x-if="t.display_status !== 'Cancelled' && !t.tightest"><span class="text-xs text-faint">All unlimited</span></template>
+                                    </td>
+                                    <td class="px-3 py-2.5 text-muted">
+                                        <span x-show="t.display_status === 'Trial'" class="text-tone-blue" x-text="t.trial_days_left < 0 ? 'Trial ended' : 'Trial ends ' + (t.trial_days_left === 0 ? 'today' : 'in ' + t.trial_days_left + ' days')"></span>
+                                        <span x-show="t.display_status !== 'Trial'" :class="t.renewal_days !== null && t.renewal_days <= 30 ? 'text-text' : ''" x-text="t.display_status === 'Cancelled' ? '—' : (t.billing.renewal_date ? pcDate(t.billing.renewal_date) : '—')"></span>
+                                    </td>
+                                    <td class="px-3 py-2.5 text-muted" x-text="pcRel(t.last_active)"></td>
+                                    <td class="pr-3 text-faint" aria-hidden="true">›</td>
+                                </tr>
+                            </template>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+
+            <!-- New tenant drawer -->
+            <div x-show="pcTenantDrawer.open" x-cloak class="fixed inset-0 z-50" @keydown.escape.window="pcTenantDrawer.open = false" role="dialog" aria-modal="true" aria-label="New tenant">
+                <div class="absolute inset-0 bg-black/30" @click="pcTenantDrawer.open = false"></div>
+                <aside class="absolute bottom-0 right-0 top-0 flex w-full max-w-[560px] flex-col border-l border-line bg-bg shadow-pop">
+                    <div class="flex h-12 shrink-0 items-center gap-2 border-b border-line px-5">
+                        <h2 class="flex-1 text-[15px] font-semibold text-text">New tenant</h2>
+                        <button type="button" @click="pcTenantDrawer.open = false" aria-label="Close" class="rounded-md p-1.5 text-muted hover:bg-hover hover:text-text">✕</button>
+                    </div>
+                    <div class="flex-1 overflow-y-auto">
+                        <div class="flex flex-col gap-5 px-5 py-5">
+                            <label class="flex flex-col gap-1.5">
+                                <span class="text-[13px] font-medium text-text">Company name</span>
+                                <input type="text" x-model="pcTenantDrawer.f.name" placeholder="e.g. Gulf Health Network" class="h-8 w-full rounded-md border border-line bg-bg px-2.5 text-sm text-text placeholder:text-faint hover:border-faint focus:border-accent focus:outline-none">
+                                <span x-show="pcTenantDrawer.tried && pcTenantErrs.name" class="text-xs text-tone-red" x-text="pcTenantErrs.name"></span>
+                            </label>
+                            <label class="flex flex-col gap-1.5">
+                                <span class="text-[13px] font-medium text-text">Subdomain</span>
+                                <div class="flex items-center">
+                                    <input type="text" :value="pcNewSlug" @input="pcTenantDrawer.f.slug = $event.target.value.toLowerCase(); pcTenantDrawer.f.slugEdited = true" class="h-8 w-full rounded-l-md border border-line bg-bg px-2.5 text-sm text-text hover:border-faint focus:border-accent focus:outline-none">
+                                    <span class="flex h-8 items-center whitespace-nowrap rounded-r-md border border-l-0 border-line bg-side px-2.5 text-[13px] text-muted">.pmo.obelion.ai</span>
+                                </div>
+                                <span class="text-xs text-muted">Where the workspace lives. Can't be changed by the tenant.</span>
+                                <span x-show="pcTenantDrawer.tried && pcTenantErrs.slug" class="text-xs text-tone-red" x-text="pcTenantErrs.slug"></span>
+                            </label>
+                            <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                                <label class="flex flex-col gap-1.5">
+                                    <span class="text-[13px] font-medium text-text">Company Admin name</span>
+                                    <input type="text" x-model="pcTenantDrawer.f.owner_name" class="h-8 w-full rounded-md border border-line bg-bg px-2.5 text-sm text-text hover:border-faint focus:border-accent focus:outline-none">
+                                    <span x-show="pcTenantDrawer.tried && pcTenantErrs.owner_name" class="text-xs text-tone-red" x-text="pcTenantErrs.owner_name"></span>
+                                </label>
+                                <label class="flex flex-col gap-1.5">
+                                    <span class="text-[13px] font-medium text-text">Company Admin email</span>
+                                    <input type="email" x-model="pcTenantDrawer.f.owner_email" placeholder="name@company.com" class="h-8 w-full rounded-md border border-line bg-bg px-2.5 text-sm text-text placeholder:text-faint hover:border-faint focus:border-accent focus:outline-none">
+                                    <span x-show="pcTenantDrawer.tried && pcTenantErrs.owner_email" class="text-xs text-tone-red" x-text="pcTenantErrs.owner_email"></span>
+                                </label>
+                                <label class="flex flex-col gap-1.5">
+                                    <span class="text-[13px] font-medium text-text">Password</span>
+                                    <input type="text" autocomplete="new-password" x-model="pcTenantDrawer.f.owner_password" class="h-8 w-full rounded-md border border-line bg-bg px-2.5 text-sm text-text hover:border-faint focus:border-accent focus:outline-none">
+                                    <span x-show="pcTenantDrawer.tried && pcTenantErrs.owner_password" class="text-xs text-tone-red" x-text="pcTenantErrs.owner_password"></span>
+                                </label>
+                            </div>
+                            <div class="h-px bg-line"></div>
+                            <label class="flex flex-col gap-1.5">
+                                <span class="text-[13px] font-medium text-text">Plan</span>
+                                <select x-model="pcTenantDrawer.f.plan_id" class="h-8 w-full cursor-pointer rounded-md border border-line bg-bg px-2.5 pr-7 text-sm text-text hover:border-faint focus:border-accent focus:outline-none">
+                                    <option value="">Choose a plan…</option>
+                                    <template x-for="p in (adminPlans || []).filter(p => p.is_active)" :key="'np-' + p.id">
+                                        <option :value="String(p.id)" x-text="p.name + ' · ' + (p.price_monthly ? pcMoney(p.price_monthly) + ' / month' : 'Free')"></option>
+                                    </template>
+                                </select>
+                                <span x-show="pcTenantDrawer.tried && pcTenantErrs.plan_id" class="text-xs text-tone-red" x-text="pcTenantErrs.plan_id"></span>
+                            </label>
+                            <ul x-show="pcNewTenantPlan" class="grid grid-cols-2 gap-x-6 gap-y-1 rounded-md bg-side px-3 py-2.5 text-[13px]">
+                                <template x-for="l in PC_LIMITS" :key="'npl-' + l[0]">
+                                    <li class="flex justify-between gap-2"><span class="text-muted" x-text="l[1]"></span><span class="tabular-nums text-text" x-text="pcLimit(pcNewTenantPlan?.[l[0]])"></span></li>
+                                </template>
+                            </ul>
+                            <div class="flex items-center justify-between gap-3">
+                                <div>
+                                    <div class="text-[13px] font-medium text-text">Start with a free trial</div>
+                                    <div class="text-xs text-muted" x-text="(pcSettings?.trial_days || 14) + ' days, then you activate it'"></div>
+                                </div>
+                                <button type="button" role="switch" :aria-checked="pcTenantDrawer.f.trial ? 'true' : 'false'" aria-label="Start with a free trial" @click="pcTenantDrawer.f.trial = !pcTenantDrawer.f.trial"
+                                        class="relative inline-flex h-5 w-9 shrink-0 rounded-full transition-colors" :class="pcTenantDrawer.f.trial ? 'bg-accent' : 'bg-callout'">
+                                    <span class="absolute left-0.5 top-0.5 h-4 w-4 rounded-full bg-bg shadow transition-transform" :class="pcTenantDrawer.f.trial ? 'translate-x-4' : ''"></span>
+                                </button>
+                            </div>
+                            <div class="flex items-center justify-between gap-3">
+                                <span class="text-[13px] font-medium text-text">Billing cycle</span>
+                                <div class="inline-flex rounded-md border border-line p-0.5" role="group" aria-label="Billing cycle">
+                                    <template x-for="c in ['Monthly', 'Yearly']" :key="'bc-' + c">
+                                        <button type="button" @click="pcTenantDrawer.f.billing_cycle = c" :aria-pressed="pcTenantDrawer.f.billing_cycle === c ? 'true' : 'false'"
+                                                class="press h-7 rounded px-3 text-[13px]" :class="pcTenantDrawer.f.billing_cycle === c ? 'bg-active font-medium text-text' : 'text-muted hover:text-text'" x-text="c"></button>
+                                    </template>
+                                </div>
+                            </div>
+                            <label class="flex flex-col gap-1.5">
+                                <span class="text-[13px] font-medium text-text">Billing reference <span class="font-normal text-muted">optional</span></span>
+                                <input type="text" x-model="pcTenantDrawer.f.billing_ref" placeholder="e.g. PO 45021" class="h-8 w-full rounded-md border border-line bg-bg px-2.5 text-sm text-text placeholder:text-faint hover:border-faint focus:border-accent focus:outline-none">
+                                <span class="text-xs text-muted">Contract, PO or invoice number. Payments are handled outside Obelion.</span>
+                            </label>
+                            <p x-show="pcTenantDrawer.error" class="rounded-md bg-tone-red-bg px-3 py-2 text-[13px] text-tone-red" x-text="pcTenantDrawer.error"></p>
+                        </div>
+                    </div>
+                    <div class="flex shrink-0 items-center gap-2 border-t border-line px-5 py-3">
+                        <span class="flex-1 text-xs text-muted">The Company Admin signs in with this email and password.</span>
+                        <button type="button" @click="pcTenantDrawer.open = false" class="press inline-flex h-8 items-center rounded-md border border-line px-3 text-[13px] font-medium text-text hover:bg-hover">Cancel</button>
+                        <button type="button" @click="saveNewTenant()" :disabled="pcTenantDrawer.busy" class="press inline-flex h-8 items-center rounded-md bg-accent px-3 text-[13px] font-medium text-on-accent shadow-[inset_0_-1px_0_rgba(0,0,0,0.12)] hover:bg-accent-hover disabled:opacity-50" x-text="pcTenantDrawer.busy ? 'Creating…' : 'Create tenant'"></button>
+                    </div>
+                </aside>
             </div>

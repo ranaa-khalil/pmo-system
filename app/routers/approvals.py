@@ -269,6 +269,10 @@ def approve_step(
     if pending[0].id != step.id:
         raise HTTPException(status_code=400, detail=f"This step is not the current step (current: step {pending[0].step_order})")
 
+    from app.services.client_gate import CLIENT_STEP_ROLE
+    if step.role_name == CLIENT_STEP_ROLE:
+        raise HTTPException(status_code=403, detail="The client decides this step in the client portal.")
+
     # Permission check: only the designated approver can approve this step.
     # If approver_id is set, the current user must be that user.
     # If approver_id is None (unassigned), allow any user in the tenant to claim it.
@@ -294,10 +298,19 @@ def approve_step(
         raise HTTPException(
             status_code=422,
             detail=(
-                f"Cannot approve: {len(outstanding)} readiness checklist item(s) "
+                f"Cannot approve: {len(outstanding)} readiness checklist item{'' if len(outstanding) == 1 else 's'} "
                 f"still unverified: {listed}"
             ),
         )
+
+    # The last approval on a release chain moves the release: not past a client still to accept.
+    if len(pending) == 1 and request.request_type == "release" and request.release_id and request.target_phase:
+        from app.models.release import Release
+        from app.services.client_gate import require_client_acceptance
+
+        moving = tenant_scoped(db, Release, tid).filter(Release.id == request.release_id).first()
+        if moving:
+            require_client_acceptance(db, moving, request.target_phase)
 
     # Approve the step
     step.status = "Approved"
@@ -465,6 +478,10 @@ def reject_step(
     if pending[0].id != step.id:
         raise HTTPException(status_code=400, detail=f"This step is not the current step (current: step {pending[0].step_order})")
 
+    from app.services.client_gate import CLIENT_STEP_ROLE
+    if step.role_name == CLIENT_STEP_ROLE:
+        raise HTTPException(status_code=403, detail="The client decides this step in the client portal.")
+
     # Permission check: only the designated approver can reject this step.
     if step.approver_id is not None and step.approver_id != current_user.id:
         approver = db.query(User).filter(User.id == step.approver_id).first()
@@ -550,6 +567,11 @@ def skip_step(
         raise HTTPException(status_code=400, detail="No pending steps remain in this chain")
     if pending[0].id != step.id:
         raise HTTPException(status_code=400, detail=f"This step is not the current step (current: step {pending[0].step_order})")
+
+    # The client's step has no approver, so the rule below would let anyone skip it.
+    from app.services.client_gate import CLIENT_STEP_ROLE, can_skip_client_step
+    if step.role_name == CLIENT_STEP_ROLE and not can_skip_client_step(db, current_user, request.project_id):
+        raise HTTPException(status_code=403, detail="Only a Company Admin or the project's PM can skip the client's step.")
 
     # Permission check: only the designated approver can skip this step
     # (unassigned steps are claimable by any user in the tenant).

@@ -17,8 +17,9 @@ projectRisks: [],
     raidNew: { kind: 'Risk', title: '', description: '', severity: 'Medium', probability: 'Possible', validation_plan: '', resolution: '', needed_by: '', external_owner: '' },
 selectedRisk: null,
 riskEditMode: false,
-riskMatrixSeverity: ['Low', 'Medium', 'High', 'Critical'],
-riskMatrixProbability: ['Rare', 'Unlikely', 'Medium', 'Likely', 'Almost Certain'],
+riskMatrixSeverity: ['Critical', 'High', 'Medium', 'Low'],  // severity up (handoff 24)
+riskMatrixProbability: ['Rare', 'Unlikely', 'Possible', 'Likely', 'Almost'],  // proto 24 axis (title 'Almost certain')
+raidHideClosed: false,
 
 // ===== Approvals state =====
 projectApprovals: [],
@@ -109,11 +110,11 @@ async deleteForm(id) {
 
 formStatusColor(status) {
     return {
-        'Draft': 'bg-ink-100 text-ink-600',
-        'Submitted': 'bg-blue-50 text-blue-700',
-        'Approved': 'bg-emerald-50 text-emerald-700',
-        'Rejected': 'bg-rose-50 text-rose-700',
-    }[status] || 'bg-ink-100 text-ink-600';
+        'Draft': 'bg-callout text-muted',
+        'Submitted': 'bg-tone-blue-bg text-tone-blue',
+        'Approved': 'bg-tone-green-bg text-tone-green',
+        'Rejected': 'bg-tone-red-bg text-tone-red',
+    }[status] || 'bg-callout text-muted';
 },
 
 
@@ -356,18 +357,18 @@ async deleteApproval(id) {
 
 approvalStatusColor(status) {
     return {
-        'Pending': 'bg-amber-50 text-amber-700',
-        'Approved': 'bg-emerald-50 text-emerald-700',
-        'Rejected': 'bg-rose-50 text-rose-700',
-        'Skipped': 'bg-ink-100 text-ink-400',
-    }[status] || 'bg-ink-100 text-ink-600';
+        'Pending': 'bg-tone-yellow-bg text-tone-yellow',
+        'Approved': 'bg-tone-green-bg text-tone-green',
+        'Rejected': 'bg-tone-red-bg text-tone-red',
+        'Skipped': 'bg-callout text-faint',
+    }[status] || 'bg-callout text-muted';
 },
 
 
 // ===== Risk heatmap (P3): severity × probability 5×4 matrix =====
 riskLevel(severity, probability) {
     const s = { 'Low': 1, 'Medium': 2, 'High': 3, 'Critical': 5 }[severity] || 0;
-    const pr = { 'Rare': 1, 'Unlikely': 2, 'Medium': 3, 'Possible': 3, 'Likely': 4, 'Almost Certain': 5 }[probability] || 0;
+    const pr = { 'Rare': 1, 'Unlikely': 2, 'Medium': 3, 'Possible': 3, 'Likely': 4, 'Almost': 5, 'Almost Certain': 5 }[probability] || 0;
     return s * pr;
 },
 
@@ -376,52 +377,51 @@ risksInCell(severity, probability) {
 },
 
 riskCellColor(severity, probability) {
-    // Standard bands on the 5×5 scale: low ≤4, moderate ≤9, high ≤14, extreme ≥15
+    // Proto 24: three tone bands — gray for low, orange mid, red high (no green/yellow)
     const score = this.riskLevel(severity, probability);
-    if (score <= 0) return 'bg-ink-50';
-    if (score <= 4) return 'bg-emerald-50 border-emerald-100';
-    if (score <= 9) return 'bg-amber-50 border-amber-100';
-    if (score <= 14) return 'bg-orange-50 border-orange-100';
-    return 'bg-rose-50 border-rose-100';
+    if (score <= 0) return 'bg-hover text-faint';
+    if (score <= 4) return 'bg-tone-gray-bg text-tone-gray border-line';
+    if (score <= 14) return 'bg-tone-orange-bg text-tone-orange border-line';
+    return 'bg-tone-red-bg text-tone-red border-line';
 },
 
 riskScoreColor(risk) {
     const score = typeof risk.score === 'number' ? risk.score : this.riskLevel(risk.severity, risk.probability);
-    if (score <= 4) return 'bg-emerald-100 text-emerald-700';
-    if (score <= 9) return 'bg-amber-100 text-amber-700';
-    if (score <= 14) return 'bg-orange-100 text-orange-700';
-    return 'bg-rose-100 text-rose-700';
+    if (score <= 4) return 'bg-tone-green-bg text-tone-green';
+    if (score <= 9) return 'bg-tone-yellow-bg text-tone-yellow';
+    if (score <= 14) return 'bg-tone-orange-bg text-tone-orange';
+    return 'bg-tone-red-bg text-tone-red';
 },
 
 riskStatusColor(status) {
     return {
-        'Open': 'bg-rose-50 text-rose-700',
-        'Mitigating': 'bg-amber-50 text-amber-700',
-        'Closed': 'bg-emerald-50 text-emerald-700',
-    }[status] || 'bg-ink-100 text-ink-600';
+        'Open': 'bg-tone-red-bg text-tone-red',
+        'Mitigating': 'bg-tone-yellow-bg text-tone-yellow',
+        'Closed': 'bg-tone-green-bg text-tone-green',
+    }[status] || 'bg-callout text-muted';
 },
 
 raidKindColor(kind) {
     return {
-        'Risk': 'bg-rose-50 text-rose-600',
-        'Assumption': 'bg-amber-50 text-amber-600',
-        'Issue': 'bg-violet-50 text-violet-600',
-        'Dependency': 'bg-blue-50 text-blue-600',
-    }[kind] || 'bg-ink-100 text-ink-500';
+        'Risk': 'bg-tone-red-bg text-tone-red',
+        'Assumption': 'bg-tone-yellow-bg text-tone-yellow',
+        'Issue': 'bg-tone-purple-bg text-accent',
+        'Dependency': 'bg-tone-blue-bg text-tone-blue',
+    }[kind] || 'bg-callout text-muted';
 },
 
 raidStatusColor(status) {
     return {
-        'Open': 'bg-rose-50 text-rose-700',
-        'Mitigating': 'bg-amber-50 text-amber-700',
-        'Validated': 'bg-emerald-50 text-emerald-700',
-        'Invalidated': 'bg-rose-50 text-rose-700',
-        'In Progress': 'bg-amber-50 text-amber-700',
-        'Resolved': 'bg-emerald-50 text-emerald-700',
-        'Satisfied': 'bg-emerald-50 text-emerald-700',
-        'Blocked': 'bg-rose-50 text-rose-700',
-        'Closed': 'bg-emerald-50 text-emerald-700',
-    }[status] || 'bg-ink-100 text-ink-600';
+        'Open': 'bg-tone-red-bg text-tone-red',
+        'Mitigating': 'bg-tone-yellow-bg text-tone-yellow',
+        'Validated': 'bg-tone-green-bg text-tone-green',
+        'Invalidated': 'bg-tone-red-bg text-tone-red',
+        'In Progress': 'bg-tone-yellow-bg text-tone-yellow',
+        'Resolved': 'bg-tone-green-bg text-tone-green',
+        'Satisfied': 'bg-tone-green-bg text-tone-green',
+        'Blocked': 'bg-tone-red-bg text-tone-red',
+        'Closed': 'bg-tone-green-bg text-tone-green',
+    }[status] || 'bg-callout text-muted';
 },
 
 openCreateRaid() {
@@ -458,6 +458,16 @@ async escalateRaid(entry) {
         await this.loadRisks();
         this.showToast('Escalated to ' + created.kind + ' — lineage preserved', 'success');
     } catch(e) { this.showToast('Escalation failed', 'error'); }
+},
+
+// Inline row edit (proto 24): the mitigation/resolution input saves on change.
+// Issues resolve (resolution), everything else mitigates.
+async updateRaidField(entry, field) {
+    if (entry[field] == null || entry[field] === '') return;
+    try {
+        await this.api('PUT', `/risks/${entry.id}`, { [field]: entry[field] });
+        this.showToast(field === 'resolution' ? 'Resolution saved' : 'Mitigation saved', 'success');
+    } catch(e) { this.showToast(e.message || 'Could not save', 'error'); }
 },
 
 async loadRisks() {
@@ -873,7 +883,7 @@ viewSignoffPdf(releaseId) {
 async shareNotes(releaseId) {
     try {
         this.sharedWith = await this.api('POST', `/releases/${releaseId}/share`);
-        this.showToast(`Shared with ${this.sharedWith.shared_with.length} stakeholder(s)`, 'success');
+        this.showToast(`Shared with ${this.sharedWith.shared_with.length} stakeholder${(this.sharedWith.shared_with.length) === 1 ? '' : 's'}`, 'success');
     } catch(e) { this.showToast(e.message, 'error'); }
 },
 
@@ -913,6 +923,27 @@ async approveReleaseStep(approvalId, stepId) {
     } catch (e) { this.showToast(e.message, 'error'); }
 },
 
+// Handoff 23: Send back — the release returns one stage on its ladder
+// (rework before the gate). The API refuses status edits outside this path.
+async sendBackRelease(releaseId) {
+    try {
+        const result = await this.api('POST', `/releases/${releaseId}/send-back`);
+        await this.openRelease({ id: releaseId });
+        await this.loadReleases();
+        this.showToast(result.message || 'Sent back', 'success');
+    } catch (e) { this.showToast(e.message, 'error'); }
+},
+
+// Handoff 23 Scope card: re-freeze stamps the snapshot; links newer than
+// the stamp are the unplanned items the card flags before UAT.
+async freezeScope(releaseId) {
+    try {
+        const result = await this.api('POST', `/releases/${releaseId}/freeze-scope`);
+        await this.openRelease({ id: releaseId });
+        this.showToast(`Scope frozen with ${result.items} item${(result.items) === 1 ? '' : 's'}`, 'success');
+    } catch (e) { this.showToast(e.message, 'error'); }
+},
+
 async deleteRelease(id) {
     try {
         await this.api('DELETE', `/releases/${id}`);
@@ -929,15 +960,15 @@ getReleasePhaseIndex(status) {
 
 releaseStatusColor(status) {
     return {
-        'Planning': 'bg-ink-100 text-ink-600',
-        'In Progress': 'bg-blue-50 text-blue-700',
-        'Testing': 'bg-amber-50 text-amber-700',
-        'UAT': 'bg-violet-50 text-violet-700',
-        'Pre-Release': 'bg-orange-50 text-orange-700',
-        'Released': 'bg-emerald-50 text-emerald-700',
-        'Post-Release': 'bg-teal-50 text-teal-700',
-        'Cancelled': 'bg-rose-50 text-rose-700',
-    }[status] || 'bg-ink-100 text-ink-600';
+        'Planning': 'bg-callout text-muted',
+        'In Progress': 'bg-tone-blue-bg text-tone-blue',
+        'Testing': 'bg-tone-yellow-bg text-tone-yellow',
+        'UAT': 'bg-tone-purple-bg text-accent',
+        'Pre-Release': 'bg-tone-orange-bg text-tone-orange',
+        'Released': 'bg-tone-green-bg text-tone-green',
+        'Post-Release': 'bg-tone-blue-bg text-tone-blue',
+        'Cancelled': 'bg-tone-red-bg text-tone-red',
+    }[status] || 'bg-callout text-muted';
 },
 
 };
